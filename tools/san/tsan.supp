@@ -1,0 +1,10 @@
+# ThreadSanitizer suppressions for tools/run-tests-fast.sh --mem=tsan.
+#
+# Upstream GNAT run time (not this project): Suspend_Until_True takes the
+# lock of the suspension object and then the lock of the calling task
+# (a-sytaco.adb, Write_Lock (Self_ID) while holding S.L), and, after Sleep,
+# which returns holding the lock of the task, takes S.L again: TSan reports
+# a lock-order inversion (potential deadlock) in the calling task alone.
+# The reported frame is Suspend_Until_True with the uninstrumented run
+# time, Write_Lock when the tasking run time is instrumented (gnatmake -a).
+deadlock:ada__synchronous_task_control__suspend_until_true

@@ -1,0 +1,52 @@
+From b4510247986f2e909529bdb41dd231ef0ba3d204 Mon Sep 17 00:00:00 2001
+From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
+Date: Sat, 5 Dec 2026 18:26:16 +0100
+Subject: [PATCH 33/58] Ada: optional objects, keep the pins of an iterator
+ declared in the actions
+
+The pins of a dereference made in an action of a declaration region that
+declares a renaming or an object of an access type (the iterator object
+returned by Iterate for a loop over a container in an optional object)
+are kept until the end of the scope, as for the declaration itself.
+---
+ gcc/ada/optional_objects.adb | 19 ++++++++++++++++++-
+ 1 file changed, 18 insertions(+), 1 deletion(-)
+
+diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
+index 8dca48e9f..55940e3db 100644
+--- a/gcc/ada/optional_objects.adb
++++ b/gcc/ada/optional_objects.adb
+@@ -8599,12 +8599,29 @@ package body Optional_Objects is
+             while Child /= N loop
+                Par := Parent (Child);
+ 
+-               --  A dereference in an action of the region, outside N
++               --  A dereference in an action of the region, outside N:
++               --  it flows only into an action that declares a renaming
++               --  or an object of an access type (which N may designate,
++               --  for example the iterator object of a loop)
+ 
+                if No (Par) then
+                   Flows := False;
+                   exit;
+ 
++               elsif Is_List_Member (Child)
++                 and then Nkind (Par) not in N_Subexpr
++                 and then (Nkind (Child) = N_Object_Renaming_Declaration
++                            or else
++                              (Nkind (Child) = N_Object_Declaration
++                                and then Present
++                                           (Etype (Defining_Identifier
++                                                     (Child)))
++                                and then Is_Access_Type
++                                           (Etype (Defining_Identifier
++                                                     (Child)))))
++               then
++                  exit;
++
+                elsif Nkind (Child) = N_Allocator
+                  or else (Nkind (Par) = N_Function_Call
+                            and then Child /= Name (Par)
+-- 
+2.47.3
+

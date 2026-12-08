@@ -1,0 +1,96 @@
+From 0f12aa1d2b96c6ced4ff078efe51ba884720c859 Mon Sep 17 00:00:00 2001
+From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
+Date: Tue, 8 Dec 2026 13:32:42 +0100
+Subject: [PATCH 55/58] Optional objects: optional operands of operators in
+ generic bodies
+
+The qualification of an optional operand by its designated type (see
+Retry_Optional_Operator) is made again in each instance: the operand is
+saved as the wrapped name (Optional_Rewritten_Operand), and the operator
+is not saved with the entity found in the generic copy, so that it is
+resolved again in the instance.
+---
+ gcc/ada/optional_objects.adb | 12 ++++++++++++
+ gcc/ada/optional_objects.ads |  5 +++--
+ gcc/ada/sem_ch12.adb         | 26 +++++++++++++++++++++++++-
+ 3 files changed, 40 insertions(+), 3 deletions(-)
+
+diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
+index 704cd7566..a7c123c70 100644
+--- a/gcc/ada/optional_objects.adb
++++ b/gcc/ada/optional_objects.adb
+@@ -9517,6 +9517,18 @@ package body Optional_Objects is
+       elsif Is_Optional_Dereference (N) then
+          return Prefix (Prefix (N));
+ 
++      --  T'(E), an operand of an operator (see Retry_Optional_Operator)
++
++      elsif Nkind (N) = N_Qualified_Expression
++        and then not Comes_From_Source (N)
++        and then Original_Node (N) /= N
++        and then (Is_Optional_Dereference (Expression (N))
++                   or else (Present (Etype (Expression (N)))
++                             and then Is_Optional_Wrapper
++                                        (Etype (Expression (N)))))
++      then
++         return Expression (N);
++
+       --  (_p => new T'(E))
+ 
+       elsif Is_Optional_Aggregate (N) then
+diff --git a/gcc/ada/optional_objects.ads b/gcc/ada/optional_objects.ads
+index 40d76e895..d652b0865 100644
+--- a/gcc/ada/optional_objects.ads
++++ b/gcc/ada/optional_objects.ads
+@@ -577,8 +577,9 @@ package Optional_Objects is
+    function Optional_Rewritten_Operand (N : Node_Id) return Node_Id;
+    --  If N is the result of the rewriting of an expression E during its
+    --  analysis or resolution, as the dereference E._p.all of an optional
+-   --  object (see Rewrite_Optional_Prefix and Resolve_Optional_Conversion)
+-   --  or as the implicit allocation (_p => new T'(E)), return E, otherwise
++   --  object (see Rewrite_Optional_Prefix and Resolve_Optional_Conversion),
++   --  as the implicit allocation (_p => new T'(E)) or as the qualified
++   --  expression T'(E) (see Retry_Optional_Operator), return E, otherwise
+    --  Empty. Used by Sem_Ch12.Save_Global_References: the references in E
+    --  are saved in the generic template, the rewriting being done again in
+    --  each instance.
+diff --git a/gcc/ada/sem_ch12.adb b/gcc/ada/sem_ch12.adb
+index d74678cc9..c9f5341c0 100644
+--- a/gcc/ada/sem_ch12.adb
++++ b/gcc/ada/sem_ch12.adb
+@@ -18404,7 +18404,31 @@ package body Sem_Ch12 is
+                     (N, Is_Component_Right_Opnd (N2));
+                end if;
+ 
+-               Reset_Entity (N);
++               --  GNAT extension (AI22-0152-1): an operand that is an
++               --  optional object was qualified by its designated type
++               --  (see Optional_Objects.Retry_Optional_Operator), which is
++               --  done again in the instance: the operator is resolved
++               --  again there.
++
++               if Optional_Objects_Used
++                 and then
++                   ((Nkind (N2) in N_Binary_Op
++                      and then Nkind (Left_Opnd (N2)) =
++                                 N_Qualified_Expression
++                      and then Present
++                                 (Optional_Rewritten_Operand
++                                   (Left_Opnd (N2))))
++                    or else
++                      (Nkind (Right_Opnd (N2)) = N_Qualified_Expression
++                        and then Present
++                                   (Optional_Rewritten_Operand
++                                     (Right_Opnd (N2)))))
++               then
++                  Set_Associated_Node (N, Empty);
++                  Set_Etype           (N, Empty);
++               else
++                  Reset_Entity (N);
++               end if;
+ 
+             --  The analysis of the generic copy transformed the operator into
+             --  some other construct. Propagate the changes to the template if
+-- 
+2.47.3
+

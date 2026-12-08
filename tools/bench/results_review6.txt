@@ -1,0 +1,44 @@
+tree, N=1000000, median of 3, sequential
+head   tree         insert 0.696 sum x10 0.450 copy 0.117 release 0.096 | peak 62.8 MB | checksum 5371298062311360 
+before tree         insert 1.391 sum x10 1.109 copy 0.109 release 0.107 | peak 62.8 MB | checksum 5371298062311360 
+on     tree         insert 1.186 sum x10 1.132 copy 0.116 release 0.106 | peak 62.8 MB | checksum 5371298062311360 
+off    tree         insert 0.654 sum x10 0.427 copy 0.116 release 0.102 | peak 62.8 MB | checksum 5371298062311360 
+list, N=1000000, median of 3, sequential, stack unlimited
+head   list         build 0.074 sum x10 0.029 release 0.012 | peak 123.7 MB | checksum 5000005000000 
+before list         build 0.199 sum x10 0.882 release 0.013 | peak 203.1 MB | checksum 5000005000000 
+on     list         build 0.222 sum x10 0.921 release 0.016 | peak 218.4 MB | checksum 5000005000000 
+off    list         build 0.070 sum x10 0.025 release 0.012 | peak 123.8 MB | checksum 5000005000000 
+tree, N=1000000 per task, median of 3, 1 task(s) (CPUs 3)
+head   tree.t1      insert 0.691 sum x10 0.389 copy 0.125 release 0.116 wall 1.352 | peak 63.1 MB | checksum 5371298062311360 
+before tree.t1      insert 1.453 sum x10 1.053 copy 0.146 release 0.124 wall 2.732 | peak 63.1 MB | checksum 5371298062311360 
+on     tree.t1      insert 1.734 sum x10 1.389 copy 0.125 release 0.117 wall 3.337 | peak 63.1 MB | checksum 5371298062311360 
+off    tree.t1      insert 0.750 sum x10 0.477 copy 0.144 release 0.131 wall 1.497 | peak 63.1 MB | checksum 5371298062311360 
+list, N=1000000 per task, median of 3, 1 task(s) (CPUs 3)
+head   list.t1      build 0.081 sum x10 0.027 release 0.018 wall 0.131 | peak 124.1 MB | checksum 5000005000000 
+before list.t1      build 0.210 sum x10 0.850 release 0.017 wall 1.078 | peak 203.3 MB | checksum 5000005000000 
+on     list.t1      build 0.270 sum x10 1.260 release 0.018 wall 1.550 | peak 218.6 MB | checksum 5000005000000 
+off    list.t1      build 0.078 sum x10 0.025 release 0.018 wall 0.122 | peak 124.1 MB | checksum 5000005000000 
+tree, N=1000000 per task, median of 3, 4 task(s) (CPUs 2-5)
+head   tree.t4      insert 0.860 sum x10 0.545 copy 0.159 release 0.149 wall 1.817 | peak 246.1 MB | checksum 21485192249245440 
+before tree.t4      insert 1.865 sum x10 1.408 copy 0.175 release 0.146 wall 3.612 | peak 246.0 MB | checksum 21485192249245440 
+on     tree.t4      insert 2.635 sum x10 1.832 copy 0.162 release 0.133 wall 4.793 | peak 246.1 MB | checksum 21485192249245440 
+off    tree.t4      insert 0.849 sum x10 0.575 copy 0.192 release 0.157 wall 1.761 | peak 246.0 MB | checksum 21485192249245440 
+list, N=1000000 per task, median of 3, 4 task(s) (CPUs 2-5)
+head   list.t4      build 0.107 sum x10 0.035 release 0.028 wall 0.181 | peak 490.2 MB | checksum 20000020000000 
+before list.t4      build 0.331 sum x10 1.198 release 0.019 wall 1.666 | peak 807.3 MB | checksum 20000020000000 
+on     list.t4      build 0.367 sum x10 1.979 release 0.026 wall 2.345 | peak 868.5 MB | checksum 20000020000000 
+off    list.t4      build 0.102 sum x10 0.030 release 0.023 wall 0.157 | peak 490.0 MB | checksum 20000020000000 
+list, N=1000000, 8 MB stack (deep recursion), sequential
+head   list.8m       | peak 12.5 MB | checksum  ERROR raised STORAGE_ERROR : stack overflow or erroneous memory access
+before list.8m       | peak 14.1 MB | checksum  ERROR raised STORAGE_ERROR : stack overflow or erroneous memory access
+on     list.8m       | peak 13.5 MB | checksum  ERROR raised STORAGE_ERROR : stack overflow or erroneous memory access
+off    list.8m       | peak 12.5 MB | checksum  ERROR raised STORAGE_ERROR : stack overflow or erroneous memory access
+results in <scratch>/bench8
+
+Instruction counts (valgrind --tool=callgrind, Ir; deterministic; tree N=100000, list N=10000):
+head seq-tree 145983723 seq-list 5331489 t1-tree 161532633 t1-list 6421185 t4-tree 571170137
+before seq-tree 704270738 seq-list 27306711 t1-tree 719110103 t1-list 28400892 t4-tree 2931546750
+on seq-tree 694448335 seq-list 32341959 t1-tree 1272294364 t1-list 53674037 t4-tree 5056055731
+off seq-tree 145983750 seq-list 5331493 t1-tree 161532732 t1-list 6420637 t4-tree 595901941
+
+(Wall times above measured on a machine with load average ~17 on 16 CPUs from unrelated processes: noisy.)

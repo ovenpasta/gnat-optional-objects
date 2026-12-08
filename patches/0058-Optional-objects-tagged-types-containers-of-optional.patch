@@ -1,0 +1,148 @@
+From 6af1c799c3cc26be9d9ccc3b8b3a28dbdb2b8cb2 Mon Sep 17 00:00:00 2001
+From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
+Date: Tue, 8 Dec 2026 19:08:01 +0100
+Subject: [PATCH 58/58] Optional objects: tagged types, containers of optionals
+
+Specific tagged types are accepted in null inclusions, controlled types
+included: the value is allocated by "new T'(V)", so its tag is that of
+T, and it is copied, finalized and compared as a value of T. Class-wide
+and interface types stay rejected, and abstract types, which have no
+values, are rejected. Nothing else assumed untagged designated types:
+the interference check already treats tagged and controlled types as
+possibly running user code (Is_Inert_Type, Type_May_Run_User_Code).
+
+A selected component whose prefix is an access value designating an
+optional object (the Element discriminant of the Reference_Type of a
+container whose element type is an optional subtype) is dereferenced
+before the selection from the designated value, so that
+"V.Reference (I).Element.C" works for a vector of "null or T".
+
+In an instance within a generic template, the wrapper of the actual is
+also declared before the instance, so that its equality is directly
+visible in the enclosing template.
+
+The documentation of the unit describes the supported kinds of types and
+the processing of null inclusions in generic units.
+---
+ gcc/ada/optional_objects.adb | 14 +++++++++++---
+ gcc/ada/optional_objects.ads | 32 +++++++++++++++++++++++---------
+ gcc/ada/sem_ch4.adb          | 14 +++++++++++++-
+ 3 files changed, 47 insertions(+), 13 deletions(-)
+
+diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
+index 701014b98..d38beaa64 100644
+--- a/gcc/ada/optional_objects.adb
++++ b/gcc/ada/optional_objects.adb
+@@ -2976,8 +2976,16 @@ package body Optional_Objects is
+       elsif Is_Class_Wide_Type (Typ) then
+          Error ("null inclusion is not yet supported for class-wide types");
+ 
+-      elsif Is_Tagged_Type (Typ) then
+-         Error ("null inclusion is not yet supported for tagged types");
++      elsif Is_Interface (Typ) then
++         Error ("null inclusion is not yet supported for interface types");
++
++      --  A specific tagged type (including a controlled type): the value is
++      --  copied, finalized and compared as a value of the specific type,
++      --  whose tag is always that of the type (the block is allocated by
++      --  "new T'(V)"). An abstract type has no values.
++
++      elsif Is_Tagged_Type (Typ) and then Is_Abstract_Type (Typ) then
++         Error ("null inclusion is not allowed for abstract types");
+ 
+       --  A formal incomplete type has no full view whose objects could be
+       --  allocated in the template
+@@ -8077,7 +8085,7 @@ package body Optional_Objects is
+          --  (its equality is then directly visible where the type is). The
+          --  instance is the outermost one that does not contain the type.
+ 
+-         if In_Instance and then not In_Generic_Template then
++         if In_Instance then
+             declare
+                Ent : Entity_Id;
+                P   : Node_Id := Parent (Decl);
+diff --git a/gcc/ada/optional_objects.ads b/gcc/ada/optional_objects.ads
+index e1b736ec9..0af4db907 100644
+--- a/gcc/ada/optional_objects.ads
++++ b/gcc/ada/optional_objects.ads
+@@ -73,9 +73,20 @@
+ --  compilation (see Build_Foreign_Wrapper in the body), unless the unit
+ --  of the type declares one in its spec, which is then reused.
+ 
+---  Only untagged, nonlimited record and array types are supported for now,
+---  without constraint, outside of generic units; for a type of another
+---  unit, not through a limited view, nor an incomplete type.
++--  Supported for now: nonlimited record and array types, specific tagged
++--  types (not class-wide, interface or abstract types), and private types
++--  whose full view is not elementary where it is visible (where only the
++--  partial view is seen, the value is held in a block whatever the full
++--  view), without constraint; for a type of another unit, not through a
++--  limited view, nor an incomplete type.
++
++--  In a generic unit (not in the profile of a generic subprogram), null or
++--  E for a formal type E, a type of the template or another type: in the
++--  template, which generates no code, the wrapper is declared without
++--  bodies and is never recorded on a type declared outside of the template.
++--  The null inclusion is processed again in each instance, where null or E
++--  denotes the wrapper of the actual of E (the same type as null or the
++--  actual outside of the instance). See Make_Null_Inclusion in the body.
+ 
+ --  The wrapper also has an equality function (field Optional_Wrapper_
+ --  Equality), which is used for its predefined equality and for the
+@@ -262,11 +273,12 @@ package Optional_Objects is
+ 
+    procedure Complete_Optional_Wrapper (Full_T : Entity_Id; Inc_T : Entity_Id);
+    --  Called after the analysis of the full type declaration of Full_T, if
+-   --  Full_T or its incomplete view Inc_T (Empty if none) has an optional
+-   --  wrapper. Record the wrapper of Inc_T also as the wrapper of Full_T, and
+-   --  check that Full_T is a type supported in null inclusions; this is where
+-   --  a record type with a self-referencing optional component is found to
+-   --  be limited because of a limited component.
++   --  Full_T or its incomplete or partial view Inc_T (Empty if none) has an
++   --  optional wrapper. Record the wrapper of Inc_T also as the wrapper of
++   --  Full_T, and check that Full_T is a type supported in null inclusions;
++   --  this is where a record type with a self-referencing optional component
++   --  is found to be limited because of a limited component, or a private
++   --  type to have an elementary full view.
+ 
+    function Declaration_Pin_Cleanups (Scop : Entity_Id) return List_Id;
+    --  Called by Exp_Ch7.Expand_Cleanup_Actions for the block or body whose
+@@ -508,7 +520,9 @@ package Optional_Objects is
+    --  wrapper can be generated for Ind in this context, otherwise post an
+    --  error on Ind and return False. If Self_Typ is present, Ind denotes the
+    --  record type Self_Typ that is being declared (a self-referencing
+-   --  component). Otherwise the subtype mark of Ind is analyzed.
++   --  component). Otherwise the subtype mark of Ind is analyzed; in an
++   --  instance, the actual of a formal type is checked (see Wrapped_Type in
++   --  the body), and an error is then reported as an instantiation error.
+ 
+    procedure Make_Null_Inclusion
+      (Ind      : Node_Id;
+diff --git a/gcc/ada/sem_ch4.adb b/gcc/ada/sem_ch4.adb
+index f69e3bf2b..984dac853 100644
+--- a/gcc/ada/sem_ch4.adb
++++ b/gcc/ada/sem_ch4.adb
+@@ -5452,7 +5452,19 @@ package body Sem_Ch4 is
+ 
+       --  GNAT extension (AI22-0152-1): the prefix is an optional object,
+       --  select from its designated value (Pref._p.all), unless this is the
+-      --  selection of the component of the wrapper itself.
++      --  selection of the component of the wrapper itself. An access value
++      --  designating an optional object (the Element discriminant of the
++      --  Reference_Type of a container of optional objects) is dereferenced
++      --  first.
++
++      if Is_Access_Type (Prefix_Type)
++        and then Is_Optional_Wrapper (Designated_Type (Prefix_Type))
++        and then Chars (Sel) /= Wrapper_Component_Name
++        and then not Is_Remote_Access_To_Class_Wide_Type (Prefix_Type)
++      then
++         Insert_Explicit_Dereference (Pref);
++         Prefix_Type := Etype (Pref);
++      end if;
+ 
+       if Is_Optional_Wrapper (Prefix_Type)
+         and then Chars (Sel) /= Wrapper_Component_Name
+-- 
+2.47.3
+

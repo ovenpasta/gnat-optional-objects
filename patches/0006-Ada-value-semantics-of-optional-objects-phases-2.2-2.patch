@@ -1,0 +1,2198 @@
+From 7ddd1ce334e408cdf9f91b8d75fab0894d8b8a6f Mon Sep 17 00:00:00 2001
+From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
+Date: Fri, 4 Dec 2026 14:08:25 +0100
+Subject: [PATCH 06/58] Ada: value semantics of optional objects (phases 2.2,
+ 2.3, 2.4, 3.1)
+
+GNAT extension, AI22-0152-1 (optional objects). After this change,
+programs can build and use recursive structures with "null or T" only,
+without access types or unchecked conversions.
+
+2.2 Null and equality:
+- The literal null is accepted where an optional wrapper type is
+  expected (Covers and Specific_Type, only for wrapper types). It is
+  rewritten as the aggregate (_p => null), except as operand of "=" and
+  "/=" and as right-hand side of an assignment (Resolve_Optional_Null).
+- Each wrapper gets an equality function (new field
+  Optional_Wrapper_Equality): null only equals null, otherwise the
+  designated values are compared with the equality that applies to a
+  component of the designated type (primitive "=" of a record type, which
+  may be user-defined). It is used for "=" and "/=" on wrappers
+  (Expand_N_Op_Eq) and composed into enclosing records and arrays
+  (Expand_Composite_Equality).
+
+2.3 Prefix dereference:
+- A prefix of a wrapper type of a selected component, indexed component,
+  slice or array attribute is rewritten as P._p.all (with the existing
+  access check).
+- Is_Variable: P._p.all is a variable if and only if P is; also used by
+  the diagnostics of assignments and by Note_Possible_Modification.
+
+2.4 Whole values, parameters, results:
+- An aggregate expected as a wrapper is an aggregate of the designated
+  type, which is allocated: (_p => new T'(Aggr)); user code cannot write
+  an aggregate of the wrapper itself.
+- In the fallback of Resolve reached when no interpretation fits, a T
+  value where a wrapper is expected is converted the same way, and a
+  wrapper where T is expected becomes X._p.all. Analyze_One_Call and
+  Try_Indirect_Call keep the interpretations that need such a conversion
+  (not for out and in out formals of wrapper type). Existing programs are
+  not affected: every new rule requires a wrapper type.
+- "null or T" is now allowed for parameters of every mode and function
+  results, of subprograms, expression functions, renamings, entries,
+  protected subprograms and access-to-subprogram types. A wrapper first
+  needed by a profile is declared before the enclosing declaration, in
+  the enclosing scope. A body that differs from a declaration only by
+  null inclusions is reported as not conformant.
+- The memory of the implicit allocation of an aggregate is released if
+  the evaluation of the aggregate raises.
+- Error messages show wrappers as null or T.
+
+3.1 Assignment protocol (Expand_Optional_Assignment):
+- X := null releases the old value; a temporary built for the statement
+  (function result, aggregate, implicit allocation) is moved into the
+  target; otherwise the source is copied into a temporary which is then
+  swapped with the target, and finalized. The old value is released only
+  after the new one is built, so X := X.Left, X.Left := X.Left.Left and
+  X.Left := X are correct and a failing evaluation leaves the target
+  unchanged; X := X is a no-op.
+---
+ gcc/ada/einfo.ads                   |  23 +-
+ gcc/ada/errout.adb                  |  12 +-
+ gcc/ada/exp_aggr.adb                |  31 +-
+ gcc/ada/exp_ch4.adb                 |  16 +-
+ gcc/ada/exp_ch5.adb                 |  16 +
+ gcc/ada/gen_il-fields.ads           |   1 +
+ gcc/ada/gen_il-gen-gen_entities.adb |   1 +
+ gcc/ada/optional_objects.adb        | 968 +++++++++++++++++++++++++++-
+ gcc/ada/optional_objects.ads        | 150 ++++-
+ gcc/ada/sem_attr.adb                |  15 +
+ gcc/ada/sem_ch12.adb                |   4 +-
+ gcc/ada/sem_ch3.adb                 |   8 +-
+ gcc/ada/sem_ch4.adb                 |  48 +-
+ gcc/ada/sem_ch5.adb                 |   8 +
+ gcc/ada/sem_ch6.adb                 |  29 +-
+ gcc/ada/sem_res.adb                 |  35 +
+ gcc/ada/sem_type.adb                |  13 +
+ gcc/ada/sem_util.adb                |  17 +-
+ gcc/ada/sprint.adb                  |  33 +-
+ 19 files changed, 1342 insertions(+), 86 deletions(-)
+
+diff --git a/gcc/ada/einfo.ads b/gcc/ada/einfo.ads
+index bd4ec488a..315e5a21b 100644
+--- a/gcc/ada/einfo.ads
++++ b/gcc/ada/einfo.ads
+@@ -3142,12 +3142,13 @@ package Einfo is
+ --       a null inclusion "null or T" (see package Optional_Objects). This
+ --       wrapper has a single component _p of the access type described under
+ --       Is_Optional_Wrapper_Access, which owns the designated T value, or is
+---       null. The wrapper is a controlled type with relaxed finalization (the
+---       flags Is_Controlled_Active and Has_Relaxed_Finalization are set) and
+---       its Adjust (deep copy) and Finalize (release) procedures are given by
+---       the fields Optional_Wrapper_Adjust and Optional_Wrapper_Finalize; they
+---       are not primitive operations found by name. The designated type is
+---       given by Optional_Objects.Optional_Designated_Type.
++--       null. The wrapper is a controlled type with strict finalization (the
++--       flag Is_Controlled_Active is set) and its Adjust (deep copy) and
++--       Finalize (release) procedures are given by the fields Optional_
++--       Wrapper_Adjust and Optional_Wrapper_Finalize; they are not primitive
++--       operations found by name. Its equality is given by the field
++--       Optional_Wrapper_Equality. The designated type is given by
++--       Optional_Objects.Optional_Designated_Type.
+ 
+ --    Is_Optional_Wrapper_Access
+ --       Defined in all type entities. GNAT extension (AI22-0152-1). Set for
+@@ -4019,6 +4020,15 @@ package Einfo is
+ --       replaces the designated value by a newly allocated copy (deep copy).
+ --       Returned by Exp_Util.Find_Controlled_Prim_Op for Name_Adjust.
+ 
++--    Optional_Wrapper_Equality [base type only]
++--       Defined in all type entities. Set for an optional wrapper type (see
++--       flag Is_Optional_Wrapper): denotes its equality function, which
++--       returns True if both operands are null, False if only one of them
++--       is null, and otherwise compares the designated values with the
++--       equality that applies to a component of the designated type. Used
++--       for the predefined equality of the wrapper and for the equality of
++--       the types that have components of the wrapper type.
++
+ --    Optional_Wrapper_Finalize [base type only]
+ --       Defined in all type entities. Set for an optional wrapper type (see
+ --       flag Is_Optional_Wrapper): denotes its Finalize procedure, which
+@@ -5220,6 +5230,7 @@ package Einfo is
+    --    Optimize_Alignment_Time
+    --    Optional_Wrapper
+    --    Optional_Wrapper_Adjust              (base type only)
++   --    Optional_Wrapper_Equality            (base type only)
+    --    Optional_Wrapper_Finalize            (base type only)
+    --    Partial_View_Has_Unknown_Discr
+    --    Size_Depends_On_Discriminant
+diff --git a/gcc/ada/errout.adb b/gcc/ada/errout.adb
+index cce0e8952..92342bdeb 100644
+--- a/gcc/ada/errout.adb
++++ b/gcc/ada/errout.adb
+@@ -4442,11 +4442,21 @@ package body Errout is
+       Find : loop
+          Old_Ent := Ent;
+ 
++         --  GNAT extension (AI22-0152-1): the optional wrapper generated for
++         --  "null or T" (see Optional_Objects) is shown as null or T, T being
++         --  the type designated by the access type of its only component.
++
++         if Is_Type (Ent) and then Is_Optional_Wrapper (Ent) then
++            Buffer_Remove ("subtype of ");
++            Set_Msg_Str ("null or ");
++            Ent :=
++              Designated_Type (Etype (First_Component (Base_Type (Ent))));
++
+          --  Implicit access type, use directly designated type In Ada 2005,
+          --  the designated type may be an anonymous access to subprogram, in
+          --  which case we can only point to its definition.
+ 
+-         if Is_Access_Type (Ent) then
++         elsif Is_Access_Type (Ent) then
+             if Ekind (Ent) = E_Access_Subprogram_Type
+               or else Ekind (Ent) = E_Anonymous_Access_Subprogram_Type
+               or else Is_Access_Protected_Subprogram_Type (Ent)
+diff --git a/gcc/ada/exp_aggr.adb b/gcc/ada/exp_aggr.adb
+index 82afcaaa0..d83ffa5d4 100644
+--- a/gcc/ada/exp_aggr.adb
++++ b/gcc/ada/exp_aggr.adb
+@@ -33,6 +33,7 @@ with Elists;         use Elists;
+ with Errout;         use Errout;
+ with Exp_Util;       use Exp_Util;
+ with Exp_Ch3;        use Exp_Ch3;
++with Exp_Ch4;        use Exp_Ch4;
+ with Exp_Ch6;        use Exp_Ch6;
+ with Exp_Ch7;        use Exp_Ch7;
+ with Exp_Ch9;        use Exp_Ch9;
+@@ -3720,6 +3721,32 @@ package body Exp_Aggr is
+         Unchecked_Convert_To (Typ,
+           Make_Explicit_Dereference (Loc, New_Occurrence_Of (Temp, Loc)));
+ 
++      procedure Insert_Optional_Allocation_Actions (Stmts : List_Id);
++      --  Insert Stmts, the code that builds the aggregate in place, before N.
++      --  GNAT extension (AI22-0152-1): for the implicit allocation of the
++      --  value of an optional object (see Optional_Objects), the memory is
++      --  deallocated if Stmts raise an exception, so that an assignment of
++      --  such a value whose evaluation fails does not leak it (subcomponents
++      --  that were already built are not finalized).
++
++      ----------------------------------------
++      -- Insert_Optional_Allocation_Actions --
++      ----------------------------------------
++
++      procedure Insert_Optional_Allocation_Actions (Stmts : List_Id) is
++      begin
++         if Is_Optional_Wrapper_Access (Etype (N))
++           and then not Restriction_Active (No_Exception_Propagation)
++           and then RTE_Available (RE_Free)
++         then
++            Insert_Action (N,
++              Build_Cleanup_For_Allocator (Loc,
++                Temp, Storage_Pool (N), Stmts));
++         else
++            Insert_Actions (N, Stmts);
++         end if;
++      end Insert_Optional_Allocation_Actions;
++
+    begin
+       if Has_Default_Init_Comps (Aggr) then
+          declare
+@@ -3729,12 +3756,12 @@ package body Exp_Aggr is
+             if Has_Task (Typ) then
+                Insert_Actions (N, Build_Task_Allocate_Block (Aggr, Stmts));
+             else
+-               Insert_Actions (N, Stmts);
++               Insert_Optional_Allocation_Actions (Stmts);
+             end if;
+          end;
+ 
+       else
+-         Insert_Actions (N, Late_Expansion (Aggr, Typ, Occ));
++         Insert_Optional_Allocation_Actions (Late_Expansion (Aggr, Typ, Occ));
+       end if;
+    end Convert_Aggr_In_Allocator;
+ 
+diff --git a/gcc/ada/exp_ch4.adb b/gcc/ada/exp_ch4.adb
+index c3d996a97..8080a5480 100644
+--- a/gcc/ada/exp_ch4.adb
++++ b/gcc/ada/exp_ch4.adb
+@@ -51,6 +51,7 @@ with Namet;          use Namet;
+ with Nlists;         use Nlists;
+ with Nmake;          use Nmake;
+ with Opt;            use Opt;
++with Optional_Objects; use Optional_Objects;
+ with Par_SCO;        use Par_SCO;
+ with Restrict;       use Restrict;
+ with Rident;         use Rident;
+@@ -2416,9 +2417,14 @@ package body Exp_Ch4 is
+          pragma Assert (Is_Tagged_Type (Full_Type));
+       end if;
+ 
++      --  GNAT extension (AI22-0152-1): deep equality of optional wrappers
++
++      if Is_Optional_Wrapper (Full_Type) then
++         return Make_Optional_Equality_Call (Full_Type, Lhs, Rhs);
++
+       --  Case of tagged record types
+ 
+-      if Is_Tagged_Type (Full_Type) then
++      elsif Is_Tagged_Type (Full_Type) then
+          Eq_Op := Find_Primitive_Eq (if CW_Comp then Full_Type else Comp_Type);
+          pragma Assert (Present (Eq_Op));
+ 
+@@ -8551,6 +8557,14 @@ package body Exp_Ch4 is
+ 
+       Typl := Implementation_Base_Type (Typl);
+ 
++      --  GNAT extension (AI22-0152-1): equality of optional wrappers, either
++      --  a comparison with null or a deep equality.
++
++      if Is_Optional_Wrapper (Typl) then
++         Expand_Optional_Equality (N);
++         return;
++      end if;
++
+       --  Equality between variant records results in a call to a routine
+       --  that has conditional tests of the discriminant value(s), and hence
+       --  violates the No_Implicit_Conditionals restriction.
+diff --git a/gcc/ada/exp_ch5.adb b/gcc/ada/exp_ch5.adb
+index d08c8c4a5..ba68756e3 100644
+--- a/gcc/ada/exp_ch5.adb
++++ b/gcc/ada/exp_ch5.adb
+@@ -45,6 +45,7 @@ with Namet;          use Namet;
+ with Nlists;         use Nlists;
+ with Nmake;          use Nmake;
+ with Opt;            use Opt;
++with Optional_Objects; use Optional_Objects;
+ with Restrict;       use Restrict;
+ with Rident;         use Rident;
+ with Rtsfind;        use Rtsfind;
+@@ -2436,6 +2437,21 @@ package body Exp_Ch5 is
+          return;
+       end if;
+ 
++      --  GNAT extension (AI22-0152-1): assignment to an optional object.
++      --  The standard protocol for controlled types (finalize the target,
++      --  then copy and adjust) cannot be used, since the new value may be
++      --  part of the old one (X := X.Left). Initializations (No_Ctrl_Actions
++      --  or No_Finalize_Actions set) use it, except for the null literal.
++
++      if Is_Optional_Wrapper (Typ)
++        and then (Nkind (Rhs) = N_Null
++                   or else (not No_Ctrl_Actions (N)
++                             and then not No_Finalize_Actions (N)))
++      then
++         Expand_Optional_Assignment (N);
++         return;
++      end if;
++
+       --  Ada 2005 (AI-327): Handle assignment to priority of protected object
+ 
+       --  Rewrite an assignment to X'Priority into a run-time call
+diff --git a/gcc/ada/gen_il-fields.ads b/gcc/ada/gen_il-fields.ads
+index 614e8568a..13dddf385 100644
+--- a/gcc/ada/gen_il-fields.ads
++++ b/gcc/ada/gen_il-fields.ads
+@@ -860,6 +860,7 @@ package Gen_IL.Fields is
+       Optimize_Alignment_Time,
+       Optional_Wrapper,
+       Optional_Wrapper_Adjust,
++      Optional_Wrapper_Equality,
+       Optional_Wrapper_Finalize,
+       Original_Access_Type,
+       Original_Array_Type,
+diff --git a/gcc/ada/gen_il-gen-gen_entities.adb b/gcc/ada/gen_il-gen-gen_entities.adb
+index ce3a409a1..2f2efd9ec 100644
+--- a/gcc/ada/gen_il-gen-gen_entities.adb
++++ b/gcc/ada/gen_il-gen-gen_entities.adb
+@@ -529,6 +529,7 @@ begin -- Gen_IL.Gen.Gen_Entities
+         Sm (Optimize_Alignment_Time, Flag),
+         Sm (Optional_Wrapper, Node_Id),
+         Sm (Optional_Wrapper_Adjust, Node_Id, Base_Type_Only),
++        Sm (Optional_Wrapper_Equality, Node_Id, Base_Type_Only),
+         Sm (Optional_Wrapper_Finalize, Node_Id, Base_Type_Only),
+         Sm (Partial_View_Has_Unknown_Discr, Flag),
+         Sm (Related_Expression, Node_Id),
+diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
+index 334e2e013..6011b1080 100644
+--- a/gcc/ada/optional_objects.adb
++++ b/gcc/ada/optional_objects.adb
+@@ -27,6 +27,7 @@ with Atree;          use Atree;
+ with Einfo.Entities; use Einfo.Entities;
+ with Einfo.Utils;    use Einfo.Utils;
+ with Errout;         use Errout;
++with Exp_Ch4;        use Exp_Ch4;
+ with Exp_Ch7;        use Exp_Ch7;
+ with Exp_Util;       use Exp_Util;
+ with Ghost;          use Ghost;
+@@ -40,6 +41,8 @@ with Rident;         use Rident;
+ with Sem;            use Sem;
+ with Sem_Aux;        use Sem_Aux;
+ with Sem_Ch8;        use Sem_Ch8;
++with Sem_Res;        use Sem_Res;
++with Sem_Type;       use Sem_Type;
+ with Sem_Util;       use Sem_Util;
+ with Sinfo.Nodes;    use Sinfo.Nodes;
+ with Sinfo.Utils;    use Sinfo.Utils;
+@@ -65,12 +68,12 @@ package body Optional_Objects is
+       Shared : Boolean) return Entity_Id;
+    --  Build, insert before declaration Decl and analyze the access type, the
+    --  wrapper type and the declarations of the Adjust and Finalize procedures
+-   --  of an optional wrapper of type Typ, whose access type designates Desig
+-   --  (Typ itself or its incomplete view), and return the wrapper. If Shared
+-   --  is True, the wrapper gets the Ghost mode of Typ and is recorded as the
+-   --  optional wrapper of Typ, for reuse by other null inclusions. Otherwise
+-   --  it belongs to the ignored Ghost code being analyzed, is removed with
+-   --  it, and is not recorded.
++   --  and of the equality function of an optional wrapper of type Typ, whose
++   --  access type designates Desig (Typ itself or its incomplete view), and
++   --  return the wrapper. If Shared is True, the wrapper gets the Ghost mode
++   --  of Typ and is recorded as the optional wrapper of Typ, for reuse by
++   --  other null inclusions. Otherwise it belongs to the ignored Ghost code
++   --  being analyzed, is removed with it, and is not recorded.
+ 
+    function Check_Wrapped_Type (Typ : Entity_Id; Loc : Source_Ptr)
+      return Boolean;
+@@ -105,10 +108,28 @@ package body Optional_Objects is
+ 
+    function Make_Wrapper_Bodies (W : Entity_Id) return List_Id;
+    --  Build (but do not analyze) the bodies of the Adjust and Finalize
+-   --  procedures of optional wrapper W, and link them with their specs.
++   --  procedures and of the equality function of optional wrapper W, and
++   --  link them with their specs.
+ 
+-   function Wrapper_Component_Name return Name_Id;
+-   --  Return the name of the component of optional wrappers ("_p")
++   function Is_Statement_Temporary (Obj : Node_Id; N : Node_Id) return Boolean;
++   --  True if Obj is a name denoting an object created during the expansion
++   --  of the right-hand side of assignment statement N and finalized by the
++   --  transient scope of N: the result object of a controlled function call
++   --  (Rnn.all, Rnn being a reference to the result), or the temporary in
++   --  which a controlled aggregate is built.
++
++   function Make_Component_Ref (Pref : Node_Id) return Node_Id;
++   --  Return the selected component Pref._p, Pref being of a wrapper type
++
++   function Make_Designated_Ref (Pref : Node_Id) return Node_Id;
++   --  Return the dereference Pref._p.all, Pref being of a wrapper type
++
++   function Wrapper_Scope (Decl : Node_Id) return Entity_Id;
++   --  Return the scope in which the declarations of a new optional wrapper,
++   --  inserted before declaration Decl, are to be analyzed: the current
++   --  scope, unless it is a type (a record, protected, task or subprogram
++   --  type whose declaration is being analyzed) or a subprogram or entry
++   --  whose profile is being analyzed, in which case its enclosing scope.
+ 
+    Component_Name : Name_Id := No_Name;
+    --  Cache for Wrapper_Component_Name
+@@ -202,6 +223,8 @@ package body Optional_Objects is
+ 
+       Adj_Decl : Node_Id;
+       Adj_Id   : Entity_Id;
++      Eq_Decl  : Node_Id;
++      Eq_Id    : Entity_Id;
+       Fin_Decl : Node_Id;
+       Fin_Id   : Entity_Id;
+       Ptr_Decl : Node_Id;
+@@ -236,6 +259,7 @@ package body Optional_Objects is
+       W_Id   := Make_Defining_Identifier (Loc, W_Nam);
+       Adj_Id := Make_Defining_Identifier (Loc, New_External_Name (W_Nam, 'A'));
+       Fin_Id := Make_Defining_Identifier (Loc, New_External_Name (W_Nam, 'F'));
++      Eq_Id  := Make_Defining_Identifier (Loc, New_External_Name (W_Nam, 'E'));
+ 
+       --  Generate:
+       --    type TNIR is access T;
+@@ -300,7 +324,30 @@ package body Optional_Objects is
+       Insert_Before (Decl, Fin_Decl);
+       Analyze (Fin_Decl);
+ 
++      --  Generate:
++      --    function TNIE (L, R : TNI) return Boolean;
++
++      Eq_Decl :=
++        Make_Subprogram_Declaration (Loc,
++          Specification =>
++            Make_Function_Specification (Loc,
++              Defining_Unit_Name       => Eq_Id,
++              Parameter_Specifications => New_List (
++                Make_Parameter_Specification (Loc,
++                  Defining_Identifier =>
++                    Make_Defining_Identifier (Loc, Name_L),
++                  Parameter_Type      => New_Occurrence_Of (W_Id, Loc)),
++                Make_Parameter_Specification (Loc,
++                  Defining_Identifier =>
++                    Make_Defining_Identifier (Loc, Name_R),
++                  Parameter_Type      => New_Occurrence_Of (W_Id, Loc))),
++              Result_Definition        =>
++                New_Occurrence_Of (Standard_Boolean, Loc)));
++      Insert_Before (Decl, Eq_Decl);
++      Analyze (Eq_Decl);
++
+       Set_Optional_Wrapper_Adjust   (W_Id, Adj_Id);
++      Set_Optional_Wrapper_Equality (W_Id, Eq_Id);
+       Set_Optional_Wrapper_Finalize (W_Id, Fin_Id);
+ 
+       if Shared then
+@@ -411,6 +458,122 @@ package body Optional_Objects is
+       end case;
+    end Check_Optional_Completion;
+ 
++   --------------------------------
++   -- Check_Optional_Conformance --
++   --------------------------------
++
++   procedure Check_Optional_Conformance (Designator : Entity_Id) is
++      type Match is (Same, Null_Inclusion, Different);
++
++      function Compare (T1, T2 : Entity_Id) return Match;
++      --  Compare the types of corresponding formals or results
++
++      -------------
++      -- Compare --
++      -------------
++
++      function Compare (T1, T2 : Entity_Id) return Match is
++      begin
++         if Base_Type (T1) = Base_Type (T2) then
++            return Same;
++
++         elsif Is_Optional_Wrapper (T1)
++           and then not Is_Optional_Wrapper (T2)
++           and then Base_Type (Optional_Designated_Type (T1)) = Base_Type (T2)
++         then
++            return Null_Inclusion;
++
++         elsif Is_Optional_Wrapper (T2)
++           and then not Is_Optional_Wrapper (T1)
++           and then Base_Type (Optional_Designated_Type (T2)) = Base_Type (T1)
++         then
++            return Null_Inclusion;
++
++         else
++            return Different;
++         end if;
++      end Compare;
++
++      --  Local variables
++
++      E      : Entity_Id;
++      F1     : Entity_Id;
++      F2     : Entity_Id;
++      Found  : Boolean;
++      Formal : Entity_Id;
++      Result : Boolean;
++
++   --  Start of processing for Check_Optional_Conformance
++
++   begin
++      E := Current_Entity (Designator);
++      while Present (E) loop
++         if E /= Designator
++           and then Scope (E) = Scope (Designator)
++           and then Ekind (E) = Ekind (Designator)
++           and then not Has_Completion (E)
++         then
++            Found  := True;
++            Formal := Empty;
++            Result := False;
++            F1     := First_Formal (E);
++            F2     := First_Formal (Designator);
++
++            while Found and then Present (F1) and then Present (F2) loop
++               if Ekind (F1) /= Ekind (F2) then
++                  Found := False;
++               else
++                  case Compare (Etype (F1), Etype (F2)) is
++                     when Same =>
++                        null;
++                     when Null_Inclusion =>
++                        if No (Formal) then
++                           Formal := F2;
++                        end if;
++                     when Different =>
++                        Found := False;
++                  end case;
++               end if;
++
++               Next_Formal (F1);
++               Next_Formal (F2);
++            end loop;
++
++            Found := Found and then No (F1) and then No (F2);
++
++            if Found and then Ekind (E) = E_Function then
++               case Compare (Etype (E), Etype (Designator)) is
++                  when Same =>
++                     null;
++                  when Null_Inclusion =>
++                     Result := True;
++                  when Different =>
++                     Found := False;
++               end case;
++            end if;
++
++            if Found and then (Present (Formal) or else Result) then
++               Error_Msg_Sloc := Sloc (E);
++               Error_Msg_N
++                 ("not fully conformant with declaration#", Designator);
++
++               if Present (Formal) then
++                  Error_Msg_NE
++                    ("\null inclusion for & does not match", Designator,
++                     Formal);
++               else
++                  Error_Msg_N
++                    ("\null inclusion of result does not match", Designator);
++               end if;
++
++               return;
++            end if;
++         end if;
++
++         E := Homonym (E);
++      end loop;
++   end Check_Optional_Conformance;
++
+    -------------------------------
+    -- Complete_Optional_Wrapper --
+    -------------------------------
+@@ -436,6 +599,215 @@ package body Optional_Objects is
+       Ignore := Check_Wrapped_Type (Full_T, Sloc (W));
+    end Complete_Optional_Wrapper;
+ 
++   --------------------------------
++   -- Expand_Optional_Assignment --
++   --------------------------------
++
++   procedure Expand_Optional_Assignment (N : Node_Id) is
++      Loc : constant Source_Ptr := Sloc (N);
++      Lhs : constant Node_Id    := Name (N);
++      Rhs : constant Node_Id    := Expression (N);
++      W   : constant Entity_Id  := Base_Type (Etype (Lhs));
++      Ptr : constant Entity_Id  := Optional_Access_Type (W);
++
++      function Assign (Target : Node_Id; Expr : Node_Id) return Node_Id;
++      --  Build the assignment statement Target := Expr, Target being a
++      --  component of a wrapper.
++
++      function Swap (Src : Node_Id; Old_Id : Entity_Id) return List_Id;
++      --  Build the statements Lhs._p := Src._p; Src._p := Old_Id;
++
++      ------------
++      -- Assign --
++      ------------
++
++      function Assign (Target : Node_Id; Expr : Node_Id) return Node_Id is
++      begin
++         Set_Assignment_OK (Target);
++         return
++           Make_Assignment_Statement (Loc,
++             Name       => Target,
++             Expression => Expr);
++      end Assign;
++
++      ----------
++      -- Swap --
++      ----------
++
++      function Swap (Src : Node_Id; Old_Id : Entity_Id) return List_Id is
++      begin
++         return New_List (
++           Assign
++             (Make_Component_Ref (New_Copy_Tree (Lhs)),
++              Make_Component_Ref (New_Copy_Tree (Src))),
++           Assign
++             (Make_Component_Ref (New_Copy_Tree (Src)),
++              New_Occurrence_Of (Old_Id, Loc)));
++      end Swap;
++
++      --  Local variables
++
++      Blk    : Node_Id;
++      New_Id : Entity_Id;
++      Old_Id : Entity_Id;
++
++   --  Start of processing for Expand_Optional_Assignment
++
++   begin
++      --  Generate:
++      --    TNIF (Lhs);
++
++      --  or, for an initialization (the target has no value yet):
++      --    Lhs._p := null;
++
++      if Nkind (Rhs) = N_Null then
++         if No_Ctrl_Actions (N) or else No_Finalize_Actions (N) then
++            Rewrite (N,
++              Assign (Make_Component_Ref (Relocate_Node (Lhs)),
++                      Make_Null (Loc)));
++         else
++            Rewrite (N,
++              Make_Procedure_Call_Statement (Loc,
++                Name                   =>
++                  New_Occurrence_Of (Optional_Wrapper_Finalize (W), Loc),
++                Parameter_Associations => New_List (Relocate_Node (Lhs))));
++         end if;
++
++         Analyze (N);
++         return;
++      end if;
++
++      --  The target is evaluated twice below
++
++      Remove_Side_Effects (Lhs);
++
++      Old_Id := Make_Temporary (Loc, 'P');
++
++      --  The new value is a temporary built for the statement, finalized
++      --  after it: move it into the target and its old value into the
++      --  temporary. Generate:
++
++      --    declare
++      --       Old : constant TNIR := Lhs._p;
++      --    begin
++      --       Lhs._p := Rhs._p;
++      --       Rhs._p := Old;
++      --    end;
++
++      if Is_Statement_Temporary (Rhs, N) then
++         Rewrite (N,
++           Make_Block_Statement (Loc,
++             Declarations               => New_List (
++               Make_Object_Declaration (Loc,
++                 Defining_Identifier => Old_Id,
++                 Constant_Present    => True,
++                 Object_Definition   => New_Occurrence_Of (Ptr, Loc),
++                 Expression          =>
++                   Make_Component_Ref (New_Copy_Tree (Lhs)))),
++             Handled_Statement_Sequence =>
++               Make_Handled_Sequence_Of_Statements (Loc,
++                 Statements => Swap (Rhs, Old_Id))));
++
++      --  Otherwise copy the new value into a temporary, then proceed as
++      --  above. Generate:
++
++      --    if Lhs'Address /= Rhs'Address then
++      --       declare
++      --          New : TNI := Rhs;    --  deep copy (Adjust)
++      --          Old : constant TNIR := Lhs._p;
++      --       begin
++      --          Lhs._p := New._p;
++      --          New._p := Old;
++      --       end;                    --  New is finalized
++      --    end if;
++
++      --  If the copy fails, the target is unchanged. The test avoids a
++      --  useless copy for a self assignment.
++
++      else
++         Remove_Side_Effects (Rhs);
++
++         New_Id := Make_Temporary (Loc, 'N');
++
++         Blk :=
++           Make_Block_Statement (Loc,
++             Declarations               => New_List (
++               Make_Object_Declaration (Loc,
++                 Defining_Identifier => New_Id,
++                 Object_Definition   => New_Occurrence_Of (W, Loc),
++                 Expression          => New_Copy_Tree (Rhs)),
++               Make_Object_Declaration (Loc,
++                 Defining_Identifier => Old_Id,
++                 Constant_Present    => True,
++                 Object_Definition   => New_Occurrence_Of (Ptr, Loc),
++                 Expression          =>
++                   Make_Component_Ref (New_Copy_Tree (Lhs)))),
++             Handled_Statement_Sequence =>
++               Make_Handled_Sequence_Of_Statements (Loc,
++                 Statements =>
++                   Swap (New_Occurrence_Of (New_Id, Loc), Old_Id)));
++
++         if Statically_Different (Lhs, Rhs) then
++            Rewrite (N, Blk);
++
++         else
++            Rewrite (N,
++              Make_Implicit_If_Statement (N,
++                Condition       =>
++                  Make_Op_Ne (Loc,
++                    Left_Opnd  =>
++                      Make_Attribute_Reference (Loc,
++                        Prefix         => New_Copy_Tree (Lhs),
++                        Attribute_Name => Name_Address),
++                    Right_Opnd =>
++                      Make_Attribute_Reference (Loc,
++                        Prefix         => New_Copy_Tree (Rhs),
++                        Attribute_Name => Name_Address)),
++                Then_Statements => New_List (Blk)));
++         end if;
++      end if;
++
++      Analyze (N);
++   end Expand_Optional_Assignment;
++
++   ------------------------------
++   -- Expand_Optional_Equality --
++   ------------------------------
++
++   procedure Expand_Optional_Equality (N : Node_Id) is
++      Loc : constant Source_Ptr := Sloc (N);
++      Typ : constant Entity_Id  := Etype (N);
++      L   : constant Node_Id    := Left_Opnd (N);
++      R   : constant Node_Id    := Right_Opnd (N);
++
++   begin
++      --  Generate:
++      --    L._p = null
++
++      if Nkind (R) = N_Null then
++         Rewrite (N,
++           Make_Op_Eq (Loc,
++             Left_Opnd  => Make_Component_Ref (Relocate_Node (L)),
++             Right_Opnd => Make_Null (Loc)));
++
++      elsif Nkind (L) = N_Null then
++         Rewrite (N,
++           Make_Op_Eq (Loc,
++             Left_Opnd  => Make_Component_Ref (Relocate_Node (R)),
++             Right_Opnd => Make_Null (Loc)));
++
++      --  Generate:
++      --    TNIE (L, R)
++
++      else
++         Rewrite (N,
++           Make_Optional_Equality_Call
++             (Etype (L), Relocate_Node (L), Relocate_Node (R)));
++      end if;
++
++      Analyze_And_Resolve (N, Typ);
++   end Expand_Optional_Equality;
++
+    ----------------------
+    -- Existing_Wrapper --
+    ----------------------
+@@ -546,13 +918,55 @@ package body Optional_Objects is
+                   return Empty;
+                end if;
+ 
+-            --  Parts of a type declaration: look for the enclosing one
++            --  Declarations that may contain a profile (parameters or result
++            --  of subprograms, entries and access-to-subprogram types). The
++            --  definition of a protected or task type, and the body of a
++            --  protected type, cannot contain a type declaration: the
++            --  wrapper is declared before the protected or task unit.
++
++            when N_Abstract_Subprogram_Declaration
++               | N_Entry_Body
++               | N_Entry_Declaration
++               | N_Expression_Function
++               | N_Protected_Body
++               | N_Protected_Type_Declaration
++               | N_Single_Protected_Declaration
++               | N_Single_Task_Declaration
++               | N_Subprogram_Body
++               | N_Subprogram_Body_Stub
++               | N_Subprogram_Declaration
++               | N_Subprogram_Renaming_Declaration
++               | N_Task_Type_Declaration
++            =>
++               if Nkind (Parent (P)) = N_Protected_Body then
++                  P := Parent (P);
++
++               elsif Nkind (Parent (P)) in N_Protected_Definition
++                                         | N_Task_Definition
++               then
++                  P := Parent (Parent (P));
++
++               elsif Is_List_Member (P) then
++                  return P;
++
++               else
++                  return Empty;
++               end if;
++
++            --  Parts of a type declaration or of a profile: look for the
++            --  enclosing declaration.
+ 
+-            when N_Component_Declaration
++            when N_Access_Definition
++               | N_Access_Function_Definition
++               | N_Access_Procedure_Definition
+                | N_Component_Definition
+                | N_Component_List
+                | N_Constrained_Array_Definition
+                | N_Derived_Type_Definition
++               | N_Entry_Body_Formal_Part
++               | N_Function_Specification
++               | N_Parameter_Specification
++               | N_Procedure_Specification
+                | N_Record_Definition
+                | N_Unconstrained_Array_Definition
+                | N_Variant
+@@ -560,6 +974,16 @@ package body Optional_Objects is
+             =>
+                P := Parent (P);
+ 
++            --  Components of protected types are not supported (they would
++            --  need the wrapper before the protected type declaration).
++
++            when N_Component_Declaration =>
++               if Nkind (Parent (P)) = N_Protected_Definition then
++                  return Empty;
++               end if;
++
++               P := Parent (P);
++
+             when others =>
+                return Empty;
+          end case;
+@@ -580,6 +1004,42 @@ package body Optional_Objects is
+       return Frozen (Typ) and then Frozen (Base_Type (Typ));
+    end Is_Fully_Frozen;
+ 
++   ---------------------------
++   -- Is_Optional_Aggregate --
++   ---------------------------
++
++   function Is_Optional_Aggregate (N : Node_Id) return Boolean is
++      Assoc : Node_Id;
++
++   begin
++      if Nkind (N) /= N_Aggregate
++        or else Present (Expressions (N))
++        or else List_Length (Component_Associations (N)) /= 1
++      then
++         return False;
++      end if;
++
++      Assoc := First (Component_Associations (N));
++
++      return Nkind (Assoc) = N_Component_Association
++        and then List_Length (Choices (Assoc)) = 1
++        and then Nkind (First (Choices (Assoc))) = N_Identifier
++        and then Chars (First (Choices (Assoc))) = Wrapper_Component_Name;
++   end Is_Optional_Aggregate;
++
++   -----------------------------
++   -- Is_Optional_Dereference --
++   -----------------------------
++
++   function Is_Optional_Dereference (N : Node_Id) return Boolean is
++   begin
++      return Nkind (N) = N_Explicit_Dereference
++        and then Nkind (Prefix (N)) = N_Selected_Component
++        and then Chars (Selector_Name (Prefix (N))) = Wrapper_Component_Name
++        and then Present (Etype (Prefix (Prefix (N))))
++        and then Is_Optional_Wrapper (Etype (Prefix (Prefix (N))));
++   end Is_Optional_Dereference;
++
+    -----------------------------------
+    -- Is_Optional_Wrapper_Reference --
+    -----------------------------------
+@@ -593,6 +1053,68 @@ package body Optional_Objects is
+         and then Is_Optional_Wrapper (Entity (N));
+    end Is_Optional_Wrapper_Reference;
+ 
++   ----------------------------
++   -- Is_Statement_Temporary --
++   ----------------------------
++
++   function Is_Statement_Temporary (Obj : Node_Id; N : Node_Id)
++     return Boolean
++   is
++      Decl : Node_Id;
++      E    : Entity_Id;
++
++   begin
++      --  Result of a function call: Rnn.all, with
++      --    Rnn : constant <access type> := F (...)'Reference;
++
++      if Nkind (Obj) = N_Explicit_Dereference
++        and then Is_Entity_Name (Prefix (Obj))
++      then
++         E := Entity (Prefix (Obj));
++
++         if Ekind (E) /= E_Constant then
++            return False;
++         end if;
++
++         Decl := Parent (E);
++
++         if Nkind (Decl) /= N_Object_Declaration
++           or else Nkind (Expression (Decl)) /= N_Reference
++           or else Nkind (Prefix (Expression (Decl))) /= N_Function_Call
++         then
++            return False;
++         end if;
++
++      --  Temporary in which an aggregate is built
++
++      elsif Is_Entity_Name (Obj) then
++         E := Entity (Obj);
++
++         if Ekind (E) /= E_Variable
++           or else No (Last_Aggregate_Assignment (E))
++         then
++            return False;
++         end if;
++
++         Decl := Parent (E);
++
++      else
++         return False;
++      end if;
++
++      --  The object must have been declared during the expansion of N, in
++      --  the transient scope created for N, which finalizes it.
++
++      return not Comes_From_Source (E)
++        and then Nkind (Decl) = N_Object_Declaration
++        and then Scope_Is_Transient
++        and then Node_To_Be_Wrapped = N
++        and then Is_List_Member (Decl)
++        and then List_Containing (Decl) =
++                   Scope_Stack.Table (Scope_Stack.Last).Actions_To_Be_Wrapped
++                     (Before);
++   end Is_Statement_Temporary;
++
+    --------------------------
+    -- Legal_Null_Inclusion --
+    --------------------------
+@@ -659,16 +1181,22 @@ package body Optional_Objects is
+             & "Default_Storage_Pool (null)", Loc);
+          return False;
+ 
+-      elsif No (Insertion_Point (Context)) then
+-         if Is_Protected_Type (Current_Scope) then
+-            Error_Msg
+-              ("null inclusion is not yet supported for components of "
+-               & "protected types", Loc);
+-         else
+-            Error_Msg ("null inclusion is not yet supported in this context",
+-                       Loc);
+-         end if;
++      elsif Nkind (Context) = N_Component_Declaration
++        and then Is_Protected_Type (Current_Scope)
++      then
++         Error_Msg
++           ("null inclusion is not yet supported for components of "
++            & "protected types", Loc);
++         return False;
++
++      --  Declare expressions (the wrapper declarations cannot be inserted
++      --  there, and the objects would need finalization)
+ 
++      elsif Nkind (Context) = N_Object_Declaration
++        and then Nkind (Parent (Context)) = N_Expression_With_Actions
++      then
++         Error_Msg ("null inclusion is not yet supported in this context",
++                    Loc);
+          return False;
+       end if;
+ 
+@@ -736,11 +1264,46 @@ package body Optional_Objects is
+          end if;
+ 
+          return False;
++
++      --  A new wrapper must be declared before a declaration in a
++      --  declarative list (see Insertion_Point). This is not possible for
++      --  example for a library-level subprogram, or an accept statement.
++
++      elsif No (Existing_Wrapper (Typ))
++        and then No (Insertion_Point (Context))
++      then
++         Error_Msg ("null inclusion is not yet supported in this context",
++                    Loc);
++         return False;
+       end if;
+ 
+       return True;
+    end Legal_Null_Inclusion;
+ 
++   ------------------------
++   -- Make_Component_Ref --
++   ------------------------
++
++   function Make_Component_Ref (Pref : Node_Id) return Node_Id is
++   begin
++      return
++        Make_Selected_Component (Sloc (Pref),
++          Prefix        => Pref,
++          Selector_Name =>
++            Make_Identifier (Sloc (Pref), Wrapper_Component_Name));
++   end Make_Component_Ref;
++
++   -------------------------
++   -- Make_Designated_Ref --
++   -------------------------
++
++   function Make_Designated_Ref (Pref : Node_Id) return Node_Id is
++   begin
++      return
++        Make_Explicit_Dereference (Sloc (Pref),
++          Prefix => Make_Component_Ref (Pref));
++   end Make_Designated_Ref;
++
+    -------------------------
+    -- Make_Null_Inclusion --
+    -------------------------
+@@ -756,8 +1319,11 @@ package body Optional_Objects is
+       --  A wrapper created in ignored Ghost code is removed with that code,
+       --  so it must not be reused by other null inclusions.
+ 
+-      Typ : Entity_Id;
+-      W   : Entity_Id;
++      Decl   : Node_Id;
++      Pushed : Boolean;
++      Scop   : Entity_Id;
++      Typ    : Entity_Id;
++      W      : Entity_Id;
+ 
+    begin
+       if Present (Self_Typ) then
+@@ -769,12 +1335,24 @@ package body Optional_Objects is
+       W := Existing_Wrapper (Typ);
+ 
+       if No (W) then
++         Decl := Insertion_Point (Context);
++         Scop := Wrapper_Scope (Decl);
++
++         --  The declarations are analyzed in the scope of the declarative
++         --  region that contains Decl.
++
++         Pushed := Scop /= Current_Scope;
++
++         if Pushed then
++            Push_Scope (Scop);
++         end if;
++
+          if Present (Self_Typ) then
+             W :=
+               Build_Wrapper
+                 (Typ    => Typ,
+                  Desig  => Incomplete_View (Self_Typ),
+-                 Decl   => Insertion_Point (Context),
++                 Decl   => Decl,
+                  Loc    => Loc,
+                  Shared => Shared);
+          else
+@@ -782,7 +1360,7 @@ package body Optional_Objects is
+               Build_Wrapper
+                 (Typ    => Typ,
+                  Desig  => Typ,
+-                 Decl   => Insertion_Point (Context),
++                 Decl   => Decl,
+                  Loc    => Loc,
+                  Shared => Shared);
+          end if;
+@@ -803,15 +1381,36 @@ package body Optional_Objects is
+                end if;
+ 
+                Insert_List_Before_And_Analyze
+-                 (Insertion_Point (Context), Make_Wrapper_Bodies (W));
++                 (Decl, Make_Wrapper_Bodies (W));
+                Restore_Ghost_Region (Saved_Ghost_Config);
+             end;
+          end if;
++
++         if Pushed then
++            Pop_Scope;
++         end if;
+       end if;
+ 
+       Rewrite (Ind, New_Occurrence_Of (W, Loc));
+    end Make_Null_Inclusion;
+ 
++   ---------------------------------
++   -- Make_Optional_Equality_Call --
++   ---------------------------------
++
++   function Make_Optional_Equality_Call
++     (W   : Entity_Id;
++      Lhs : Node_Id;
++      Rhs : Node_Id) return Node_Id
++   is
++   begin
++      return
++        Make_Function_Call (Sloc (Lhs),
++          Name                   =>
++            New_Occurrence_Of (Optional_Wrapper_Equality (W), Sloc (Lhs)),
++          Parameter_Associations => New_List (Lhs, Rhs));
++   end Make_Optional_Equality_Call;
++
+    -------------------------
+    -- Make_Wrapper_Bodies --
+    -------------------------
+@@ -824,24 +1423,26 @@ package body Optional_Objects is
+       Ptr    : constant Entity_Id  := Optional_Access_Type (W);
+       Typ    : constant Entity_Id  := Optional_Designated_Type (W);
+ 
+-      function Comp_Ref return Node_Id;
+-      --  Build a reference to V._p, V being the formal of the procedures
++      function Comp_Ref (Nam : Name_Id := Name_V) return Node_Id;
++      --  Build a reference to Nam._p, Nam being the name of a formal of the
++      --  generated subprograms (V for Adjust and Finalize, L or R for the
++      --  equality function).
+ 
+       function Make_Body
+         (Proc_Id : Entity_Id;
+          Decls   : List_Id;
+          Stmts   : List_Id) return Node_Id;
+-      --  Build the body of procedure Proc_Id and link it with its spec
++      --  Build the body of subprogram Proc_Id and link it with its spec
+ 
+       --------------
+       -- Comp_Ref --
+       --------------
+ 
+-      function Comp_Ref return Node_Id is
++      function Comp_Ref (Nam : Name_Id := Name_V) return Node_Id is
+       begin
+          return
+            Make_Selected_Component (Loc,
+-             Prefix        => Make_Identifier (Loc, Name_V),
++             Prefix        => Make_Identifier (Loc, Nam),
+              Selector_Name => New_Occurrence_Of (Comp, Loc));
+       end Comp_Ref;
+ 
+@@ -875,7 +1476,9 @@ package body Optional_Objects is
+ 
+       --  Local variables
+ 
++      Eq_Id      : constant Entity_Id := Optional_Wrapper_Equality (W);
+       Bodies     : constant List_Id   := New_List;
++      Eq_Expr    : Node_Id := Empty;
+       Fin_Call   : Node_Id;
+       Free_Stmt  : Node_Id;
+       Obj_Ref    : Node_Id;
+@@ -985,6 +1588,61 @@ package body Optional_Objects is
+                   Right_Opnd => Make_Null (Loc)),
+               Then_Statements => Then_Stmts))));
+ 
++      --  Generate:
++      --    function TNIE (L, R : TNI) return Boolean is
++      --    begin
++      --       if L._p = null or else R._p = null then
++      --          return L._p = R._p;
++      --       end if;
++      --       return L._p.all = R._p.all;
++      --    end TNIE;
++
++      --  The designated values are compared with the equality that applies
++      --  to a component of type T in the predefined equality of an enclosing
++      --  type (RM 4.5.2(14/3, 24/3)): the primitive equality of a record
++      --  type, which may be user-defined, and the predefined equality of an
++      --  array type.
++
++      if Is_Record_Type (Typ) then
++         Eq_Expr :=
++           Build_Eq_Call
++             (Typ, Loc,
++              Make_Explicit_Dereference (Loc, Comp_Ref (Name_L)),
++              Make_Explicit_Dereference (Loc, Comp_Ref (Name_R)));
++      end if;
++
++      if No (Eq_Expr) then
++         Eq_Expr :=
++           Make_Op_Eq (Loc,
++             Left_Opnd  => Make_Explicit_Dereference (Loc, Comp_Ref (Name_L)),
++             Right_Opnd =>
++               Make_Explicit_Dereference (Loc, Comp_Ref (Name_R)));
++      end if;
++
++      Append_To (Bodies,
++        Make_Body (Eq_Id,
++          Decls => New_List,
++          Stmts => New_List (
++            Make_If_Statement (Loc,
++              Condition       =>
++                Make_Or_Else (Loc,
++                  Left_Opnd  =>
++                    Make_Op_Eq (Loc,
++                      Left_Opnd  => Comp_Ref (Name_L),
++                      Right_Opnd => Make_Null (Loc)),
++                  Right_Opnd =>
++                    Make_Op_Eq (Loc,
++                      Left_Opnd  => Comp_Ref (Name_R),
++                      Right_Opnd => Make_Null (Loc))),
++              Then_Statements => New_List (
++                Make_Simple_Return_Statement (Loc,
++                  Expression =>
++                    Make_Op_Eq (Loc,
++                      Left_Opnd  => Comp_Ref (Name_L),
++                      Right_Opnd => Comp_Ref (Name_R))))),
++            Make_Simple_Return_Statement (Loc,
++              Expression => Eq_Expr))));
++
+       return Bodies;
+    end Make_Wrapper_Bodies;
+ 
+@@ -997,6 +1655,58 @@ package body Optional_Objects is
+       return Etype (First_Component (Base_Type (W)));
+    end Optional_Access_Type;
+ 
++   ----------------------------
++   -- Optional_Conversion_OK --
++   ----------------------------
++
++   function Optional_Conversion_OK (Typ : Entity_Id; N : Node_Id)
++     return Boolean
++   is
++      I  : Interp_Index;
++      It : Interp;
++
++   begin
++      --  The implicit allocation of a copy is not a variable, it cannot be
++      --  the actual of an out or in out parameter.
++
++      if Present (Typ)
++        and then Is_Optional_Wrapper (Typ)
++        and then Is_Actual_Out_Or_In_Out_Parameter (N)
++      then
++         return False;
++
++      --  An aggregate whose expected type is not a wrapper type is never
++      --  converted: it is an aggregate of that type (an aggregate expected
++      --  as a wrapper is handled by Resolve_Optional_Conversion).
++
++      elsif Nkind (N) in N_Aggregate
++                       | N_Delta_Aggregate
++                       | N_Extension_Aggregate
++        and then not Is_Optional_Wrapper (Typ)
++      then
++         return False;
++
++      elsif not Is_Overloaded (N) then
++         return Optional_Types_Compatible (Typ, Etype (N));
++
++      --  If N is overloaded and a wrapper is expected, the interpretation
++      --  is chosen when the qualified expression T'(N) is resolved (see
++      --  Resolve_Optional_Conversion).
++
++      elsif Present (Typ) and then Is_Optional_Wrapper (Typ) then
++         Get_First_Interp (N, I, It);
++         while Present (It.Typ) loop
++            if Optional_Types_Compatible (Typ, It.Typ) then
++               return True;
++            end if;
++
++            Get_Next_Interp (I, It);
++         end loop;
++      end if;
++
++      return False;
++   end Optional_Conversion_OK;
++
+    ------------------------------
+    -- Optional_Designated_Type --
+    ------------------------------
+@@ -1006,6 +1716,34 @@ package body Optional_Objects is
+       return Designated_Type (Optional_Access_Type (W));
+    end Optional_Designated_Type;
+ 
++   -------------------------------
++   -- Optional_Types_Compatible --
++   -------------------------------
++
++   function Optional_Types_Compatible
++     (Typ    : Entity_Id;
++      Actual : Entity_Id) return Boolean
++   is
++   begin
++      if No (Typ)
++        or else No (Actual)
++        or else Typ = Any_Type
++        or else Actual = Any_Type
++      then
++         return False;
++
++      elsif Is_Optional_Wrapper (Typ) then
++         return not Is_Optional_Wrapper (Actual)
++           and then Covers (Optional_Designated_Type (Typ), Actual);
++
++      elsif Is_Optional_Wrapper (Actual) then
++         return Covers (Typ, Optional_Designated_Type (Actual));
++
++      else
++         return False;
++      end if;
++   end Optional_Types_Compatible;
++
+    ----------------------------
+    -- Process_Null_Inclusion --
+    ----------------------------
+@@ -1015,17 +1753,135 @@ package body Optional_Objects is
+       if Is_Optional_Wrapper_Reference (Ind) then
+          null;
+ 
++      --  A copy of such a reference whose entity has been reset for a new
++      --  analysis (Copy_Separate_Tree, for example of the profile of an
++      --  access-to-subprogram parameter): it denotes the wrapper by name.
++
++      elsif Nkind (Ind) in N_Identifier | N_Expanded_Name
++        and then not Comes_From_Source (Ind)
++        and then No (Entity (Ind))
++      then
++         Find_Type (Ind);
++
+       elsif Legal_Null_Inclusion (Ind, Context) then
+          Make_Null_Inclusion (Ind, Context);
+ 
+-      --  After an error, replace the subtype indication by Any_Type to avoid
+-      --  cascaded errors on the declaration and its uses.
++      --  After an error in a profile (parameter or result subtype), the
++      --  null inclusion is ignored, so that the profile still matches the
++      --  same subprograms (for example in generic instances).
++
++      elsif Nkind (Context) in N_Access_Function_Definition
++                             | N_Function_Specification
++                             | N_Parameter_Specification
++      then
++         null;
++
++      --  After another error, replace the subtype indication by Any_Type to
++      --  avoid cascaded errors on the declaration and its uses.
+ 
+       else
+          Rewrite (Ind, New_Occurrence_Of (Any_Type, Sloc (Ind)));
+       end if;
+    end Process_Null_Inclusion;
+ 
++   ---------------------------------
++   -- Resolve_Optional_Conversion --
++   ---------------------------------
++
++   procedure Resolve_Optional_Conversion (N : Node_Id; Typ : Entity_Id) is
++      Loc  : constant Source_Ptr := Sloc (N);
++      Expr : Node_Id;
++
++   begin
++      --  The type of a delta aggregate is that of its base expression, which
++      --  is a wrapper (X with delta ...) when the aggregate is expected to be
++      --  of the wrapper type: it is an aggregate of the designated type,
++      --  whose base is the designated value.
++
++      if Nkind (N) = N_Delta_Aggregate
++        and then Is_Optional_Wrapper (Etype (Expression (N)))
++      then
++         Rewrite (Expression (N),
++           Make_Designated_Ref (Relocate_Node (Expression (N))));
++         Analyze (Expression (N));
++         Set_Etype (N, Etype (Expression (N)));
++      end if;
++
++      Expr := Relocate_Node (N);
++
++      --  Generate:
++      --    (_p => new T'(N))
++
++      if Is_Optional_Wrapper (Typ) then
++         Rewrite (N,
++           Make_Aggregate (Loc,
++             Component_Associations => New_List (
++               Make_Component_Association (Loc,
++                 Choices    => New_List (
++                   Make_Identifier (Loc, Wrapper_Component_Name)),
++                 Expression =>
++                   Make_Allocator (Loc,
++                     Expression =>
++                       Make_Qualified_Expression (Loc,
++                         Subtype_Mark =>
++                           New_Occurrence_Of
++                             (Optional_Designated_Type (Typ), Loc),
++                         Expression   => Expr))))));
++
++      --  Generate:
++      --    N._p.all
++
++      else
++         Rewrite (N, Make_Designated_Ref (Expr));
++      end if;
++
++      Analyze_And_Resolve (N, Typ);
++   end Resolve_Optional_Conversion;
++
++   ---------------------------
++   -- Resolve_Optional_Null --
++   ---------------------------
++
++   procedure Resolve_Optional_Null (N : Node_Id; Typ : Entity_Id) is
++      Loc : constant Source_Ptr := Sloc (N);
++      Par : constant Node_Id    := Parent (N);
++
++   begin
++      --  The null literal is left as is in the contexts where it is
++      --  expanded specifically.
++
++      if Nkind (Par) in N_Op_Eq | N_Op_Ne
++        or else (Nkind (Par) = N_Assignment_Statement
++                  and then Expression (Par) = N)
++      then
++         Set_Etype (N, Typ);
++
++      --  Generate:
++      --    (_p => null)
++
++      else
++         Rewrite (N,
++           Make_Aggregate (Loc,
++             Component_Associations => New_List (
++               Make_Component_Association (Loc,
++                 Choices    => New_List (
++                   Make_Identifier (Loc, Wrapper_Component_Name)),
++                 Expression => Make_Null (Loc)))));
++
++         Analyze_And_Resolve (N, Typ);
++      end if;
++   end Resolve_Optional_Null;
++
++   -----------------------------
++   -- Rewrite_Optional_Prefix --
++   -----------------------------
++
++   procedure Rewrite_Optional_Prefix (P : Node_Id) is
++   begin
++      Rewrite (P, Make_Designated_Ref (Relocate_Node (P)));
++      Analyze (P);
++   end Rewrite_Optional_Prefix;
++
+    ----------------------------
+    -- Wrapper_Component_Name --
+    ----------------------------
+@@ -1039,4 +1895,52 @@ package body Optional_Objects is
+       return Component_Name;
+    end Wrapper_Component_Name;
+ 
++   -------------------
++   -- Wrapper_Scope --
++   -------------------
++
++   function Wrapper_Scope (Decl : Node_Id) return Entity_Id is
++      function Declared_By_Decl (S : Entity_Id) return Boolean;
++      --  True if the declaration of subprogram or entry S is Decl or is
++      --  within Decl (the profile of S is being analyzed).
++
++      ----------------------
++      -- Declared_By_Decl --
++      ----------------------
++
++      function Declared_By_Decl (S : Entity_Id) return Boolean is
++         P : Node_Id := Parent (S);
++
++      begin
++         while Present (P) loop
++            if P = Decl then
++               return True;
++            end if;
++
++            P := Parent (P);
++         end loop;
++
++         return False;
++      end Declared_By_Decl;
++
++      --  Local variables
++
++      S : Entity_Id := Current_Scope;
++
++   --  Start of processing for Wrapper_Scope
++
++   begin
++      while Present (S) and then S /= Standard_Standard loop
++         if Is_Type (S)
++           or else (Is_Subprogram_Or_Entry (S) and then Declared_By_Decl (S))
++         then
++            S := Scope (S);
++         else
++            exit;
++         end if;
++      end loop;
++
++      return S;
++   end Wrapper_Scope;
++
+ end Optional_Objects;
+diff --git a/gcc/ada/optional_objects.ads b/gcc/ada/optional_objects.ads
+index 6ac91ea5d..39d668199 100644
+--- a/gcc/ada/optional_objects.ads
++++ b/gcc/ada/optional_objects.ads
+@@ -41,6 +41,7 @@
+ --    end record;
+ --    procedure TNIA (V : in out TNI);    --  Adjust: deep copy
+ --    procedure TNIF (V : in out TNI);    --  Finalize: release
++--    function TNIE (L, R : TNI) return Boolean;  --  equality (see below)
+ 
+ --  The wrapper is a controlled type (with strict finalization), so the
+ --  existing finalization machinery deals with objects and components of
+@@ -49,24 +50,54 @@
+ --  procedures are found through the entity fields Optional_Wrapper_Adjust
+ --  and Optional_Wrapper_Finalize (see Exp_Util.Find_Controlled_Prim_Op).
+ 
+---  The type, its access type and the two subprogram declarations are inserted
+---  before the declaration that contains the first null inclusion of T (for
+---  a component, before the enclosing type declaration). One wrapper is
+---  generated per type T and cached in the Optional_Wrapper field of T; it is
+---  reused as long as its scope is active. The bodies of the two procedures
+---  need T to be frozen: they are inserted immediately if T is already
+---  frozen, otherwise they are appended to the freeze actions of T (see
+---  Exp_Ch3.Freeze_Type). A component of the record type being declared
+---  ("Left : null or Tree" inside Tree) is processed before the components
+---  are analyzed, and the access type then designates an incomplete view of
+---  the record type (see Sem_Ch3.Check_Anonymous_Access_Component). The
+---  wrapper of an incomplete type is also recorded on its full view when the
+---  type is completed, and the full view is checked then.
++--  The type, its access type and the three subprogram declarations are
++--  inserted before the declaration that contains the first null inclusion of
++--  T (for a component, before the enclosing type declaration; for a profile,
++--  before the subprogram, entry, protected or task unit or access type; see
++--  Insertion_Point in the body). One wrapper is generated per type T and
++--  cached in the Optional_Wrapper field of T; it is reused as long as its
++--  scope is active. The bodies of the three subprograms need T to be
++--  frozen: they are inserted immediately if T is already frozen, otherwise
++--  they are appended to the freeze actions of T (see Exp_Ch3.Freeze_Type).
++--  A component of the record type being declared ("Left : null or Tree"
++--  inside Tree) is processed before the components are analyzed, and the
++--  access type then designates an incomplete view of the record type (see
++--  Sem_Ch3.Check_Anonymous_Access_Component). The wrapper of an incomplete
++--  type is also recorded on its full view when the type is completed, and
++--  the full view is checked then.
+ 
+ --  Only untagged, nonlimited record and array types declared in the current
+ --  compilation unit are supported for now, without constraint, outside of
+ --  generic units.
+ 
++--  The wrapper also has an equality function (field Optional_Wrapper_
++--  Equality), which is used for its predefined equality and for the
++--  equality of enclosing types:
++
++--    function TNIE (L, R : TNI) return Boolean;
++--    --  True if both are null, False if one of them is null, otherwise the
++--    --  equality of a component of type T applied to L._p.all and R._p.all
++
++--  Values of wrapper types are written in terms of T (see Sem_Res and
++--  Sem_Ch4, which call the routines below):
++
++--    null, where a wrapper is expected     (_p => null), or left as is as
++--                                          the operand of "=" or "/=" or
++--                                          the right side of an assignment
++--    X.C, X (I), X (A .. B), X'First...    X._p.all.C, X._p.all (I), ...
++--                                          (with an access check)
++--    a T value V where W is expected       (_p => new T'(V))
++--    (an aggregate expected as W is an aggregate of T, so this applies)
++--    a W value X where T is expected       X._p.all (with an access check)
++
++--  The two conversions of whole values are only applied when resolution
++--  has otherwise failed (see Sem_Res.Resolve), so that the resolution of
++--  programs that do not use null inclusions is not affected. Assignments to
++--  objects of a wrapper type are expanded specifically (see Expand_Optional_
++--  Assignment): the standard protocol for controlled types (finalize the
++--  target, copy, adjust) would read freed memory in X := X.Left.
++
++with Namet; use Namet;
+ with Types; use Types;
+ 
+ package Optional_Objects is
+@@ -77,6 +108,13 @@ package Optional_Objects is
+    --  Finalize bodies have not been built yet, append them to the freeze
+    --  actions of Typ.
+ 
++   procedure Check_Optional_Conformance (Designator : Entity_Id);
++   --  Called when no declaration has been found for the body of subprogram
++   --  Designator. If a declaration of the same scope without completion
++   --  differs from it only by null inclusions in its profile, report that
++   --  they do not conform (the optional wrapper being a distinct type, the
++   --  body would otherwise silently declare another subprogram).
++
+    procedure Check_Optional_Completion (Inc_T : Entity_Id; N : Node_Id);
+    --  Called when the incomplete type Inc_T, which has an optional wrapper, is
+    --  completed by declaration N. Reject the completion if it is a private
+@@ -91,6 +129,43 @@ package Optional_Objects is
+    --  a record type with a self-referencing optional component is found to
+    --  be limited because of a limited component.
+ 
++   procedure Expand_Optional_Assignment (N : Node_Id);
++   --  Expand assignment statement N, whose target is of an optional wrapper
++   --  type W and which is not an initialization (the flags No_Ctrl_Actions
++   --  and No_Finalize_Actions are not set; for an initialization, only the
++   --  null literal is expanded here). The new value is built before the old
++   --  value of the target is released:
++
++   --    Lhs := null                 TNIF (Lhs)
++   --    Lhs := <temporary>          Old : constant TNIR := Lhs._p;
++   --                                Lhs._p := Tmp._p;  Tmp._p := Old;
++   --                                (Tmp is finalized by the transient scope)
++   --    Lhs := Rhs                  if Lhs'Address /= Rhs'Address then
++   --                                   declare
++   --                                      New : W := Rhs;  --  deep copy
++   --                                      Old : constant TNIR := Lhs._p;
++   --                                   begin
++   --                                      Lhs._p := New._p;  New._p := Old;
++   --                                   end;  --  New is finalized
++   --                                end if;
++
++   --  The second form applies when the right-hand side is the result object
++   --  of a function call, or a temporary built for an aggregate (which is
++   --  the case of the implicit allocation (_p => new T'(V))), declared for
++   --  the statement: the new value is moved, not copied.
++
++   procedure Expand_Optional_Equality (N : Node_Id);
++   --  Expand node N, an equality operator whose operands are of an optional
++   --  wrapper type, possibly with one null operand.
++
++   function Is_Optional_Aggregate (N : Node_Id) return Boolean;
++   --  True if N is an aggregate of an optional wrapper type built by the
++   --  compiler, i.e. (_p => <expression>).
++
++   function Is_Optional_Dereference (N : Node_Id) return Boolean;
++   --  True if N is the dereference P._p.all of the value designated by P, an
++   --  expression of an optional wrapper type.
++
+    function Is_Optional_Wrapper_Reference (N : Node_Id) return Boolean;
+    --  True if N is a reference to an optional wrapper type, as produced by
+    --  the rewriting of a subtype indication with a null inclusion. Used to
+@@ -116,6 +191,13 @@ package Optional_Objects is
+    --  and rewrite Ind as a reference to the wrapper. If Self_Typ is present,
+    --  its incomplete view must have been declared already.
+ 
++   function Make_Optional_Equality_Call
++     (W   : Entity_Id;
++      Lhs : Node_Id;
++      Rhs : Node_Id) return Node_Id;
++   --  Return a call to the equality function of optional wrapper type W with
++   --  operands Lhs and Rhs, for the equality of an enclosing type.
++
+    function Optional_Access_Type (W : Entity_Id) return Entity_Id;
+    --  Given an optional wrapper type W, return the access type of its
+    --  component.
+@@ -124,9 +206,51 @@ package Optional_Objects is
+    --  Given an optional wrapper type W, return the type designated by its
+    --  component (the full view if available).
+ 
++   function Optional_Conversion_OK (Typ : Entity_Id; N : Node_Id)
++     return Boolean;
++   --  True if expression N, which has been analyzed and could not be resolved
++   --  with type Typ, can be converted to Typ by Resolve_Optional_Conversion:
++   --  Typ is an optional wrapper type and N is of its designated type, or
++   --  the reverse. If N is overloaded, one of its interpretations must be.
++
++   function Optional_Types_Compatible
++     (Typ    : Entity_Id;
++      Actual : Entity_Id) return Boolean;
++   --  True if Typ is an optional wrapper type and Actual is covered by its
++   --  designated type, or Actual is an optional wrapper type whose designated
++   --  type is covered by Typ. Used by Sem_Type.Has_Compatible_Type, so that
++   --  overload resolution keeps the interpretations whose types differ only
++   --  by an optional wrapper.
++
+    procedure Process_Null_Inclusion (Ind : Node_Id; Context : Node_Id);
+    --  Process subtype indication Ind, preceded by "null or", in Context (see
+    --  Legal_Null_Inclusion): unless already done, check its legality and on
+    --  success rewrite it as a reference to the optional wrapper of its type.
+ 
++   procedure Resolve_Optional_Conversion (N : Node_Id; Typ : Entity_Id);
++   --  N is an expression and Typ the type expected for it. If Typ is an
++   --  optional wrapper type, rewrite N as the aggregate (_p => new T'(N)),
++   --  where T is the designated type of Typ (implicit allocation of a copy).
++   --  Otherwise N is of an optional wrapper type whose designated type is
++   --  Typ, and is rewritten as N._p.all (with an access check). In both
++   --  cases the result is analyzed and resolved with type Typ.
++
++   procedure Resolve_Optional_Null (N : Node_Id; Typ : Entity_Id);
++   --  Resolve the null literal N, expected to be of optional wrapper type
++   --  Typ. N is rewritten as the aggregate (_p => null), except as operand
++   --  of an equality operator or as the right-hand side of an assignment,
++   --  where it is left as is (see Expand_Optional_Equality and Expand_
++   --  Optional_Assignment).
++
++   procedure Rewrite_Optional_Prefix (P : Node_Id);
++   --  P is the analyzed prefix of a selected component, an indexed
++   --  component, a slice or an array attribute, and is of an optional
++   --  wrapper type. Rewrite P as P._p.all and analyze it, so that the
++   --  enclosing construct applies to the designated value (with an access
++   --  check when P is null).
++
++   function Wrapper_Component_Name return Name_Id;
++   --  Return the name of the component of optional wrappers ("_p"), which
++   --  cannot be written in the source.
++
+ end Optional_Objects;
+diff --git a/gcc/ada/sem_attr.adb b/gcc/ada/sem_attr.adb
+index e4fc782fc..092491b1f 100644
+--- a/gcc/ada/sem_attr.adb
++++ b/gcc/ada/sem_attr.adb
+@@ -49,6 +49,7 @@ with Mutably_Tagged; use Mutably_Tagged;
+ with Nlists;         use Nlists;
+ with Nmake;          use Nmake;
+ with Opt;            use Opt;
++with Optional_Objects; use Optional_Objects;
+ with Restrict;       use Restrict;
+ with Rident;         use Rident;
+ with Rtsfind;        use Rtsfind;
+@@ -2132,6 +2133,20 @@ package body Sem_Attr is
+                raise Bad_Attribute;
+             end if;
+ 
++            P_Base_Type := Base_Type (P_Type);
++
++         --  GNAT extension (AI22-0152-1): the prefix is an optional object,
++         --  apply the attribute to its designated value (P._p.all).
++
++         elsif Is_Optional_Wrapper (P_Type) then
++            Rewrite_Optional_Prefix (P_Old);
++            Resolve (P_Old);
++            P_Type := Etype (P_Old);
++
++            if P_Type = Any_Type then
++               raise Bad_Attribute;
++            end if;
++
+             P_Base_Type := Base_Type (P_Type);
+          end if;
+       end Check_Dereference;
+diff --git a/gcc/ada/sem_ch12.adb b/gcc/ada/sem_ch12.adb
+index 258a834db..1c3d1bec7 100644
+--- a/gcc/ada/sem_ch12.adb
++++ b/gcc/ada/sem_ch12.adb
+@@ -4724,11 +4724,11 @@ package body Sem_Ch12 is
+       if Nkind (Spec) = N_Function_Specification then
+ 
+          --  GNAT extension (AI22-0152-1): null inclusion is not supported
+-         --  yet (see Sem_Ch6.Analyze_Subprogram_Specification).
++         --  in generic units yet (see Optional_Objects).
+ 
+          if Null_Inclusion_Present (Spec) then
+             Error_Msg
+-              ("null inclusion is not yet supported",
++              ("null inclusion is not yet supported in generic units",
+                Sloc (Result_Definition (Spec)));
+          end if;
+ 
+diff --git a/gcc/ada/sem_ch3.adb b/gcc/ada/sem_ch3.adb
+index 3c1620274..ca95d0a58 100644
+--- a/gcc/ada/sem_ch3.adb
++++ b/gcc/ada/sem_ch3.adb
+@@ -1152,13 +1152,11 @@ package body Sem_Ch3 is
+             end;
+ 
+          else
+-            --  GNAT extension (AI22-0152-1): null inclusion is not supported
+-            --  yet (see Analyze_Component_Declaration).
++            --  GNAT extension (AI22-0152-1): replace the result subtype of a
++            --  null inclusion with its optional wrapper (Optional_Objects).
+ 
+             if Null_Inclusion_In_Return_Present (T_Def) then
+-               Error_Msg
+-                 ("null inclusion is not yet supported",
+-                  Sloc (Result_Definition (T_Def)));
++               Process_Null_Inclusion (Result_Definition (T_Def), T_Def);
+             end if;
+ 
+             Analyze (Result_Definition (T_Def));
+diff --git a/gcc/ada/sem_ch4.adb b/gcc/ada/sem_ch4.adb
+index 81b9458d5..81f59b5ce 100644
+--- a/gcc/ada/sem_ch4.adb
++++ b/gcc/ada/sem_ch4.adb
+@@ -41,6 +41,7 @@ with Namet.Sp;       use Namet.Sp;
+ with Nlists;         use Nlists;
+ with Nmake;          use Nmake;
+ with Opt;            use Opt;
++with Optional_Objects; use Optional_Objects;
+ with Output;         use Output;
+ with Restrict;       use Restrict;
+ with Rident;         use Rident;
+@@ -2832,6 +2833,14 @@ package body Sem_Ch4 is
+                Pent := Entity (Selector_Name (P));
+             end if;
+ 
++            --  GNAT extension (AI22-0152-1): the prefix is an optional
++            --  object, index its designated value.
++
++            if Is_Optional_Wrapper (Array_Type) then
++               Rewrite_Optional_Prefix (P);
++               Array_Type := Etype (P);
++            end if;
++
+             --  Prefix must be appropriate for an array type, taking into
+             --  account a possible implicit dereference.
+ 
+@@ -4114,6 +4123,17 @@ package body Sem_Ch4 is
+                   Next_Actual (Actual);
+                   Next_Formal (Formal);
+ 
++               --  GNAT extension (AI22-0152-1): an actual of type T for a
++               --  formal of type "null or T" of mode in, or the reverse. The
++               --  actual is converted when it is resolved (Sem_Res.Resolve).
++
++               elsif Optional_Conversion_OK (Etype (Formal), Actual)
++                 and then (Ekind (Formal) = E_In_Parameter
++                            or else not Is_Optional_Wrapper (Etype (Formal)))
++               then
++                  Next_Actual (Actual);
++                  Next_Formal (Formal);
++
+                --  In Allow_Integer_Address mode, we allow an actual integer to
+                --  match a formal address type and vice versa. We only do this
+                --  if we are certain that an error will otherwise be issued
+@@ -5412,6 +5432,17 @@ package body Sem_Ch4 is
+          end if;
+       end if;
+ 
++      --  GNAT extension (AI22-0152-1): the prefix is an optional object,
++      --  select from its designated value (Pref._p.all), unless this is the
++      --  selection of the component of the wrapper itself.
++
++      if Is_Optional_Wrapper (Prefix_Type)
++        and then Chars (Sel) /= Wrapper_Component_Name
++      then
++         Rewrite_Optional_Prefix (Pref);
++         Prefix_Type := Etype (Pref);
++      end if;
++
+       if Is_Access_Type (Prefix_Type) then
+ 
+          --  A RACW object can never be used as prefix of a selected component
+@@ -6381,6 +6412,13 @@ package body Sem_Ch4 is
+          Analyze_Overloaded_Slice;
+ 
+       else
++         --  GNAT extension (AI22-0152-1): the prefix is an optional object,
++         --  slice its designated value.
++
++         if Is_Optional_Wrapper (Etype (P)) then
++            Rewrite_Optional_Prefix (P);
++         end if;
++
+          Array_Type := Etype (P);
+          Set_Etype (N, Any_Type);
+ 
+@@ -9559,7 +9597,15 @@ package body Sem_Ch4 is
+       Actual := First_Actual (N);
+       Formal := First_Formal (Designated_Type (Typ));
+       while Present (Actual) and then Present (Formal) loop
+-         if not Has_Compatible_Type (Actual, Etype (Formal)) then
++         if not Has_Compatible_Type (Actual, Etype (Formal))
++
++           --  GNAT extension (AI22-0152-1), see Analyze_One_Call
++
++           and then not
++             (Optional_Conversion_OK (Etype (Formal), Actual)
++               and then (Ekind (Formal) = E_In_Parameter
++                          or else not Is_Optional_Wrapper (Etype (Formal))))
++         then
+             return False;
+          end if;
+ 
+diff --git a/gcc/ada/sem_ch5.adb b/gcc/ada/sem_ch5.adb
+index 30cdaeb4a..56c376724 100644
+--- a/gcc/ada/sem_ch5.adb
++++ b/gcc/ada/sem_ch5.adb
+@@ -43,6 +43,7 @@ with Namet;          use Namet;
+ with Nlists;         use Nlists;
+ with Nmake;          use Nmake;
+ with Opt;            use Opt;
++with Optional_Objects; use Optional_Objects;
+ with Sem;            use Sem;
+ with Sem_Aux;        use Sem_Aux;
+ with Sem_Case;       use Sem_Case;
+@@ -199,6 +200,13 @@ package body Sem_Ch5 is
+                end if;
+             end;
+ 
++         --  GNAT extension (AI22-0152-1): the designated value of an optional
++         --  object is a variable if the object is, diagnose the object.
++
++         elsif Is_Optional_Dereference (N) then
++            Diagnose_Non_Variable_Lhs (Prefix (Prefix (N)));
++            return;
++
+          --  For indexed components, test prefix if it is in array. We do not
+          --  want to recurse for cases where the prefix is a pointer, since we
+          --  may get a message confusing the pointer and what it references.
+diff --git a/gcc/ada/sem_ch6.adb b/gcc/ada/sem_ch6.adb
+index 1ab9a611c..b967d692f 100644
+--- a/gcc/ada/sem_ch6.adb
++++ b/gcc/ada/sem_ch6.adb
+@@ -53,6 +53,7 @@ with Lib;            use Lib;
+ with Nlists;         use Nlists;
+ with Nmake;          use Nmake;
+ with Opt;            use Opt;
++with Optional_Objects; use Optional_Objects;
+ with Output;         use Output;
+ with Restrict;       use Restrict;
+ with Rtsfind;        use Rtsfind;
+@@ -5442,17 +5443,14 @@ package body Sem_Ch6 is
+    --  Start of processing for Analyze_Subprogram_Specification
+ 
+    begin
+-      --  GNAT extension (AI22-0152-1): null inclusion is parsed, but its
+-      --  semantics are not implemented yet. Reject it and otherwise ignore
+-      --  it. Error_Msg is used rather than Error_Msg_N so that no node gets
+-      --  Error_Posted set, which would change the analysis that follows.
++      --  GNAT extension (AI22-0152-1): replace the result subtype of a null
++      --  inclusion with its optional wrapper (see Optional_Objects), before
++      --  the scope of the subprogram is entered.
+ 
+       if Nkind (N) = N_Function_Specification
+         and then Null_Inclusion_Present (N)
+       then
+-         Error_Msg
+-           ("null inclusion is not yet supported",
+-            Sloc (Result_Definition (N)));
++         Process_Null_Inclusion (Result_Definition (N), N);
+       end if;
+ 
+       --  Proceed with analysis. Do not emit a cross-reference entry if the
+@@ -10228,7 +10226,14 @@ package body Sem_Ch6 is
+             E := Homonym (E);
+       end loop;
+ 
+-      --  On exit, we know that no previous declaration of subprogram exists
++      --  On exit, we know that no previous declaration of subprogram exists.
++      --  GNAT extension (AI22-0152-1): if there is one whose profile differs
++      --  only by null inclusions (the optional wrapper is a distinct type),
++      --  report the mismatch.
++
++      if Post_Error then
++         Check_Optional_Conformance (Designator);
++      end if;
+ 
+       return Empty;
+    end Find_Corresponding_Spec;
+@@ -13649,13 +13654,11 @@ package body Sem_Ch6 is
+       while Present (Param_Spec) loop
+          Formal := Defining_Identifier (Param_Spec);
+ 
+-         --  GNAT extension (AI22-0152-1): null inclusion is not supported
+-         --  yet (see Analyze_Subprogram_Specification).
++         --  GNAT extension (AI22-0152-1): replace the subtype of a null
++         --  inclusion with its optional wrapper (see Optional_Objects).
+ 
+          if Null_Inclusion_Present (Param_Spec) then
+-            Error_Msg
+-              ("null inclusion is not yet supported",
+-               Sloc (Parameter_Type (Param_Spec)));
++            Process_Null_Inclusion (Parameter_Type (Param_Spec), Param_Spec);
+          end if;
+ 
+          Set_Formal_Mode (Formal, Param_Spec, Current_Scope);
+diff --git a/gcc/ada/sem_res.adb b/gcc/ada/sem_res.adb
+index 270affe5c..278c52d91 100644
+--- a/gcc/ada/sem_res.adb
++++ b/gcc/ada/sem_res.adb
+@@ -51,6 +51,7 @@ with Namet;          use Namet;
+ with Nmake;          use Nmake;
+ with Nlists;         use Nlists;
+ with Opt;            use Opt;
++with Optional_Objects; use Optional_Objects;
+ with Output;         use Output;
+ with Par_SCO;        use Par_SCO;
+ with Restrict;       use Restrict;
+@@ -2555,6 +2556,21 @@ package body Sem_Res is
+       elsif Etype (N) = Any_Type then
+          Debug_A_Exit ("resolving  ", N, "  (done, Etype = Any_Type)");
+          return;
++
++      --  GNAT extension (AI22-0152-1): an aggregate whose expected type is
++      --  an optional wrapper type is an aggregate of the designated type,
++      --  which is allocated. The aggregates of the wrapper type itself are
++      --  built only by the compiler.
++
++      elsif Is_Optional_Wrapper (Typ)
++        and then Nkind (N) in N_Aggregate
++                            | N_Delta_Aggregate
++                            | N_Extension_Aggregate
++        and then not Is_Optional_Aggregate (N)
++      then
++         Resolve_Optional_Conversion (N, Typ);
++         Debug_A_Exit ("resolving  ", N, "  (done, optional aggregate)");
++         return;
+       end if;
+ 
+       Check_Parameterless_Call (N);
+@@ -3134,6 +3150,18 @@ package body Sem_Res is
+                end;
+             end if;
+ 
++            --  GNAT extension (AI22-0152-1): a value of type T where an
++            --  optional wrapper of T is expected, or the reverse, is
++            --  converted (implicit allocation of a copy, or dereference
++            --  with an access check). This is only tried here, after all
++            --  the interpretations have failed, so that the resolution of
++            --  other expressions is not affected.
++
++            if not Found and then Optional_Conversion_OK (Typ, N) then
++               Resolve_Optional_Conversion (N, Typ);
++               return;
++            end if;
++
+             --  Check whether the node is a literal or a named number or a
+             --  conditional expression whose dependent expressions are all
+             --  literals or named numbers.
+@@ -10473,6 +10501,13 @@ package body Sem_Res is
+       Loc : constant Source_Ptr := Sloc (N);
+ 
+    begin
++      --  GNAT extension (AI22-0152-1): null of an optional wrapper type
++
++      if Is_Optional_Wrapper (Typ) then
++         Resolve_Optional_Null (N, Typ);
++         return;
++      end if;
++
+       --  Handle restriction against anonymous null access values This
+       --  restriction can be turned off using -gnatdj.
+ 
+diff --git a/gcc/ada/sem_type.adb b/gcc/ada/sem_type.adb
+index 0f8e7cb66..d519e8e54 100644
+--- a/gcc/ada/sem_type.adb
++++ b/gcc/ada/sem_type.adb
+@@ -35,6 +35,7 @@ with Errout;         use Errout;
+ with Lib;            use Lib;
+ with Namet;          use Namet;
+ with Opt;            use Opt;
++with Optional_Objects; use Optional_Objects;
+ with Output;         use Output;
+ with Sem;            use Sem;
+ with Sem_Aux;        use Sem_Aux;
+@@ -914,6 +915,10 @@ package body Sem_Type is
+         or else (T2 = Universal_Real    and then Is_Real_Type (T1))
+         or else (T2 = Universal_Fixed   and then Is_Fixed_Point_Type (T1))
+         or else (T2 = Universal_Access  and then Is_Access_Type (T1))
++
++        --  GNAT extension (AI22-0152-1): null for an optional wrapper type
++
++        or else (T2 = Universal_Access  and then Is_Optional_Wrapper (T1))
+         or else (T2 = Any_Fixed         and then Is_Fixed_Point_Type (T1))
+         or else (T2 = Any_Character     and then Is_Character_Type (T1))
+         or else (T2 = Any_String        and then Is_String_Type (T1))
+@@ -3402,6 +3407,11 @@ package body Sem_Type is
+       then
+          return B2;
+ 
++      --  GNAT extension (AI22-0152-1): null for an optional wrapper type
++
++      elsif T1 = Universal_Access and then Is_Optional_Wrapper (T2) then
++         return B2;
++
+       elsif T1 = Raise_Type then
+          return B2;
+ 
+@@ -3425,6 +3435,9 @@ package body Sem_Type is
+       then
+          return B1;
+ 
++      elsif T2 = Universal_Access and then Is_Optional_Wrapper (T1) then
++         return B1;
++
+       elsif T2 = Raise_Type then
+          return B1;
+ 
+diff --git a/gcc/ada/sem_util.adb b/gcc/ada/sem_util.adb
+index 426e6948c..921a15ebf 100644
+--- a/gcc/ada/sem_util.adb
++++ b/gcc/ada/sem_util.adb
+@@ -43,6 +43,7 @@ with Mutably_Tagged; use Mutably_Tagged;
+ with Namet.Sp;       use Namet.Sp;
+ with Nlists;         use Nlists;
+ with Nmake;          use Nmake;
++with Optional_Objects; use Optional_Objects;
+ with Output;         use Output;
+ with Restrict;       use Restrict;
+ with Rident;         use Rident;
+@@ -22201,6 +22202,13 @@ package body Sem_Util is
+       if Nkind (N) in N_Subexpr and then Assignment_OK (N) then
+          return True;
+ 
++      --  GNAT extension (AI22-0152-1): the designated value of an optional
++      --  object (P._p.all) is a variable if and only if the object is, even
++      --  though the access type of the wrapper is an access-to-variable type.
++
++      elsif Is_Optional_Dereference (N) then
++         return Is_Variable (Prefix (Prefix (N)), Use_Original_Node);
++
+       --  It is possible that N is a selected component of a view conversion,
+       --  and in that case get the expression of the conversion and test
+       --  whether it is indeed a variable.
+@@ -26153,7 +26161,14 @@ package body Sem_Util is
+                   SPARK_Specific.Generate_Dereference (N, 'm');
+                end if;
+ 
+-               if Nkind (P) = N_Selected_Component
++               --  GNAT extension (AI22-0152-1): modifying the designated
++               --  value of an optional object modifies the object.
++
++               if Is_Optional_Dereference (Exp) then
++                  Exp := Prefix (P);
++                  goto Continue;
++
++               elsif Nkind (P) = N_Selected_Component
+                --  and then Ekind (Entity (Selector_Name (P)))
+                --             in Record_Field_Kind
+                  and then Present (Entry_Formal (Entity (Selector_Name (P))))
+diff --git a/gcc/ada/sprint.adb b/gcc/ada/sprint.adb
+index 4ed306eca..c7d178ace 100644
+--- a/gcc/ada/sprint.adb
++++ b/gcc/ada/sprint.adb
+@@ -1089,10 +1089,15 @@ package body Sprint is
+             --  GNAT extension (AI22-0152-1)
+ 
+             if Null_Inclusion_In_Return_Present (Node) then
+-               Write_Str ("null or ");
+-            end if;
++               if Null_Inclusion_Printed (Result_Definition (Node)) then
++                  Write_Str ("null or ");
++               end if;
+ 
+-            Sprint_Node (Result_Definition (Node));
++               Sprint_Node
++                 (Null_Inclusion_Indication (Result_Definition (Node)));
++            else
++               Sprint_Node (Result_Definition (Node));
++            end if;
+ 
+          when N_Access_Procedure_Definition =>
+ 
+@@ -2185,10 +2190,15 @@ package body Sprint is
+             --  GNAT extension (AI22-0152-1)
+ 
+             if Null_Inclusion_Present (Node) then
+-               Write_Str ("null or ");
+-            end if;
++               if Null_Inclusion_Printed (Result_Definition (Node)) then
++                  Write_Str ("null or ");
++               end if;
+ 
+-            Sprint_Node (Result_Definition (Node));
++               Sprint_Node
++                 (Null_Inclusion_Indication (Result_Definition (Node)));
++            else
++               Sprint_Node (Result_Definition (Node));
++            end if;
+ 
+          when N_Generic_Association =>
+             Set_Debug_Sloc;
+@@ -2918,10 +2928,15 @@ package body Sprint is
+                --  GNAT extension (AI22-0152-1)
+ 
+                if Null_Inclusion_Present (Node) then
+-                  Write_Str ("null or ");
+-               end if;
++                  if Null_Inclusion_Printed (Parameter_Type (Node)) then
++                     Write_Str ("null or ");
++                  end if;
+ 
+-               Sprint_Node (Parameter_Type (Node));
++                  Sprint_Node
++                    (Null_Inclusion_Indication (Parameter_Type (Node)));
++               else
++                  Sprint_Node (Parameter_Type (Node));
++               end if;
+ 
+                if Present (Expression (Node)) then
+                   Write_Str (" := ");
+-- 
+2.47.3
+

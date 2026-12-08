@@ -1,0 +1,773 @@
+From bd0a847f3daac8a94eaefef946f8b2ccdec3fb41 Mon Sep 17 00:00:00 2001
+From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
+Date: Fri, 4 Dec 2026 13:18:25 +0100
+Subject: [PATCH 05/58] Ada: optional wrappers, review fixes (phase 2.1)
+
+GNAT extension, AI22-0152-1 (optional objects). Fixes after review:
+
+- Ghost: a wrapper is built (with its specs and immediate bodies) in the
+  Ghost mode of the wrapped type, not of the declaration that first
+  needs it. In ignored Ghost code, a private wrapper is built in the
+  current mode and not cached; a wrapper in an ignored Ghost scope is
+  never reused and gets no pending bodies.
+- Storage pools: the access type of a wrapper ignores
+  Default_Storage_Pool and always uses the standard pool, as the
+  generated deallocation assumes. "null or" is rejected under
+  Default_Storage_Pool (null) and under restrictions No_Allocators,
+  No_Implicit_Heap_Allocations and No_Standard_Storage_Pools.
+- An incomplete type used in a null inclusion and completed by a private
+  type or extension, a task type or a protected type is rejected
+  (Find_Type_Name), and every full type declaration whose type or
+  incomplete view has a wrapper is rechecked after its analysis, which
+  rejects records that are limited through their components.
+- Generic units are recognized from the scope, not Inside_A_Generic
+  alone, which is also set when a body is analyzed for front-end
+  inlining; subprograms whose declarations contain a null inclusion are
+  not inlined by the front end.
+- The wrapper has strict finalization (Has_Relaxed_Finalization is no
+  longer set), so that types containing wrappers are not relaxed and
+  their access types get finalization collections.
+- After a rejected null inclusion, the subtype indication is replaced by
+  Any_Type to avoid cascaded errors; Sprint prints the original one.
+- Comment fixes; the component name is computed once.
+---
+ gcc/ada/freeze.adb           |   5 +
+ gcc/ada/inline.adb           |  46 +++++++
+ gcc/ada/optional_objects.adb | 260 ++++++++++++++++++++++++++++-------
+ gcc/ada/optional_objects.ads |  20 ++-
+ gcc/ada/sem_ch3.adb          |  28 ++--
+ gcc/ada/sprint.adb           |  58 ++++++--
+ 6 files changed, 344 insertions(+), 73 deletions(-)
+
+diff --git a/gcc/ada/freeze.adb b/gcc/ada/freeze.adb
+index 19f365117..4bc34ec97 100644
+--- a/gcc/ada/freeze.adb
++++ b/gcc/ada/freeze.adb
+@@ -7745,10 +7745,15 @@ package body Freeze is
+             --  None of this applies to access to subprograms, for which there
+             --  are clearly no pools.
+ 
++            --  GNAT extension (AI22-0152-1): the access type of an optional
++            --  wrapper always uses the standard storage pool, which is what
++            --  the generated deallocation assumes (see Optional_Objects).
++
+             if Present (Default_Pool)
+               and then Is_Base_Type (E)
+               and then not Has_Storage_Size_Clause (E)
+               and then No (Associated_Storage_Pool (E))
++              and then not Is_Optional_Wrapper_Access (E)
+             then
+                --  Case of pragma Default_Storage_Pool (null)
+ 
+diff --git a/gcc/ada/inline.adb b/gcc/ada/inline.adb
+index 05675723e..873720d44 100644
+--- a/gcc/ada/inline.adb
++++ b/gcc/ada/inline.adb
+@@ -4309,6 +4309,41 @@ package body Inline is
+            and then Is_Intrinsic_Subprogram (Conv);
+       end Is_Unchecked_Conversion;
+ 
++      function Contains_Null_Inclusion (D : Node_Id) return Boolean;
++      --  True if declaration D contains a null inclusion (GNAT extension,
++      --  AI22-0152-1).
++
++      -----------------------------
++      -- Contains_Null_Inclusion --
++      -----------------------------
++
++      function Contains_Null_Inclusion (D : Node_Id) return Boolean is
++         function Check_Node (N : Node_Id) return Traverse_Result;
++         --  Abandon the traversal if N has a null inclusion
++
++         ----------------
++         -- Check_Node --
++         ----------------
++
++         function Check_Node (N : Node_Id) return Traverse_Result is
++         begin
++            if Nkind (N) in N_Component_Definition
++                          | N_Object_Declaration
++                          | N_Subtype_Declaration
++              and then Null_Inclusion_Present (N)
++            then
++               return Abandon;
++            end if;
++
++            return OK;
++         end Check_Node;
++
++         function Traverse is new Traverse_Func (Check_Node);
++
++      begin
++         return Traverse (D) = Abandon;
++      end Contains_Null_Inclusion;
++
+       --  Local variables
+ 
+       Decl : Node_Id;
+@@ -4363,6 +4398,17 @@ package body Inline is
+               ("cannot inline & (nested subprogram)?", Decl, Subp);
+             return True;
+ 
++         --  GNAT extension (AI22-0152-1): a null inclusion generates a type
++         --  with Adjust and Finalize procedures, i.e. nested subprogram
++         --  bodies, or refers to such a type declared in the unit of the
++         --  subprogram, which cannot be used from an inlined copy in another
++         --  unit.
++
++         elsif Contains_Null_Inclusion (Decl) then
++            Cannot_Inline
++              ("cannot inline & (null inclusion)?", Decl, Subp);
++            return True;
++
+          elsif Nkind (Decl) = N_Function_Instantiation
+            and then not Is_Unchecked_Conversion (Decl)
+          then
+diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
+index de846d3c9..334e2e013 100644
+--- a/gcc/ada/optional_objects.adb
++++ b/gcc/ada/optional_objects.adb
+@@ -29,6 +29,7 @@ with Einfo.Utils;    use Einfo.Utils;
+ with Errout;         use Errout;
+ with Exp_Ch7;        use Exp_Ch7;
+ with Exp_Util;       use Exp_Util;
++with Ghost;          use Ghost;
+ with Lib;            use Lib;
+ with Namet;          use Namet;
+ with Nlists;         use Nlists;
+@@ -57,22 +58,29 @@ package body Optional_Objects is
+    --  wrapper W have been built.
+ 
+    function Build_Wrapper
+-     (Typ   : Entity_Id;
+-      Desig : Entity_Id;
+-      Decl  : Node_Id;
+-      Loc   : Source_Ptr) return Entity_Id;
++     (Typ    : Entity_Id;
++      Desig  : Entity_Id;
++      Decl   : Node_Id;
++      Loc    : Source_Ptr;
++      Shared : Boolean) return Entity_Id;
+    --  Build, insert before declaration Decl and analyze the access type, the
+    --  wrapper type and the declarations of the Adjust and Finalize procedures
+-   --  of the optional wrapper of type Typ, whose access type designates Desig
+-   --  (Typ itself or its incomplete view). Record the wrapper as the optional
+-   --  wrapper of Typ and return it.
++   --  of an optional wrapper of type Typ, whose access type designates Desig
++   --  (Typ itself or its incomplete view), and return the wrapper. If Shared
++   --  is True, the wrapper gets the Ghost mode of Typ and is recorded as the
++   --  optional wrapper of Typ, for reuse by other null inclusions. Otherwise
++   --  it belongs to the ignored Ghost code being analyzed, is removed with
++   --  it, and is not recorded.
+ 
+    function Check_Wrapped_Type (Typ : Entity_Id; Loc : Source_Ptr)
+      return Boolean;
+    --  Check that type Typ, denoted by the subtype mark of a null inclusion,
+    --  is of a kind for which an optional wrapper can be generated, otherwise
+-   --  post an error at Loc and return False. The check is partial for an
+-   --  incomplete type without full view, see Complete_Optional_Wrapper.
++   --  post an error at Loc and return False. Only the tagged check is done
++   --  for an incomplete type without full view, and a record type that is
++   --  being declared is not known to be limited through its components yet;
++   --  the check is then repeated on the full type, see Check_Optional_
++   --  Completion and Complete_Optional_Wrapper.
+ 
+    function Existing_Wrapper (Typ : Entity_Id) return Entity_Id;
+    --  Return the optional wrapper of Typ (or of its incomplete view) if there
+@@ -82,6 +90,10 @@ package body Optional_Objects is
+    --  True if type Typ is declared in the compilation unit containing node N,
+    --  in its spec (if N is in a body) or in one of its subunits.
+ 
++   function In_Ignored_Ghost_Scope (E : Entity_Id) return Boolean;
++   --  True if entity E is declared in an ignored Ghost scope, whose code is
++   --  removed at the end of the compilation (see Ghost).
++
+    function Insertion_Point (Context : Node_Id) return Node_Id;
+    --  Return the declaration, contained in a declarative list, before which
+    --  the declarations of an optional wrapper used in Context (see
+@@ -98,6 +110,9 @@ package body Optional_Objects is
+    function Wrapper_Component_Name return Name_Id;
+    --  Return the name of the component of optional wrappers ("_p")
+ 
++   Component_Name : Name_Id := No_Name;
++   --  Cache for Wrapper_Component_Name
++
+    ------------------
+    -- Bodies_Built --
+    ------------------
+@@ -130,9 +145,13 @@ package body Optional_Objects is
+          W := Optional_Wrapper (First_Subtype (Typ));
+       end if;
+ 
++      --  A wrapper declared in an ignored Ghost scope is removed with that
++      --  scope, together with all its uses, so it gets no bodies.
++
+       if Present (W)
+         and then Base_Type (Optional_Designated_Type (W)) = Base_Type (Typ)
+         and then not Bodies_Built (W)
++        and then not In_Ignored_Ghost_Scope (W)
+       then
+          Append_Freeze_Actions (Typ, Make_Wrapper_Bodies (W));
+       end if;
+@@ -143,10 +162,11 @@ package body Optional_Objects is
+    -------------------
+ 
+    function Build_Wrapper
+-     (Typ   : Entity_Id;
+-      Desig : Entity_Id;
+-      Decl  : Node_Id;
+-      Loc   : Source_Ptr) return Entity_Id
++     (Typ    : Entity_Id;
++      Desig  : Entity_Id;
++      Decl   : Node_Id;
++      Loc    : Source_Ptr;
++      Shared : Boolean) return Entity_Id
+    is
+       function Make_Spec (Proc_Id : Entity_Id; W : Entity_Id) return Node_Id;
+       --  Build the declaration of procedure Proc_Id (V : in out W)
+@@ -174,6 +194,9 @@ package body Optional_Objects is
+ 
+       --  Local variables
+ 
++      Saved_Ghost_Config : constant Ghost_Config_Type := Ghost_Config;
++      --  Save the Ghost-related attributes to restore on exit
++
+       Index : Nat := 0;
+       W_Nam : Name_Id;
+ 
+@@ -189,6 +212,15 @@ package body Optional_Objects is
+    --  Start of processing for Build_Wrapper
+ 
+    begin
++      --  A shared wrapper is used by all the null inclusions of Typ, so it
++      --  must not inherit the Ghost mode of the declaration being analyzed
++      --  (an ignored Ghost object would make it ignored Ghost code, removed
++      --  at the end of the compilation): give it the Ghost mode of Typ.
++
++      if Shared then
++         Set_Ghost_Mode (Typ);
++      end if;
++
+       --  The names are derived from the name of the type, so that they are
+       --  the same in all the compilations that analyze a given package spec.
+       --  A serial number is added if the name is already used in the scope
+@@ -247,13 +279,14 @@ package body Optional_Objects is
+       Insert_Before (Decl, W_Decl);
+       Analyze (W_Decl);
+ 
+-      --  The wrapper is a controlled type with relaxed finalization. These
+-      --  flags must be set before the wrapper or an enclosing type is frozen.
++      --  The wrapper is a controlled type with strict finalization (relaxed
++      --  finalization would propagate to the enclosing types, whose access
++      --  types would then get no finalization collection). These flags must
++      --  be set before the wrapper or an enclosing type is frozen.
+ 
+-      Set_Is_Internal              (W_Id);
+-      Set_Is_Optional_Wrapper      (W_Id);
+-      Set_Is_Controlled_Active     (W_Id);
+-      Set_Has_Relaxed_Finalization (W_Id);
++      Set_Is_Internal          (W_Id);
++      Set_Is_Optional_Wrapper  (W_Id);
++      Set_Is_Controlled_Active (W_Id);
+ 
+       --  Generate:
+       --    procedure TNIA (V : in out TNI);
+@@ -269,8 +302,12 @@ package body Optional_Objects is
+ 
+       Set_Optional_Wrapper_Adjust   (W_Id, Adj_Id);
+       Set_Optional_Wrapper_Finalize (W_Id, Fin_Id);
+-      Set_Optional_Wrapper          (Typ, W_Id);
+ 
++      if Shared then
++         Set_Optional_Wrapper (Typ, W_Id);
++      end if;
++
++      Restore_Ghost_Region (Saved_Ghost_Config);
+       return W_Id;
+    end Build_Wrapper;
+ 
+@@ -338,22 +375,62 @@ package body Optional_Objects is
+       return False;
+    end Check_Wrapped_Type;
+ 
++   -------------------------------
++   -- Check_Optional_Completion --
++   -------------------------------
++
++   procedure Check_Optional_Completion (Inc_T : Entity_Id; N : Node_Id) is
++      W : constant Entity_Id := Optional_Wrapper (Inc_T);
++
++   begin
++      --  The error is reported at the first null inclusion of the type, which
++      --  is the location of the wrapper.
++
++      case Nkind (N) is
++         when N_Private_Extension_Declaration
++            | N_Private_Type_Declaration
++         =>
++            Error_Msg
++              ("null inclusion is not yet supported for private types",
++               Sloc (W));
++
++         when N_Task_Type_Declaration =>
++            Error_Msg
++              ("null inclusion is not yet supported for task types", Sloc (W));
++
++         when N_Protected_Type_Declaration =>
++            Error_Msg
++              ("null inclusion is not yet supported for protected types",
++               Sloc (W));
++
++         --  Full type declarations are checked after their analysis, see
++         --  Complete_Optional_Wrapper.
++
++         when others =>
++            null;
++      end case;
++   end Check_Optional_Completion;
++
+    -------------------------------
+    -- Complete_Optional_Wrapper --
+    -------------------------------
+ 
+    procedure Complete_Optional_Wrapper (Full_T : Entity_Id; Inc_T : Entity_Id)
+    is
+-      W : constant Entity_Id := Optional_Wrapper (Inc_T);
++      W : Entity_Id := Optional_Wrapper (Full_T);
+ 
+       Ignore : Boolean;
+ 
+    begin
+-      if No (Optional_Wrapper (Full_T)) then
++      --  The wrapper of the incomplete view also becomes the wrapper of the
++      --  full view (the incomplete view keeps it).
++
++      if No (W) then
++         W := Optional_Wrapper (Inc_T);
+          Set_Optional_Wrapper (Full_T, W);
+       end if;
+ 
+-      --  An error is reported at the first null inclusion of the type, which
++      --  The error is reported at the first null inclusion of the type, which
+       --  is the location of the wrapper.
+ 
+       Ignore := Check_Wrapped_Type (Full_T, Sloc (W));
+@@ -380,11 +457,35 @@ package body Optional_Objects is
+         and then not In_Open_Scopes (Enclosing_Dynamic_Scope (W))
+       then
+          return Empty;
++
++      --  A wrapper declared in an ignored Ghost scope is removed with it
++
++      elsif Present (W) and then In_Ignored_Ghost_Scope (W) then
++         return Empty;
+       end if;
+ 
+       return W;
+    end Existing_Wrapper;
+ 
++   ----------------------------
++   -- In_Ignored_Ghost_Scope --
++   ----------------------------
++
++   function In_Ignored_Ghost_Scope (E : Entity_Id) return Boolean is
++      S : Entity_Id := Scope (E);
++
++   begin
++      while Present (S) and then S /= Standard_Standard loop
++         if Is_Ignored_Ghost_Entity (S) then
++            return True;
++         end if;
++
++         S := Scope (S);
++      end loop;
++
++      return False;
++   end In_Ignored_Ghost_Scope;
++
+    ---------------------
+    -- In_Current_Unit --
+    ---------------------
+@@ -512,14 +613,22 @@ package body Optional_Objects is
+       --  inclusion).
+ 
+       --  The wrapper declarations cannot be inserted in a generic template,
+-      --  and would be duplicated in instances.
+-
+-      if Inside_A_Generic or else In_Instance then
++      --  and would be duplicated in instances. Inside_A_Generic alone is not
++      --  enough: it is also set when the body of a subprogram is analyzed
++      --  for front-end inlining (Inline.Build_Body_To_Inline), which must be
++      --  processed normally.
++
++      if In_Instance
++        or else (Inside_A_Generic
++                  and then (Is_Generic_Unit (Current_Scope)
++                             or else In_Generic_Scope (Current_Scope)))
++      then
+          Error_Msg
+            ("null inclusion is not yet supported in generic units", Loc);
+          return False;
+ 
+-      --  The wrapper is a controlled type
++      --  The wrapper is a controlled type, which allocates its value with
++      --  the standard storage pool (see Freeze.Freeze_Entity).
+ 
+       elsif Restriction_Active (No_Finalization) then
+          Error_Msg
+@@ -527,6 +636,29 @@ package body Optional_Objects is
+             Loc);
+          return False;
+ 
++      elsif Restriction_Active (No_Allocators) then
++         Error_Msg
++           ("null inclusion not allowed with restriction No_Allocators", Loc);
++         return False;
++
++      elsif Restriction_Active (No_Implicit_Heap_Allocations) then
++         Error_Msg
++           ("null inclusion not allowed with restriction "
++            & "No_Implicit_Heap_Allocations", Loc);
++         return False;
++
++      elsif Restriction_Active (No_Standard_Storage_Pools) then
++         Error_Msg
++           ("null inclusion not allowed with restriction "
++            & "No_Standard_Storage_Pools", Loc);
++         return False;
++
++      elsif Present (Default_Pool) and then Nkind (Default_Pool) = N_Null then
++         Error_Msg
++           ("null inclusion needs heap storage, not allowed with pragma "
++            & "Default_Storage_Pool (null)", Loc);
++         return False;
++
+       elsif No (Insertion_Point (Context)) then
+          if Is_Protected_Type (Current_Scope) then
+             Error_Msg
+@@ -619,6 +751,11 @@ package body Optional_Objects is
+       Self_Typ : Entity_Id := Empty)
+    is
+       Loc : constant Source_Ptr := Sloc (Ind);
++
++      Shared : constant Boolean := Ghost_Config.Ghost_Mode /= Ignore;
++      --  A wrapper created in ignored Ghost code is removed with that code,
++      --  so it must not be reused by other null inclusions.
++
+       Typ : Entity_Id;
+       W   : Entity_Id;
+ 
+@@ -635,26 +772,40 @@ package body Optional_Objects is
+          if Present (Self_Typ) then
+             W :=
+               Build_Wrapper
+-                (Typ   => Typ,
+-                 Desig => Incomplete_View (Self_Typ),
+-                 Decl  => Insertion_Point (Context),
+-                 Loc   => Loc);
++                (Typ    => Typ,
++                 Desig  => Incomplete_View (Self_Typ),
++                 Decl   => Insertion_Point (Context),
++                 Loc    => Loc,
++                 Shared => Shared);
+          else
+             W :=
+               Build_Wrapper
+-                (Typ   => Typ,
+-                 Desig => Typ,
+-                 Decl  => Insertion_Point (Context),
+-                 Loc   => Loc);
++                (Typ    => Typ,
++                 Desig  => Typ,
++                 Decl   => Insertion_Point (Context),
++                 Loc    => Loc,
++                 Shared => Shared);
+          end if;
+ 
+-         --  If the type is already frozen, the bodies are inserted now.
+-         --  Otherwise they are built when the type is frozen, see procedure
+-         --  Build_Pending_Wrapper_Bodies.
++         --  If the type is already frozen, the bodies are inserted now, in
++         --  the Ghost mode of the wrapper. Otherwise they are built when the
++         --  type is frozen, see Build_Pending_Wrapper_Bodies (not for a
++         --  wrapper that is not shared, which is never frozen in code that
++         --  is kept).
+ 
+          if Expander_Active and then Is_Fully_Frozen (Typ) then
+-            Insert_List_Before_And_Analyze
+-              (Insertion_Point (Context), Make_Wrapper_Bodies (W));
++            declare
++               Saved_Ghost_Config : constant Ghost_Config_Type :=
++                 Ghost_Config;
++            begin
++               if Shared then
++                  Set_Ghost_Mode (Typ);
++               end if;
++
++               Insert_List_Before_And_Analyze
++                 (Insertion_Point (Context), Make_Wrapper_Bodies (W));
++               Restore_Ghost_Region (Saved_Ghost_Config);
++            end;
+          end if;
+       end if;
+ 
+@@ -790,9 +941,12 @@ package body Optional_Objects is
+       --    end TNIF;
+ 
+       --  This is what Expand_Unc_Deallocation generates, without the parts
+-      --  for tagged, concurrent and storage pool types, and without exception
+-      --  and abort handling (the wrapper has relaxed finalization). The access
+-      --  type has no finalization collection, so there is nothing to detach.
++      --  for tagged and concurrent types and for storage pools (the access
++      --  type always uses the standard storage pool, whatever the pragma
++      --  Default_Storage_Pool, see Freeze.Freeze_Entity), and without the
++      --  exception and abort handling, which is done by the callers of
++      --  Finalize. The access type has no finalization collection, so there
++      --  is nothing to detach.
+ 
+       if Needs_Finalization (Typ) then
+          Obj_Ref :=
+@@ -810,7 +964,6 @@ package body Optional_Objects is
+       Free_Stmt :=
+         Make_Free_Statement (Loc,
+           Expression => New_Occurrence_Of (Old_Ptr, Loc));
+-      Set_Storage_Pool (Free_Stmt, Associated_Storage_Pool (Ptr));
+       Append_To (Then_Stmts, Free_Stmt);
+ 
+       Append_To (Bodies,
+@@ -859,10 +1012,17 @@ package body Optional_Objects is
+ 
+    procedure Process_Null_Inclusion (Ind : Node_Id; Context : Node_Id) is
+    begin
+-      if not Is_Optional_Wrapper_Reference (Ind)
+-        and then Legal_Null_Inclusion (Ind, Context)
+-      then
++      if Is_Optional_Wrapper_Reference (Ind) then
++         null;
++
++      elsif Legal_Null_Inclusion (Ind, Context) then
+          Make_Null_Inclusion (Ind, Context);
++
++      --  After an error, replace the subtype indication by Any_Type to avoid
++      --  cascaded errors on the declaration and its uses.
++
++      else
++         Rewrite (Ind, New_Occurrence_Of (Any_Type, Sloc (Ind)));
+       end if;
+    end Process_Null_Inclusion;
+ 
+@@ -872,7 +1032,11 @@ package body Optional_Objects is
+ 
+    function Wrapper_Component_Name return Name_Id is
+    begin
+-      return Name_Find ("_p");
++      if Component_Name = No_Name then
++         Component_Name := Name_Find ("_p");
++      end if;
++
++      return Component_Name;
+    end Wrapper_Component_Name;
+ 
+ end Optional_Objects;
+diff --git a/gcc/ada/optional_objects.ads b/gcc/ada/optional_objects.ads
+index c2c575a6c..6ac91ea5d 100644
+--- a/gcc/ada/optional_objects.ads
++++ b/gcc/ada/optional_objects.ads
+@@ -42,7 +42,7 @@
+ --    procedure TNIA (V : in out TNI);    --  Adjust: deep copy
+ --    procedure TNIF (V : in out TNI);    --  Finalize: release
+ 
+---  The wrapper is a controlled type with relaxed finalization, so the
++--  The wrapper is a controlled type (with strict finalization), so the
+ --  existing finalization machinery deals with objects and components of
+ --  wrapper types (deep adjustment and finalization of enclosing records and
+ --  arrays, scope exit, exception propagation). Its Adjust and Finalize
+@@ -60,7 +60,8 @@
+ --  ("Left : null or Tree" inside Tree) is processed before the components
+ --  are analyzed, and the access type then designates an incomplete view of
+ --  the record type (see Sem_Ch3.Check_Anonymous_Access_Component). The
+---  wrapper of an incomplete type is moved to its full view on completion.
++--  wrapper of an incomplete type is also recorded on its full view when the
++--  type is completed, and the full view is checked then.
+ 
+ --  Only untagged, nonlimited record and array types declared in the current
+ --  compilation unit are supported for now, without constraint, outside of
+@@ -76,10 +77,19 @@ package Optional_Objects is
+    --  Finalize bodies have not been built yet, append them to the freeze
+    --  actions of Typ.
+ 
+-   procedure Complete_Optional_Wrapper (Full_T : Entity_Id; Inc_T : Entity_Id);
++   procedure Check_Optional_Completion (Inc_T : Entity_Id; N : Node_Id);
+    --  Called when the incomplete type Inc_T, which has an optional wrapper, is
+-   --  completed by the full type declaration of Full_T. Moves the wrapper to
+-   --  Full_T and checks that Full_T is a type supported in null inclusions.
++   --  completed by declaration N. Reject the completion if it is a private
++   --  type or extension, a task type or a protected type. Full type
++   --  declarations are checked by Complete_Optional_Wrapper.
++
++   procedure Complete_Optional_Wrapper (Full_T : Entity_Id; Inc_T : Entity_Id);
++   --  Called after the analysis of the full type declaration of Full_T, if
++   --  Full_T or its incomplete view Inc_T (Empty if none) has an optional
++   --  wrapper. Record the wrapper of Inc_T also as the wrapper of Full_T, and
++   --  check that Full_T is a type supported in null inclusions; this is where
++   --  a record type with a self-referencing optional component is found to
++   --  be limited because of a limited component.
+ 
+    function Is_Optional_Wrapper_Reference (N : Node_Id) return Boolean;
+    --  True if N is a reference to an optional wrapper type, as produced by
+diff --git a/gcc/ada/sem_ch3.adb b/gcc/ada/sem_ch3.adb
+index 1bf9dd54a..3c1620274 100644
+--- a/gcc/ada/sem_ch3.adb
++++ b/gcc/ada/sem_ch3.adb
+@@ -3505,14 +3505,6 @@ package body Sem_Ch3 is
+ 
+       elsif Ekind (Prev) = E_Incomplete_Type then
+          Process_Incomplete_Dependents (N, T, Prev);
+-
+-         --  GNAT extension (AI22-0152-1): move an optional wrapper of the
+-         --  incomplete view to the full view.
+-
+-         if Present (Optional_Wrapper (Prev)) then
+-            Complete_Optional_Wrapper (T, Prev);
+-         end if;
+-
+          Generate_Reference (Prev, Def_Id, 'c');
+          Set_Completion_Referenced (Def_Id);
+ 
+@@ -3523,6 +3515,19 @@ package body Sem_Ch3 is
+          Generate_Definition (Def_Id);
+       end if;
+ 
++      --  GNAT extension (AI22-0152-1): if the type, or its incomplete view,
++      --  has an optional wrapper, record the wrapper on the full type and
++      --  check the full type, now that its kind and limitedness are known.
++
++      if Ekind (Prev) = E_Incomplete_Type
++        and then Present (Optional_Wrapper (Prev))
++      then
++         Complete_Optional_Wrapper (T, Prev);
++
++      elsif Present (Optional_Wrapper (T)) then
++         Complete_Optional_Wrapper (T, Empty);
++      end if;
++
+       if Chars (Scope (Def_Id)) = Name_System
+         and then Chars (Def_Id) = Name_Address
+         and then In_Predefined_Unit (N)
+@@ -18929,6 +18934,13 @@ package body Sem_Ch3 is
+             Set_Is_Internal (Id);
+             New_Id := Prev;
+ 
++            --  GNAT extension (AI22-0152-1): only some completions of an
++            --  incomplete type used in a null inclusion are supported.
++
++            if Present (Optional_Wrapper (Prev)) then
++               Check_Optional_Completion (Prev, N);
++            end if;
++
+             --  If the incomplete view is tagged, a class_wide type has been
+             --  created already. Use it for the private type as well, in order
+             --  to prevent multiple incompatible class-wide types that may be
+diff --git a/gcc/ada/sprint.adb b/gcc/ada/sprint.adb
+index eaccb95ed..4ed306eca 100644
+--- a/gcc/ada/sprint.adb
++++ b/gcc/ada/sprint.adb
+@@ -174,6 +174,13 @@ package body Sprint is
+    procedure Indent_End;
+    --  Decrease indentation level
+ 
++   function Null_Inclusion_Indication (Ind : Node_Id) return Node_Id;
++   --  GNAT extension (AI22-0152-1). Called for a node whose flag
++   --  Null_Inclusion_Present is set, Ind being its subtype indication.
++   --  Returns the original subtype indication if Ind has been replaced by a
++   --  reference to Any_Type after the null inclusion was rejected, so that
++   --  the source text is printed, and Ind otherwise.
++
+    function Null_Inclusion_Printed (Ind : Node_Id) return Boolean;
+    --  GNAT extension (AI22-0152-1). Called for a node whose flag
+    --  Null_Inclusion_Present is set, Ind being its subtype indication.
+@@ -423,6 +430,22 @@ package body Sprint is
+       Indent := Indent - 3;
+    end Indent_End;
+ 
++   -------------------------------
++   -- Null_Inclusion_Indication --
++   -------------------------------
++
++   function Null_Inclusion_Indication (Ind : Node_Id) return Node_Id is
++   begin
++      if Is_Rewrite_Substitution (Ind)
++        and then Is_Entity_Name (Ind)
++        and then Entity (Ind) = Any_Type
++      then
++         return Original_Node (Ind);
++      else
++         return Ind;
++      end if;
++   end Null_Inclusion_Indication;
++
+    ----------------------------
+    -- Null_Inclusion_Printed --
+    ----------------------------
+@@ -1448,13 +1471,16 @@ package body Sprint is
+ 
+                --  GNAT extension (AI22-0152-1)
+ 
+-               if Null_Inclusion_Present (Node)
+-                 and then Null_Inclusion_Printed (Subtype_Indication (Node))
+-               then
+-                  Write_Str ("null or ");
+-               end if;
++               if Null_Inclusion_Present (Node) then
++                  if Null_Inclusion_Printed (Subtype_Indication (Node)) then
++                     Write_Str ("null or ");
++                  end if;
+ 
+-               Sprint_Node (Subtype_Indication (Node));
++                  Sprint_Node
++                    (Null_Inclusion_Indication (Subtype_Indication (Node)));
++               else
++                  Sprint_Node (Subtype_Indication (Node));
++               end if;
+ 
+             else
+                Write_Str (" ??? ");
+@@ -2516,7 +2542,11 @@ package body Sprint is
+                   --  unconstrained.
+ 
+                   declare
+-                     Odef : constant Node_Id := Object_Definition (Node);
++                     Odef : constant Node_Id :=
++                       (if Null_Inclusion_Present (Node)
++                        then Null_Inclusion_Indication
++                               (Object_Definition (Node))
++                        else Object_Definition (Node));
+ 
+                   begin
+                      if Nkind (Odef) = N_Identifier
+@@ -3493,13 +3523,17 @@ package body Sprint is
+ 
+             --  GNAT extension (AI22-0152-1)
+ 
+-            if Null_Inclusion_Present (Node)
+-              and then Null_Inclusion_Printed (Subtype_Indication (Node))
+-            then
+-               Write_Str ("null or ");
++            if Null_Inclusion_Present (Node) then
++               if Null_Inclusion_Printed (Subtype_Indication (Node)) then
++                  Write_Str ("null or ");
++               end if;
++
++               Sprint_Node
++                 (Null_Inclusion_Indication (Subtype_Indication (Node)));
++            else
++               Sprint_Node (Subtype_Indication (Node));
+             end if;
+ 
+-            Sprint_Node (Subtype_Indication (Node));
+             Write_Char (';');
+ 
+          when N_Subtype_Indication =>
+-- 
+2.47.3
+

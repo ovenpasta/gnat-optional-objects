@@ -1,0 +1,797 @@
+From 9ac87a0edddfdd5b9e7660c3efdc204a6530627e Mon Sep 17 00:00:00 2001
+From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
+Date: Tue, 8 Dec 2026 13:24:17 +0100
+Subject: [PATCH 54/58] Optional objects: optional operands, conversions, moves
+ of pinned blocks
+
+Equality between an optional object and a value of its designated type,
+in both operand orders: False ("/=": True) when the object is null,
+otherwise the equality of the values (the primitive equality of the
+type, as for two optional objects), each operand evaluated once. It is
+recorded when the analysis of the operator finds no interpretation and
+the operators of the designated type are visible (Retry_Optional_
+Operator, called by Sem_Ch4.Operator_Check), resolved by Resolve_Mixed_
+Equality and expanded by Expand_Mixed_Equality.
+
+Another predefined operator ("&", relational, logical) with an operand of
+an optional type that has no interpretation is analyzed again with the
+operand qualified by its designated type (its value, with an access
+check). A conversion of an optional object to an array type or to a type
+of the derivation class of its designated type converts its value.
+
+Verifier: a pointer captured in the actions of an expression with
+actions and pinned in its expression (the conversion of an optional
+object in a dependent expression of a conditional expression) is accepted
+when no call that may run user code comes in between. A rejection always
+prints a possible fix.
+
+Attribute Move of a pinned block: the block is moved and keeps its pin
+(the block keeps its address, pins are keyed by address, and only its
+release is refused, by its new owner as for any block); the Move function
+of the wrappers no longer has the parameter that enabled the check.
+---
+ gcc/ada/exp_ch4.adb          |  14 ++
+ gcc/ada/optional_objects.adb | 412 ++++++++++++++++++++++++++++++++---
+ gcc/ada/optional_objects.ads |  70 +++++-
+ gcc/ada/sem_ch4.adb          |  17 ++
+ gcc/ada/sem_res.adb          |   9 +-
+ 5 files changed, 476 insertions(+), 46 deletions(-)
+
+diff --git a/gcc/ada/exp_ch4.adb b/gcc/ada/exp_ch4.adb
+index c2df24c37..25e3f174d 100644
+--- a/gcc/ada/exp_ch4.adb
++++ b/gcc/ada/exp_ch4.adb
+@@ -8609,6 +8609,13 @@ package body Exp_Ch4 is
+    --  Start of processing for Expand_N_Op_Eq
+ 
+    begin
++      --  GNAT extension (AI22-0152-1): equality of an optional object and
++      --  of a value of its designated type
++
++      if Optional_Objects_Used and then Expand_Mixed_Equality (N) then
++         return;
++      end if;
++
+       Binary_Op_Validity_Checks (N);
+ 
+       --  Deal with private types
+@@ -10248,6 +10255,13 @@ package body Exp_Ch4 is
+       Typ : constant Entity_Id := Etype (Left_Opnd (N));
+ 
+    begin
++      --  GNAT extension (AI22-0152-1): equality of an optional object and
++      --  of a value of its designated type
++
++      if Optional_Objects_Used and then Expand_Mixed_Equality (N) then
++         return;
++      end if;
++
+       --  Case of elementary type with standard operator. But if unnesting,
+       --  handle elementary types whose Equivalent_Types are records because
+       --  there may be padding or undefined fields.
+diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
+index 1be59c80d..704cd7566 100644
+--- a/gcc/ada/optional_objects.adb
++++ b/gcc/ada/optional_objects.adb
+@@ -84,6 +84,20 @@ package body Optional_Objects is
+    --  True if the bodies of the Adjust and Finalize procedures of optional
+    --  wrapper W have been built.
+ 
++   procedure Mixed_Operands (N : Node_Id; Opt, Val : out Node_Id);
++   --  N is an equality operator recorded in Mixed_Equalities. Return its
++   --  operand of an optional wrapper type in Opt and the other one in Val.
++
++   function Make_Mixed_Equality (N : Node_Id) return Node_Id;
++   --  N is an equality operator recorded in Mixed_Equalities, whose operands
++   --  have been resolved. Return the expression that replaces it, with Opt
++   --  and Val the operands (see Mixed_Operands) and T the designated type:
++   --    Opt = Val  ==>  (if Opt._p = null then False else Opt._p.all = Val)
++   --    Opt /= Val ==>  (if Opt._p = null then True else not (...))
++   --  where the equality of the values is the primitive equality of T, if
++   --  user-defined, as for two optional objects (see Expand_Optional_
++   --  Equality). Opt and Val are copied.
++
+    function Build_Foreign_Wrapper (Typ : Entity_Id) return Entity_Id;
+    --  Build the optional wrapper of Typ, a type declared in another unit
+    --  than the null inclusion being processed, with its bodies, in the main
+@@ -594,6 +608,16 @@ package body Optional_Objects is
+    Unregioned_Count : Nat := 0;
+    --  Number of dereferences whose state is Unregioned
+ 
++   package Mixed_Equalities is new GNAT.HTable.Simple_HTable
++     (Header_Num => Deref_Header,
++      Element    => Boolean,
++      No_Element => False,
++      Key        => Node_Id,
++      Hash       => Deref_Hash,
++      Equal      => "=");
++   --  The equality operators whose operands are an optional object and a
++   --  value of its designated type (see Retry_Optional_Operator)
++
+    type Reach_Count is range 0 .. 3;
+ 
+    package Reach_Counts is new Table.Table
+@@ -1322,7 +1346,7 @@ package body Optional_Objects is
+       Set_Optional_Wrapper_Release (Ptr_Id, Rel_Id);
+ 
+       --  Generate:
+-      --    function TNIM (V : in out TNI; C : Boolean) return TNI;
++      --    function TNIM (V : in out TNI) return TNI;
+ 
+       --  The function of attribute Move (see Expand_Move_Attribute)
+ 
+@@ -1337,12 +1361,7 @@ package body Optional_Objects is
+                     Make_Defining_Identifier (Loc, Name_V),
+                   In_Present          => True,
+                   Out_Present         => True,
+-                  Parameter_Type      => New_Occurrence_Of (W_Id, Loc)),
+-                Make_Parameter_Specification (Loc,
+-                  Defining_Identifier =>
+-                    Make_Defining_Identifier (Loc, Name_C),
+-                  Parameter_Type      =>
+-                    New_Occurrence_Of (Standard_Boolean, Loc))),
++                  Parameter_Type      => New_Occurrence_Of (W_Id, Loc))),
+               Result_Definition        => New_Occurrence_Of (W_Id, Loc)));
+       Insert_Before (Decl, Mov_Decl);
+       Analyze (Mov_Decl);
+@@ -4401,6 +4420,32 @@ package body Optional_Objects is
+       return W;
+    end Existing_Wrapper;
+ 
++   ---------------------------
++   -- Expand_Mixed_Equality --
++   ---------------------------
++
++   function Expand_Mixed_Equality (N : Node_Id) return Boolean is
++      Typ : constant Entity_Id := Etype (N);
++      Opt : Node_Id;
++      Val : Node_Id;
++
++   begin
++      if not Mixed_Equalities.Get (N) then
++         return False;
++      end if;
++
++      --  Each operand is evaluated once (both are evaluated, the order of
++      --  evaluation of the operands of an equality is arbitrary)
++
++      Mixed_Operands (N, Opt, Val);
++      Remove_Side_Effects (Opt);
++      Remove_Side_Effects (Val);
++
++      Rewrite (N, Make_Mixed_Equality (N));
++      Analyze_And_Resolve (N, Typ);
++      return True;
++   end Expand_Mixed_Equality;
++
+    ---------------------------
+    -- Expand_Move_Attribute --
+    ---------------------------
+@@ -4416,8 +4461,8 @@ package body Optional_Objects is
+       --  iterated component association or a quantified expression, where
+       --  the prefix could denote a different object at each evaluation
+ 
+-      function Move_Call (Obj : Node_Id; Check : Boolean) return Node_Id;
+-      --  Return the call TNIM (Obj, Check)
++      function Move_Call (Obj : Node_Id) return Node_Id;
++      --  Return the call TNIM (Obj)
+ 
+       ---------------
+       -- Hoistable --
+@@ -4465,21 +4510,18 @@ package body Optional_Objects is
+       -- Move_Call --
+       ---------------
+ 
+-      function Move_Call (Obj : Node_Id; Check : Boolean) return Node_Id is
++      function Move_Call (Obj : Node_Id) return Node_Id is
+       begin
+          return
+            Make_Function_Call (Loc,
+              Name                   =>
+                New_Occurrence_Of (Optional_Wrapper_Move (W), Loc),
+-             Parameter_Associations => New_List (
+-               Obj,
+-               New_Occurrence_Of (Boolean_Literals (Check), Loc)));
++             Parameter_Associations => New_List (Obj));
+       end Move_Call;
+ 
+       --  Local variables
+ 
+-      Check : constant Boolean := Pins_Enabled;
+-      Tmp   : Entity_Id;
++      Tmp : Entity_Id;
+ 
+    --  Start of processing for Expand_Move_Attribute
+ 
+@@ -4494,8 +4536,8 @@ package body Optional_Objects is
+       --  finalized with the temporary, by the transient scope of the
+       --  construct, and is not lost. Generate:
+ 
+-      --    Tmp : TNI := TNIM (X, C);    --  before the construct
+-      --    ... TNIM (Tmp, False) ...    --  the component
++      --    Tmp : TNI := TNIM (X);    --  before the construct
++      --    ... TNIM (Tmp) ...        --  the component
+ 
+       if Hoistable then
+          Tmp := Make_Temporary (Loc, 'M', N);
+@@ -4505,15 +4547,15 @@ package body Optional_Objects is
+              Defining_Identifier => Tmp,
+              Object_Definition   => New_Occurrence_Of (W, Loc),
+              Expression          =>
+-               Move_Call (Relocate_Node (Prefix (N)), Check)));
++               Move_Call (Relocate_Node (Prefix (N)))));
+ 
+-         Rewrite (N, Move_Call (New_Occurrence_Of (Tmp, Loc), False));
++         Rewrite (N, Move_Call (New_Occurrence_Of (Tmp, Loc)));
+ 
+       --  Generate:
+-      --    TNIM (X, C)
++      --    TNIM (X)
+ 
+       else
+-         Rewrite (N, Move_Call (Relocate_Node (Prefix (N)), Check));
++         Rewrite (N, Move_Call (Relocate_Node (Prefix (N))));
+       end if;
+ 
+       Analyze_And_Resolve (N, Typ);
+@@ -7728,6 +7770,52 @@ package body Optional_Objects is
+       return Result;
+    end Make_Group_Pins;
+ 
++   -------------------------
++   -- Make_Mixed_Equality --
++   -------------------------
++
++   function Make_Mixed_Equality (N : Node_Id) return Node_Id is
++      Loc : constant Source_Ptr := Sloc (N);
++
++      Opt      : Node_Id;
++      Typ      : Entity_Id;
++      Val      : Node_Id;
++      Value_Eq : Node_Id;
++
++   begin
++      Mixed_Operands (N, Opt, Val);
++      Typ := Optional_Designated_Type (Etype (Opt));
++
++      Value_Eq :=
++        Build_Eq_Call
++          (Typ, Loc,
++           Make_Designated_Ref (New_Copy_Tree (Opt)),
++           New_Copy_Tree (Val));
++
++      if No (Value_Eq) then
++         Value_Eq :=
++           Make_Op_Eq (Loc,
++             Left_Opnd  => Make_Designated_Ref (New_Copy_Tree (Opt)),
++             Right_Opnd => New_Copy_Tree (Val));
++      end if;
++
++      if Nkind (N) = N_Op_Ne then
++         Value_Eq := Make_Op_Not (Loc, Right_Opnd => Value_Eq);
++      end if;
++
++      return
++        Make_If_Expression (Loc,
++          Expressions => New_List (
++            Make_Op_Eq (Loc,
++              Left_Opnd  => Make_Component_Ref (New_Copy_Tree (Opt)),
++              Right_Opnd => Make_Null (Loc)),
++            New_Occurrence_Of
++              ((if Nkind (N) = N_Op_Ne
++                then Standard_True
++                else Standard_False), Loc),
++            Value_Eq));
++   end Make_Mixed_Equality;
++
+    -------------------------
+    -- Make_Null_Inclusion --
+    -------------------------
+@@ -9070,13 +9158,8 @@ package body Optional_Objects is
+         (Statements (Handled_Statement_Sequence (Last (Bodies))), Eq_Stmts);
+ 
+       --  Generate:
+-      --    function TNIM (V : in out TNI; C : Boolean) return TNI is
++      --    function TNIM (V : in out TNI) return TNI is
+       --    begin
+-      --       if C then
+-      --          if Pins_In_Use /= 0 and then V._p /= null then
+-      --             Check_Release (V._p.all'Address);
+-      --          end if;
+-      --       end if;
+       --       return R : TNI do
+       --          Abort_Defer;
+       --          R._p := V._p;
+@@ -9091,6 +9174,17 @@ package body Optional_Objects is
+       --  exception after the move: the block always has exactly one owner.
+       --  Abort is deferred so that an abort never leaves it with two.
+ 
++      --  The block may be pinned (a reference into it is live across user
++      --  code): it is moved all the same, and the pin stays with it. A move
++      --  keeps the block and its address (pins are keyed by address), and
++      --  only a release of a pinned block is refused (by its new owner, whose
++      --  Finalize and assignments check the pins as for any block), so the
++      --  reference stays valid. The source becomes null: a later evaluation
++      --  of its name in the region of the pin raises Constraint_Error (its
++      --  access check), or Program_Error if a new block has been given to it
++      --  meanwhile (the slot of the pin holds another block, see Pin_
++      --  Dereference).
++
+       declare
+          Mov_Stmts : constant List_Id   := New_List;
+          Res       : constant Entity_Id := Make_Temporary (Loc, 'R');
+@@ -9117,10 +9211,6 @@ package body Optional_Objects is
+            Make_Body (Optional_Wrapper_Move (W),
+              Decls => New_List,
+              Stmts => New_List (
+-               Make_If_Statement (Loc,
+-                 Condition       => Make_Identifier (Loc, Name_C),
+-                 Then_Statements => New_List (
+-                   Make_Release_Check (Comp_Ref))),
+                Make_Extended_Return_Statement (Loc,
+                  Return_Object_Declarations => New_List (
+                    Make_Object_Declaration (Loc,
+@@ -9134,6 +9224,21 @@ package body Optional_Objects is
+       return Bodies;
+    end Make_Wrapper_Bodies;
+ 
++   --------------------
++   -- Mixed_Operands --
++   --------------------
++
++   procedure Mixed_Operands (N : Node_Id; Opt, Val : out Node_Id) is
++   begin
++      if Is_Optional_Wrapper (Etype (Left_Opnd (N))) then
++         Opt := Left_Opnd (N);
++         Val := Right_Opnd (N);
++      else
++         Opt := Right_Opnd (N);
++         Val := Left_Opnd (N);
++      end if;
++   end Mixed_Operands;
++
+    ---------------------------
+    -- Note_Copy_In_Renaming --
+    ---------------------------
+@@ -13380,6 +13485,198 @@ package body Optional_Objects is
+       Establish_Pin_Region (P);
+    end Rewrite_Optional_Prefix;
+ 
++   ----------------------------
++   -- Resolve_Mixed_Equality --
++   ----------------------------
++
++   function Resolve_Mixed_Equality
++     (N   : Node_Id;
++      Typ : Entity_Id) return Boolean
++   is
++      Opt : Node_Id;
++      Val : Node_Id;
++
++   begin
++      if not Mixed_Equalities.Get (N) then
++         return False;
++      end if;
++
++      Mixed_Operands (N, Opt, Val);
++      Resolve (Opt, Etype (Opt));
++      Resolve (Val, Optional_Designated_Type (Etype (Opt)));
++      Set_Etype (N, Base_Type (Typ));
++
++      --  Without expansion (preanalysis, semantic checks only), the
++      --  operator is replaced now; otherwise it is expanded, see Expand_
++      --  Mixed_Equality.
++
++      if not Expander_Active then
++         Rewrite (N, Make_Mixed_Equality (N));
++         Analyze_And_Resolve (N, Typ);
++      end if;
++
++      return True;
++   end Resolve_Mixed_Equality;
++
++   -----------------------------
++   -- Retry_Optional_Operator --
++   -----------------------------
++
++   function Retry_Optional_Operator (N : Node_Id) return Boolean is
++      L : constant Node_Id :=
++        (if Nkind (N) in N_Binary_Op then Left_Opnd (N) else Empty);
++      R : constant Node_Id :=
++        (if Nkind (N) in N_Op then Right_Opnd (N) else Empty);
++
++      function Has_Value_Of (Op : Node_Id; T : Entity_Id) return Boolean;
++      --  True if Op is not the null literal and has an interpretation whose
++      --  type is covered by T, and the predefined operators of T are visible
++      --  at N
++
++      function Is_Optional_Operand (Op : Node_Id) return Boolean;
++      --  True if Op is an operand of an optional wrapper type, without other
++      --  interpretation
++
++      procedure Qualify_Operand (Op : Node_Id);
++      --  Rewrite Op, an operand of an optional wrapper type, as T'(Op), T
++      --  being the designated type, and analyze it
++
++      ------------------
++      -- Has_Value_Of --
++      ------------------
++
++      function Has_Value_Of (Op : Node_Id; T : Entity_Id) return Boolean is
++         I  : Interp_Index;
++         It : Interp;
++
++      begin
++         --  The equality of T must be visible, as for two values of T
++
++         if Nkind (Op) = N_Null
++           or else not Is_Visible_Operator (N, Base_Type (T))
++         then
++            return False;
++
++         elsif not Is_Overloaded (Op) then
++            return Covers (T, Etype (Op));
++         end if;
++
++         Get_First_Interp (Op, I, It);
++         while Present (It.Typ) loop
++            if Covers (T, It.Typ) then
++               return True;
++            end if;
++
++            Get_Next_Interp (I, It);
++         end loop;
++
++         return False;
++      end Has_Value_Of;
++
++      -------------------------
++      -- Is_Optional_Operand --
++      -------------------------
++
++      function Is_Optional_Operand (Op : Node_Id) return Boolean is
++      begin
++         return Present (Op)
++           and then not Is_Overloaded (Op)
++           and then Present (Etype (Op))
++           and then Is_Optional_Wrapper (Etype (Op));
++      end Is_Optional_Operand;
++
++      ---------------------
++      -- Qualify_Operand --
++      ---------------------
++
++      procedure Qualify_Operand (Op : Node_Id) is
++         Loc : constant Source_Ptr := Sloc (Op);
++         Typ : constant Entity_Id  := Optional_Designated_Type (Etype (Op));
++      begin
++         Rewrite (Op,
++           Make_Qualified_Expression (Loc,
++             Subtype_Mark => New_Occurrence_Of (Typ, Loc),
++             Expression   => Relocate_Node (Op)));
++         Analyze (Op);
++      end Qualify_Operand;
++
++   --  Start of processing for Retry_Optional_Operator
++
++   begin
++      if No (R)
++        or else R = Error
++        or else Etype (R) = Any_Type
++        or else (Present (L) and then (L = Error or else Etype (L) = Any_Type))
++        or else not (Is_Optional_Operand (L) or else Is_Optional_Operand (R))
++      then
++         return False;
++
++      --  An equality between an optional object and a value of its
++      --  designated type: False (True for "/=") if the object is null,
++      --  otherwise the equality of the values (AI22-0152-1: the optional
++      --  subtype includes the values of the designated type). Not a
++      --  dereference, which would raise Constraint_Error when the object is
++      --  null. The operator is replaced when it is resolved or expanded
++      --  (see Resolve_Mixed_Equality and Expand_Mixed_Equality).
++
++      elsif Nkind (N) in N_Op_Eq | N_Op_Ne then
++         if (Is_Optional_Operand (L)
++              and then not Is_Optional_Operand (R)
++              and then Has_Value_Of (R, Optional_Designated_Type (Etype (L))))
++           or else
++             (Is_Optional_Operand (R)
++               and then not Is_Optional_Operand (L)
++               and then
++                 Has_Value_Of (L, Optional_Designated_Type (Etype (R))))
++         then
++            --  The predefined operator of Standard, so that the operator
++            --  has an interpretation for its resolution
++
++            declare
++               Op : Entity_Id := Get_Name_Entity_Id (Chars (N));
++            begin
++               while Present (Op) and then Ekind (Op) /= E_Operator loop
++                  Op := Homonym (Op);
++               end loop;
++
++               if No (Op) then
++                  return False;
++               end if;
++
++               Set_Entity (N, Op);
++            end;
++
++            Set_Etype (N, Standard_Boolean);
++            Mixed_Equalities.Set (N, True);
++            return True;
++         end if;
++
++         return False;
++
++      --  Another predefined operator whose operand is an optional object
++      --  ("&", relational operators, logical operators on arrays): its
++      --  value, as if it were qualified by its designated type T'(X) (the
++      --  dereference with an access check, see Resolve_Optional_Conversion;
++      --  the qualified expression is captured as a whole by the expansion
++      --  of the operator when it uses the operand twice), and N is analyzed
++      --  again.
++
++      else
++         if Is_Optional_Operand (L) then
++            Qualify_Operand (L);
++         end if;
++
++         if Is_Optional_Operand (R) then
++            Qualify_Operand (R);
++         end if;
++
++         Set_Etype (N, Empty);
++         Set_Entity (N, Empty);
++         Analyze (N);
++         return True;
++      end if;
++   end Retry_Optional_Operator;
++
+    ----------------------
+    -- Result_May_Refer --
+    ----------------------
+@@ -13626,6 +13923,30 @@ package body Optional_Objects is
+       Deref_States.Set (D, (State, Slot));
+    end Set_Deref_State;
+ 
++   -----------------------------------------
++   -- Rewrite_Optional_Conversion_Operand --
++   -----------------------------------------
++
++   procedure Rewrite_Optional_Conversion_Operand (N : Node_Id) is
++      Expr : constant Node_Id   := Expression (N);
++      Typ  : constant Entity_Id := Etype (N);
++
++   begin
++      if Comes_From_Source (N)
++        and then Present (Typ)
++        and then not Is_Overloaded (Expr)
++        and then Present (Etype (Expr))
++        and then Is_Optional_Wrapper (Etype (Expr))
++        and then not Is_Optional_Wrapper (Root_Type (Base_Type (Typ)))
++        and then
++          (Is_Array_Type (Typ)
++            or else Root_Type (Base_Type (Typ)) =
++                      Root_Type (Optional_Designated_Type (Etype (Expr))))
++      then
++         Rewrite_Optional_Prefix (Expr);
++      end if;
++   end Rewrite_Optional_Conversion_Operand;
++
+    ---------------------------------
+    -- Rewrite_Optional_Membership --
+    ---------------------------------
+@@ -15049,10 +15370,17 @@ package body Optional_Objects is
+                Error_Msg
+                  ("\possible fix: copy the value into a constant declared "
+                   & "before the statement", Sloc (D));
+-            elsif Reason = 7 then
++            else
++               if Reason = 7 then
++                  Error_Msg
++                    ("\the reference is shared by two constructs made by "
++                     & "the compiler", Sloc (D));
++               end if;
++
+                Error_Msg
+-                 ("\the reference is shared by two constructs made by "
+-                  & "the compiler", Sloc (D));
++                 ("\possible fix: copy the value of the optional object "
++                  & "into a constant declared before the statement, or "
++                  & "split the expression into statements", Sloc (D));
+             end if;
+          end if;
+       end Classify;
+@@ -15938,6 +16266,22 @@ package body Optional_Objects is
+ 
+                      Next (M);
+                   end loop;
++
++                  --  The capture in the actions of an expression with
++                  --  actions and the pin in its expression (the conversion
++                  --  of the value of an optional object in a dependent
++                  --  expression of a conditional expression, for example):
++                  --  the expression is evaluated after all the actions, so
++                  --  the code between the capture and the pin is in the
++                  --  actions that follow the capture and in the expression
++
++                  if Nkind (Parent (Cap)) = N_Expression_With_Actions
++                    and then List_Containing (Cap) = Actions (Parent (Cap))
++                    and then Pins_Slot (Expression (Parent (Cap)))
++                  then
++                     Append_Elmt (Expression (Parent (Cap)), Mems);
++                     return Calls_In (Mems) = 0;
++                  end if;
+                end;
+ 
+                if No (W) then
+diff --git a/gcc/ada/optional_objects.ads b/gcc/ada/optional_objects.ads
+index 19083d8a0..40d76e895 100644
+--- a/gcc/ada/optional_objects.ads
++++ b/gcc/ada/optional_objects.ads
+@@ -322,19 +322,24 @@ package Optional_Objects is
+    --  would otherwise leave the block allocated and lost. The order of
+    --  evaluation of the components of an aggregate is arbitrary.
+ 
++   function Expand_Mixed_Equality (N : Node_Id) return Boolean;
++   --  Called at the start of the expansion of equality operator N. If N is
++   --  the equality of an optional object and of a value of its designated
++   --  type (see Retry_Optional_Operator), expand it, after the removal of
++   --  the side effects of its operands, as
++   --    Opt = Val  ==>  (if Opt._p = null then False else Opt._p.all = Val)
++   --  (True and "/=" for "/="), and return True; otherwise return False.
++
+    procedure Expand_Move_Attribute (N : Node_Id);
+    --  Expand N, a reference X'Move to attribute Move whose prefix X is of an
+    --  optional wrapper type W (see Analyze_Move_Attribute), as a call to the
+    --  Move function of the wrapper (built with the other subprograms of the
+    --  wrapper, see Make_Wrapper_Bodies):
+ 
+-   --    X'Move   ==>   TNIM (X, C)
++   --    X'Move   ==>   TNIM (X)
+ 
+-   --    function TNIM (V : in out TNI; C : Boolean) return TNI is
++   --    function TNIM (V : in out TNI) return TNI is
+    --    begin
+-   --       if C and then Pins_In_Use /= 0 and then V._p /= null then
+-   --          Check_Release (V._p.all'Address);
+-   --       end if;
+    --       return R : TNI do         --  R._p is null
+    --          R._p := V._p;          --  with abort deferred
+    --          V._p := null;
+@@ -350,12 +355,15 @@ package Optional_Objects is
+    --  it is not moved (an exception raised after the move, or a conversion
+    --  to the designated type, which copies the value).
+ 
+-   --  Interference check: C is True unless the check is suppressed at N.
+-   --  Moving the value of X while its block is pinned (a reference into it
+-   --  is live across user code) raises Program_Error before anything is
+-   --  changed: the reference would otherwise silently designate a part of
+-   --  another object. The block keeps its address, so the pins of other
+-   --  blocks, keyed by address, stay valid.
++   --  Interference check: the block may be pinned (a reference into it is
++   --  live across user code, for example a loop over a part of it, or a
++   --  formal denoting a part of it). It is moved all the same and the pin
++   --  stays with it: the block keeps its address (pins are keyed by
++   --  address) and is not released, so the reference stays valid, and only
++   --  its release (by its new owner) is refused while it is pinned. After
++   --  the move, X is null: a later evaluation of X in the region of the pin
++   --  raises Constraint_Error (or Program_Error if X has been given another
++   --  block in between).
+ 
+    procedure Expand_Optional_Assignment (N : Node_Id);
+    --  Expand assignment statement N, whose target is of an optional wrapper
+@@ -746,6 +754,17 @@ package Optional_Objects is
+    --  object, nor when the source is a target name. Return False if N has
+    --  not been rewritten as a block.
+ 
++   function Resolve_Mixed_Equality
++     (N   : Node_Id;
++      Typ : Entity_Id) return Boolean;
++   --  Called at the start of the resolution of equality operator N with
++   --  type Typ. If N is the equality of an optional object and of a value of
++   --  its designated type (see Retry_Optional_Operator), resolve the first
++   --  operand with its own type and the second one with the designated
++   --  type, and return True (N is then expanded by Expand_Mixed_Equality,
++   --  or replaced here if the expander is not active); otherwise return
++   --  False.
++
+    procedure Resolve_Optional_Conversion (N : Node_Id; Typ : Entity_Id);
+    --  N is an expression and Typ the type expected for it. If Typ is an
+    --  optional wrapper type, rewrite N as the aggregate (_p => new T'(N)),
+@@ -768,6 +787,35 @@ package Optional_Objects is
+    --  enclosing construct applies to the designated value (with an access
+    --  check when P is null).
+ 
++   function Retry_Optional_Operator (N : Node_Id) return Boolean;
++   --  Called by Sem_Ch4.Operator_Check for operator N when no interpretation
++   --  has been found for it. If an operand of N is of an optional wrapper
++   --  type, without other interpretation:
++
++   --  * For "=" and "/=" with another operand that may be of the designated
++   --    type of the wrapper (not null), N is recorded as such a mixed
++   --    equality (resolved and expanded by Resolve_Mixed_Equality and
++   --    Expand_Mixed_Equality), its type is set to Boolean and True is
++   --    returned: X = V is False if X is null, otherwise the equality of the
++   --    values, in both operand orders.
++
++   --  * For another operator ("&", relational and logical operators), each
++   --    such operand is rewritten as its value (with an access check, as for
++   --    a prefix, see Rewrite_Optional_Prefix), N is analyzed again (an
++   --    error is then reported as usual if no interpretation is found) and
++   --    True is returned.
++
++   --  Otherwise return False. The programs that do not use null inclusions
++   --  are not affected (N has no interpretation).
++
++   procedure Rewrite_Optional_Conversion_Operand (N : Node_Id);
++   --  Called by Sem_Ch4.Analyze_Type_Conversion for type conversion N from
++   --  the source, after the analysis of its operand. If the operand is of an
++   --  optional wrapper type and the target type is an array type or a type
++   --  of the derivation class of the designated type (not an optional
++   --  wrapper type), rewrite the operand as its value (with an access check,
++   --  see Rewrite_Optional_Prefix): Id_Array (E), for E : null or Ids.
++
+    function Rewrite_Optional_Membership (N : Node_Id) return Boolean;
+    --  N is a membership test whose left operand has been analyzed and whose
+    --  right operand is a subtype mark. If the left operand is of an optional
+diff --git a/gcc/ada/sem_ch4.adb b/gcc/ada/sem_ch4.adb
+index 7267b992a..f69e3bf2b 100644
+--- a/gcc/ada/sem_ch4.adb
++++ b/gcc/ada/sem_ch4.adb
+@@ -6499,6 +6499,13 @@ package body Sem_Ch4 is
+ 
+       Analyze_Expression (Expr);
+ 
++      --  GNAT extension (AI22-0152-1): conversion of the value of an
++      --  optional object
++
++      if Optional_Objects_Used then
++         Rewrite_Optional_Conversion_Operand (N);
++      end if;
++
+       Check_Fully_Declared (Typ, N);
+       Validate_Remote_Type_Type_Conversion (N);
+ 
+@@ -7898,6 +7905,16 @@ package body Sem_Ch4 is
+    begin
+       Remove_Abstract_Operations (N);
+ 
++      --  GNAT extension (AI22-0152-1): an operand that is an optional object
++      --  (see Optional_Objects.Retry_Optional_Operator)
++
++      if Etype (N) = Any_Type
++        and then Optional_Objects_Used
++        and then Retry_Optional_Operator (N)
++      then
++         return;
++      end if;
++
+       --  Test for case of no interpretation found for operator
+ 
+       if Etype (N) = Any_Type then
+diff --git a/gcc/ada/sem_res.adb b/gcc/ada/sem_res.adb
+index cc32928f1..2a82e331b 100644
+--- a/gcc/ada/sem_res.adb
++++ b/gcc/ada/sem_res.adb
+@@ -3485,7 +3485,14 @@ package body Sem_Res is
+             when N_Op_Eq
+                | N_Op_Ne
+             =>
+-               Resolve_Equality_Op               (N, Ctx_Type);
++               --  GNAT extension (AI22-0152-1): equality of an optional
++               --  object and of a value of its designated type
++
++               if not (Optional_Objects_Used
++                        and then Resolve_Mixed_Equality (N, Ctx_Type))
++               then
++                  Resolve_Equality_Op            (N, Ctx_Type);
++               end if;
+ 
+             when N_Op_Ge
+                | N_Op_Gt
+-- 
+2.47.3
+

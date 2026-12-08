@@ -1,0 +1,40 @@
+review7 batch (HEAD 964a84267), before = 64954189e, -O2, median of 3, load average about 9 on 16 CPUs (wall times are indicative)
+tree, N=1000000, median of 3, sequential
+head   tree         insert 0.415 sum x10 0.314 copy 0.094 release 0.077 | peak 62.8 MB | checksum 5371298062311360 
+before tree         insert 0.930 sum x10 0.974 copy 0.094 release 0.094 | peak 62.8 MB | checksum 5371298062311360 
+on     tree         insert 0.889 sum x10 0.888 copy 0.092 release 0.084 | peak 62.8 MB | checksum 5371298062311360 
+off    tree         insert 0.422 sum x10 0.306 copy 0.090 release 0.079 | peak 62.8 MB | checksum 5371298062311360 
+list, N=1000000, median of 3, sequential, stack unlimited
+head   list         build 0.056 sum x10 0.026 release 0.012 | peak 123.8 MB | checksum 5000005000000 
+before list         build 0.168 sum x10 0.724 release 0.011 | peak 218.3 MB | checksum 5000005000000 
+on     list         build 0.181 sum x10 0.721 release 0.011 | peak 218.3 MB | checksum 5000005000000 
+off    list         build 0.058 sum x10 0.026 release 0.011 | peak 123.8 MB | checksum 5000005000000 
+tree, N=1000000 per task, median of 3, 1 task(s) (CPUs 3)
+head   tree.t1      insert 0.413 sum x10 0.299 copy 0.097 release 0.086 wall 0.897 | peak 63.1 MB | checksum 5371298062311360 
+before tree.t1      insert 1.320 sum x10 1.184 copy 0.115 release 0.092 wall 2.711 | peak 63.1 MB | checksum 5371298062311360 
+on     tree.t1      insert 1.352 sum x10 1.155 copy 0.115 release 0.096 wall 2.741 | peak 63.1 MB | checksum 5371298062311360 
+off    tree.t1      insert 0.496 sum x10 0.340 copy 0.107 release 0.097 wall 1.031 | peak 63.2 MB | checksum 5371298062311360 
+list, N=1000000 per task, median of 3, 1 task(s) (CPUs 3)
+head   list.t1      build 0.063 sum x10 0.027 release 0.015 wall 0.107 | peak 124.0 MB | checksum 5000005000000 
+before list.t1      build 0.232 sum x10 1.081 release 0.015 wall 1.332 | peak 218.6 MB | checksum 5000005000000 
+on     list.t1      build 0.269 sum x10 1.079 release 0.015 wall 1.355 | peak 218.6 MB | checksum 5000005000000 
+off    list.t1      build 0.066 sum x10 0.025 release 0.016 wall 0.108 | peak 124.1 MB | checksum 5000005000000 
+tree, N=1000000 per task, median of 3, 4 task(s) (CPUs 2-5)
+head   tree.t4      insert 0.538 sum x10 0.444 copy 0.118 release 0.111 wall 1.225 | peak 245.9 MB | checksum 21485192249245440 
+before tree.t4      insert 1.826 sum x10 1.387 copy 0.126 release 0.101 wall 3.493 | peak 246.2 MB | checksum 21485192249245440 
+on     tree.t4      insert 1.527 sum x10 1.424 copy 0.128 release 0.105 wall 3.261 | peak 246.1 MB | checksum 21485192249245440 
+off    tree.t4      insert 0.569 sum x10 0.452 copy 0.123 release 0.116 wall 1.286 | peak 246.1 MB | checksum 21485192249245440 
+list, N=1000000 per task, median of 3, 4 task(s) (CPUs 2-5)
+head   list.t4      build 0.067 sum x10 0.027 release 0.015 wall 0.116 | peak 490.2 MB | checksum 20000020000000 
+before list.t4      build 0.258 sum x10 1.287 release 0.094 wall 1.598 | peak 868.5 MB | checksum 20000020000000 
+on     list.t4      build 0.267 sum x10 1.246 release 0.117 wall 1.621 | peak 868.5 MB | checksum 20000020000000 
+off    list.t4      build 0.069 sum x10 0.027 release 0.017 wall 0.134 | peak 490.2 MB | checksum 20000020000000 
+list, N=1000000, 8 MB stack (deep recursion), sequential
+head   list.8m       | peak 12.4 MB | checksum  ERROR raised STORAGE_ERROR : stack overflow or erroneous memory access
+before list.8m       | peak 13.8 MB | checksum  ERROR raised STORAGE_ERROR : stack overflow or erroneous memory access
+on     list.8m       | peak 13.5 MB | checksum  ERROR raised STORAGE_ERROR : stack overflow or erroneous memory access
+off    list.8m       | peak 12.4 MB | checksum  ERROR raised STORAGE_ERROR : stack overflow or erroneous memory access
+
+callgrind instruction counts, N=100000
+tree sequential: head 145983742, before 694448340, on 737749197, off 146584390
+tree 2 tasks:    head 298080677, before 2520437085, on 2594349785, off 299278444

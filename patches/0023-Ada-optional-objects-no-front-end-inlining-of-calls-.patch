@@ -1,0 +1,133 @@
+From 915331f3cd34d0696be0f2897de74bd4c30452da Mon Sep 17 00:00:00 2001
+From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
+Date: Fri, 4 Dec 2026 20:46:37 +0100
+Subject: [PATCH 23/58] Ada: optional objects, no front-end inlining of calls
+ with pinned actuals
+
+GNAT extension, AI22-0152-1 (optional objects), review 6 item 4.
+
+Front-end inlining (-gnatN, and the front-end expansion of functions
+returning unconstrained types) replaces a call by renamings of its actuals
+and the statements of the body, so the region of the call, and the pins
+of an actual that is a part of an optional object, ended before the body
+ran. With the interference check enabled, such a call is no longer
+front-end inlined (new Optional_Objects.Inlining_Prevented, called by
+Exp_Ch6.Expand_Call); back-end inlining is not affected.
+---
+ gcc/ada/exp_ch6.adb          | 12 ++++++++++
+ gcc/ada/optional_objects.adb | 46 ++++++++++++++++++++++++++++++++++++
+ gcc/ada/optional_objects.ads | 11 +++++++++
+ 3 files changed, 69 insertions(+)
+
+diff --git a/gcc/ada/exp_ch6.adb b/gcc/ada/exp_ch6.adb
+index f206484f8..d6dec6605 100644
+--- a/gcc/ada/exp_ch6.adb
++++ b/gcc/ada/exp_ch6.adb
+@@ -5634,6 +5634,16 @@ package body Exp_Ch6 is
+                   end if;
+                end if;
+ 
++               --  GNAT extension (AI22-0152-1): interference check of the
++               --  actuals that are parts of optional objects
++
++               if Must_Inline
++                 and then Optional_Objects_Used
++                 and then Inlining_Prevented (Call_Node)
++               then
++                  Must_Inline := False;
++               end if;
++
+                if Must_Inline then
+                   Expand_Inlined_Call (Call_Node, Subp, Orig_Subp);
+ 
+@@ -5676,6 +5686,8 @@ package body Exp_Ch6 is
+                                                                        N_Entity
+            and then Nkind (Parent (N)) /= N_Function_Call
+            and then Nkind (Parent (N)) /= N_Simple_Return_Statement
++           and then not (Optional_Objects_Used
++                          and then Inlining_Prevented (Call_Node))
+          then
+             Expand_Inlined_Call (Call_Node, Subp, Orig_Subp);
+ 
+diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
+index d24d55cef..5f5732255 100644
+--- a/gcc/ada/optional_objects.adb
++++ b/gcc/ada/optional_objects.adb
+@@ -3538,6 +3538,52 @@ package body Optional_Objects is
+       return Frozen (Typ) and then Frozen (Base_Type (Typ));
+    end Is_Fully_Frozen;
+ 
++   ------------------------
++   -- Inlining_Prevented --
++   ------------------------
++
++   function Inlining_Prevented (N : Node_Id) return Boolean is
++      Found : Boolean := False;
++
++      function Visit (Nod : Node_Id) return Traverse_Result;
++      --  Set Found if Nod is the dereference of an optional object
++
++      -----------
++      -- Visit --
++      -----------
++
++      function Visit (Nod : Node_Id) return Traverse_Result is
++      begin
++         if Is_Optional_Dereference (Nod) then
++            Found := True;
++            return Abandon;
++         end if;
++
++         return OK;
++      end Visit;
++
++      procedure Search is new Traverse_Proc (Visit);
++
++      --  Local variables
++
++      A : Node_Id;
++
++   --  Start of processing for Inlining_Prevented
++
++   begin
++      if not Pins_Enabled then
++         return False;
++      end if;
++
++      A := First_Actual (N);
++      while Present (A) and then not Found loop
++         Search (A);
++         Next_Actual (A);
++      end loop;
++
++      return Found;
++   end Inlining_Prevented;
++
+    ---------------------------------
+    -- Insert_Owned_Release_Checks --
+    ---------------------------------
+diff --git a/gcc/ada/optional_objects.ads b/gcc/ada/optional_objects.ads
+index 910c23ca9..066de78d8 100644
+--- a/gcc/ada/optional_objects.ads
++++ b/gcc/ada/optional_objects.ads
+@@ -332,6 +332,17 @@ package Optional_Objects is
+    --       ...
+    --    end if;
+ 
++   function Inlining_Prevented (N : Node_Id) return Boolean;
++   --  Called by Exp_Ch6.Expand_Call before the front-end inlining of call N
++   --  (-gnatN, or a function returning an unconstrained type). Interference
++   --  check: unless it is suppressed, return True if an actual of N goes
++   --  through the dereference of an optional object, so that N is not
++   --  inlined. Front-end inlining replaces the call by the declaration of a
++   --  renaming of the actual and the statements of the body: the region of
++   --  the call, with the pins that protect the actual, would end with the
++   --  renaming, before the body runs. (Back-end inlining is not affected:
++   --  the call and its region remain in the expanded code.)
++
+    function Is_Distributed_Assignment (N : Node_Id) return Boolean;
+    --  True if assignment statement N is one of the assignments of the
+    --  dependent expressions of a conditional expression built by Capture_
+-- 
+2.47.3
+

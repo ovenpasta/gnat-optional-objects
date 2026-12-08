@@ -1,0 +1,43 @@
+From 310cd8595ecd53d3c97b21712fbfbd71bc78ab20 Mon Sep 17 00:00:00 2001
+From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
+Date: Mon, 7 Dec 2026 20:37:00 +0100
+Subject: [PATCH 48/58] Optional objects: bounds of the fat pointer of an
+ optional array may trap
+
+Fuzz seeds 3003887 and 6000105 (Storage_Error at -O2): in a loop whose
+body tests GR.D = KB before reading GR.Vv'Length, GR.Vv being an optional
+unconstrained array in a variant part, loop invariant motion moved the
+loads of the bounds of GR.Vv._p above the test, since gigi marks the
+dereference of the bounds of a fat pointer as not trapping. In the storage
+of another variant the bounds pointer is not valid. The template reference
+of an array type that has an optional wrapper is no longer marked as not
+trapping; the code of units without null inclusions is unchanged.
+
+Test: opt_variant_fat_bounds_hoist.
+---
+ gcc/ada/gcc-interface/decl.cc | 9 ++++++++-
+ 1 file changed, 8 insertions(+), 1 deletion(-)
+
+diff --git a/gcc/ada/gcc-interface/decl.cc b/gcc/ada/gcc-interface/decl.cc
+index 4ccc8d7a0..180e04f7f 100644
+--- a/gcc/ada/gcc-interface/decl.cc
++++ b/gcc/ada/gcc-interface/decl.cc
+@@ -2420,7 +2420,14 @@ gnat_to_gnu_entity (Entity_Id gnat_entity, tree gnu_expr, bool definition)
+ 	    gnu_template_reference
+ 	      = build_unary_op (INDIRECT_REF, gnu_template_type, tem);
+ 	    TREE_READONLY (gnu_template_reference) = 1;
+-	    TREE_THIS_NOTRAP (gnu_template_reference) = 1;
++
++	    /* GNAT extension (AI22-0152-1): not for an array type that has an
++	       optional wrapper, whose fat pointer may be a component of a
++	       variant part.  Read from the storage of another variant, its
++	       bounds pointer is not valid, so the loads of the bounds must not
++	       be moved above the test of the discriminant.  */
++	    if (No (Optional_Wrapper (gnat_entity)))
++	      TREE_THIS_NOTRAP (gnu_template_reference) = 1;
+ 	  }
+ 
+ 	if (!extended_access_p)
+-- 
+2.47.3
+

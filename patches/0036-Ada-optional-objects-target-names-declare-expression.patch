@@ -1,0 +1,142 @@
+From bd5441f82400facc24ca64e9d50f034530b669df Mon Sep 17 00:00:00 2001
+From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
+Date: Sat, 5 Dec 2026 23:04:13 +0100
+Subject: [PATCH 36/58] Ada: optional objects, target names, declare
+ expressions, verifier speed
+
+The copy of the target of an assignment with target names (@) made when
+the target goes through the dereference of an optional object is analyzed
+again, so that it gets its own access checks: it was read without them
+(a null optional gave a null dereference instead of Constraint_Error).
+
+A constant of a declare expression owns its value and cannot be named
+outside the declare expression: the dereferences of its value need no pin
+(a pin taken there made the finalization of the constant at the end of the
+declare expression raise Program_Error, review 7 d23, review 8 dx4).
+
+The verifier computes the lowest source location of the home construct of
+a dereference from the current tree (the traversal of the original tree
+by Sinput.Sloc_Range could loop on rewritten nodes).
+---
+ gcc/ada/exp_ch5.adb          | 22 ++++++++++++----
+ gcc/ada/optional_objects.adb | 50 +++++++++++++++++++++++++++++++++---
+ 2 files changed, 63 insertions(+), 9 deletions(-)
+
+diff --git a/gcc/ada/exp_ch5.adb b/gcc/ada/exp_ch5.adb
+index 64d3ab084..2bb08dfd9 100644
+--- a/gcc/ada/exp_ch5.adb
++++ b/gcc/ada/exp_ch5.adb
+@@ -2315,11 +2315,23 @@ package body Exp_Ch5 is
+          --  Generate:
+          --    T : LHS_Typ := LHS;
+ 
+-         Insert_Before_And_Analyze (N,
+-           Make_Object_Declaration (Loc,
+-             Defining_Identifier => Ent,
+-             Object_Definition   => New_Occurrence_Of (LHS_Typ, Loc),
+-             Expression          => New_Copy_Tree (LHS)));
++         --  GNAT extension (AI22-0152-1): the copy of a left-hand side that
++         --  goes through the dereference of an optional object is analyzed
++         --  again, so that it gets its own access checks
++
++         declare
++            Init : constant Node_Id := New_Copy_Tree (LHS);
++         begin
++            if Has_Optional_Dereference (LHS) then
++               Reset_Analyzed_Flags (Init);
++            end if;
++
++            Insert_Before_And_Analyze (N,
++              Make_Object_Declaration (Loc,
++                Defining_Identifier => Ent,
++                Object_Definition   => New_Occurrence_Of (LHS_Typ, Loc),
++                Expression          => Init));
++         end;
+ 
+          --  GNAT extension (AI22-0152-1): if the left-hand side goes through
+          --  the dereference of an optional object, which the right-hand side
+diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
+index 272cf2674..e538d0355 100644
+--- a/gcc/ada/optional_objects.adb
++++ b/gcc/ada/optional_objects.adb
+@@ -4943,7 +4943,6 @@ package body Optional_Objects is
+                E := Entity (P);
+ 
+                if No (E)
+-                 or else Comes_From_Source (E)
+                  or else Ekind (E) not in E_Constant | E_Variable
+                  or else Present (Renamed_Object (E))
+                then
+@@ -4952,6 +4951,21 @@ package body Optional_Objects is
+ 
+                Decl := Parent (E);
+ 
++               --  A constant of a declare expression owns its value (a copy,
++               --  adjusted in its declaration), and no code outside the
++               --  declare expression can name it: only its finalization, at
++               --  the end of the declare expression, releases its blocks
++               --  (review 7 d23, review 8 dx4)
++
++               if Comes_From_Source (E) then
++                  return Ekind (E) = E_Constant
++                    and then Nkind (Decl) = N_Object_Declaration
++                    and then Is_List_Member (Decl)
++                    and then Nkind (Parent (Decl)) = N_Expression_With_Actions
++                    and then List_Containing (Decl) = Actions (Parent (Decl))
++                    and then Is_Ancestor_Node (Parent (Decl), D);
++               end if;
++
+                --  A temporary initialized by a function call, or in which an
+                --  aggregate is built
+ 
+@@ -14082,8 +14096,28 @@ package body Optional_Objects is
+          --  the source is not one.
+ 
+          declare
+-            X   : Node_Id := D;
+-            Max : Source_Ptr;
++            X : Node_Id := D;
++
++            function Lowest (Nod : Node_Id) return Traverse_Result;
++            --  Lower Lo to the location of Nod if Nod comes from source and
++            --  is in the same file
++
++            function Lowest (Nod : Node_Id) return Traverse_Result is
++            begin
++               if Comes_From_Source (Nod)
++                 and then Sloc (Nod) > No_Location
++                 and then Get_Source_File_Index (Sloc (Nod)) =
++                            Get_Source_File_Index (Lo)
++                 and then Sloc (Nod) < Lo
++               then
++                  Lo := Sloc (Nod);
++               end if;
++
++               return OK;
++            end Lowest;
++
++            procedure Search is new Traverse_Proc (Lowest);
++
+          begin
+             while Present (X) loop
+                if From_Source (X)
+@@ -14092,7 +14126,15 @@ package body Optional_Objects is
+                                       and then Present (Parent (X))
+                                       and then not From_Source (Parent (X))))
+                then
+-                  Sloc_Range (Original_Node (X), Lo, Max);
++                  --  The lowest location of the nodes that come from
++                  --  source in the construct (its first token, or lower)
++
++                  Lo := Sloc (X);
++
++                  if Lo > No_Location then
++                     Search (X);
++                  end if;
++
+                   exit;
+                end if;
+ 
+-- 
+2.47.3
+

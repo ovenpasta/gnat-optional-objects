@@ -1,0 +1,207 @@
+From 77749e0041981b0f030d4ed2f12f3f114a2ab446 Mon Sep 17 00:00:00 2001
+From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
+Date: Fri, 4 Dec 2026 12:00:37 +0100
+Subject: [PATCH 02/58] Ada: null inclusion review fixes (phase 1)
+
+- P_Null_Inclusion: never return True when ACCESS or ARRAY follows, also
+  after "null or not null", so Null_Inclusion_Present is never set on a
+  node with an access or array type definition. "null or not T" is now
+  "`NOT` not allowed after `NULL OR`" instead of claiming that both
+  "null or" and "not null" were given. All its errors are posted on
+  NULL, so that cascaded messages of the caller on the same line are
+  suppressed by default.
+- Accept "null or" before the result subtype mark of access-to-function
+  types (named and anonymous), recorded in the new flag
+  Null_Inclusion_In_Return_Present of N_Access_Function_Definition,
+  printed by Sprint and rejected by Access_Subprogram_Declaration with
+  "null inclusion is not yet supported", like the parameters.
+---
+ gcc/ada/gen_il-fields.ads        |  1 +
+ gcc/ada/gen_il-gen-gen_nodes.adb |  1 +
+ gcc/ada/par-ch3.adb              | 32 +++++++++++++++++++++++++-------
+ gcc/ada/par.adb                  |  3 ++-
+ gcc/ada/sem_ch3.adb              |  9 +++++++++
+ gcc/ada/sinfo.ads                | 11 ++++++++++-
+ gcc/ada/sprint.adb               |  7 +++++++
+ 7 files changed, 55 insertions(+), 9 deletions(-)
+
+diff --git a/gcc/ada/gen_il-fields.ads b/gcc/ada/gen_il-fields.ads
+index 41fce1a49..9e1d71ef9 100644
+--- a/gcc/ada/gen_il-fields.ads
++++ b/gcc/ada/gen_il-fields.ads
+@@ -330,6 +330,7 @@ package Gen_IL.Fields is
+       Null_Exclusion_Present,
+       Null_Exclusion_In_Return_Present,
+       Null_Inclusion_Present,
++      Null_Inclusion_In_Return_Present,
+       Null_Present,
+       Null_Record_Present,
+       Null_Statement,
+diff --git a/gcc/ada/gen_il-gen-gen_nodes.adb b/gcc/ada/gen_il-gen-gen_nodes.adb
+index 17cbac2e9..880273b9c 100644
+--- a/gcc/ada/gen_il-gen-gen_nodes.adb
++++ b/gcc/ada/gen_il-gen-gen_nodes.adb
+@@ -650,6 +650,7 @@ begin -- Gen_IL.Gen.Gen_Nodes
+         Sy (Protected_Present, Flag),
+         Sy (Parameter_Specifications, List_Id, Default_No_List),
+         Sy (Null_Exclusion_In_Return_Present, Flag),
++        Sy (Null_Inclusion_In_Return_Present, Flag, Default_False),
+         Sy (Result_Definition, Node_Id)));
+ 
+    Cc (N_Access_Procedure_Definition, N_Access_To_Subprogram_Definition,
+diff --git a/gcc/ada/par-ch3.adb b/gcc/ada/par-ch3.adb
+index d51d5b7e7..9227fa86b 100644
+--- a/gcc/ada/par-ch3.adb
++++ b/gcc/ada/par-ch3.adb
+@@ -1034,6 +1034,10 @@ package body Ch3 is
+    --  a legal program. The lookahead below only consumes NULL when OR
+    --  follows; otherwise the scan state is restored and False is returned.
+ 
++   --  The errors below are all posted on NULL, so that the messages that
++   --  the caller may give for the same construct come later on the same
++   --  line and are suppressed as redundant (unless -gnatf is given).
++
+    --  Error recovery: cannot raise Error_Resync
+ 
+    function P_Null_Inclusion return Boolean is
+@@ -1050,21 +1054,33 @@ package body Ch3 is
+ 
+       Error_Msg_GNAT_Extension ("null inclusion", Null_Loc);
+ 
++      --  NULL OR NOT [NULL]: diagnose and skip
++
+       if Token = Tok_Not then
+-         Error_Msg ("`NULL OR` and `NOT NULL` cannot both be given",
+-                    Null_Loc);
+          Scan; --  past NOT
+ 
+          if Token = Tok_Null then
++            Error_Msg ("`NULL OR` and `NOT NULL` cannot both be given",
++                       Null_Loc);
+             Scan; --  past NULL
++         else
++            Error_Msg ("`NOT` not allowed after `NULL OR`", Null_Loc);
+          end if;
++      end if;
+ 
+-      --  An anonymous access type always includes null. False is returned
+-      --  in this case, so that the flag is never set together with an
+-      --  access definition.
++      --  An anonymous access type always includes null, and an anonymous
++      --  array type is not a subtype indication. False is returned in these
++      --  cases, so that the flag is never set together with an access
++      --  definition or an array type definition.
+ 
+-      elsif Token = Tok_Access then
+-         Error_Msg_SC ("`NULL OR` not allowed for anonymous access type");
++      if Token = Tok_Access then
++         Error_Msg
++           ("`NULL OR` not allowed for anonymous access type", Null_Loc);
++         return False;
++
++      elsif Token = Tok_Array then
++         Error_Msg
++           ("`NULL OR` not allowed for anonymous array type", Null_Loc);
+          return False;
+       end if;
+ 
+@@ -4478,6 +4494,8 @@ package body Ch3 is
+          TF_Return;
+ 
+          Result_Not_Null := P_Null_Exclusion;     --  Ada 2005 (AI-231)
++         Set_Null_Inclusion_In_Return_Present      --  GNAT extension
++           (Type_Def_Node, P_Null_Inclusion);
+ 
+          --  Ada 2005 (AI-318-02)
+ 
+diff --git a/gcc/ada/par.adb b/gcc/ada/par.adb
+index ed53c1143..45b037863 100644
+--- a/gcc/ada/par.adb
++++ b/gcc/ada/par.adb
+@@ -783,7 +783,8 @@ function Par (Configuration_Pragmas : Boolean) return List_Id is
+       function P_Null_Inclusion return Boolean;
+       --  GNAT extension (AI22-0152-1, optional objects): Parse the
+       --  null-including part "null or". A True result indicates that it was
+-      --  present (and is not followed by ACCESS, which is diagnosed here).
++      --  present (and is not followed by ACCESS or ARRAY, which are diagnosed
++      --  here).
+       --  NULL is scanned out only if it is followed by OR, so other uses of
+       --  NULL are left to the caller.
+ 
+diff --git a/gcc/ada/sem_ch3.adb b/gcc/ada/sem_ch3.adb
+index 3739b4e17..c3b34f765 100644
+--- a/gcc/ada/sem_ch3.adb
++++ b/gcc/ada/sem_ch3.adb
+@@ -1151,6 +1151,15 @@ package body Sem_Ch3 is
+             end;
+ 
+          else
++            --  GNAT extension (AI22-0152-1): null inclusion is not supported
++            --  yet (see Analyze_Component_Declaration).
++
++            if Null_Inclusion_In_Return_Present (T_Def) then
++               Error_Msg
++                 ("null inclusion is not yet supported",
++                  Sloc (Result_Definition (T_Def)));
++            end if;
++
+             Analyze (Result_Definition (T_Def));
+ 
+             declare
+diff --git a/gcc/ada/sinfo.ads b/gcc/ada/sinfo.ads
+index 30418ebfd..8613d450d 100644
+--- a/gcc/ada/sinfo.ads
++++ b/gcc/ada/sinfo.ads
+@@ -2107,6 +2107,13 @@ package Sinfo is
+    --    indication carries a null-exclusion indicator, which is distinct from
+    --    the null-exclusion indicator that may precede the access keyword.
+ 
++   --  Null_Inclusion_In_Return_Present
++   --    GNAT extension (AI22-0152-1), see Null_Inclusion_Present. Present in
++   --    N_Access_Function_Definition. Set if the result subtype mark is
++   --    preceded by "null or" (the counterpart of the separate flag
++   --    Null_Exclusion_In_Return_Present). Never set if the result is an
++   --    access definition.
++
+    --  Null_Inclusion_Present
+    --    GNAT extension (AI22-0152-1, optional objects), allowed only if all
+    --    extensions are enabled (-gnatX0). Present in N_Component_Definition,
+@@ -2115,7 +2122,8 @@ package Sinfo is
+    --    subtype indication or subtype mark is preceded by the null-inclusion
+    --    part "null or", the counterpart of the null exclusion "not null"
+    --    recorded by Null_Exclusion_Present; at most one of the two flags is
+-   --    set. Never set if the node has an access definition instead.
++   --    set. Never set if the node has an access definition or an array
++   --    type definition instead.
+ 
+    --  Original_Pragma
+    --    When aspects with assertion level associations are transformed in to
+@@ -3732,6 +3740,7 @@ package Sinfo is
+       --  Sloc points to ACCESS
+       --  Null_Exclusion_Present
+       --  Null_Exclusion_In_Return_Present
++      --  Null_Inclusion_In_Return_Present
+       --  Protected_Present
+       --  Parameter_Specifications (set to No_List if no formal part)
+       --  Result_Definition result subtype (subtype mark or access def)
+diff --git a/gcc/ada/sprint.adb b/gcc/ada/sprint.adb
+index 48d9c83ed..6d77c4a75 100644
+--- a/gcc/ada/sprint.adb
++++ b/gcc/ada/sprint.adb
+@@ -1041,6 +1041,13 @@ package body Sprint is
+             Write_Str_With_Col_Check ("function");
+             Write_Param_Specs (Node);
+             Write_Str_With_Col_Check (" return ");
++
++            --  GNAT extension (AI22-0152-1)
++
++            if Null_Inclusion_In_Return_Present (Node) then
++               Write_Str ("null or ");
++            end if;
++
+             Sprint_Node (Result_Definition (Node));
+ 
+          when N_Access_Procedure_Definition =>
+-- 
+2.47.3
+

@@ -1,0 +1,38 @@
+From 61739122ef18e3dd9663a5cf38b28e6e137f4079 Mon Sep 17 00:00:00 2001
+From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
+Date: Fri, 4 Dec 2026 21:28:29 +0100
+Subject: [PATCH 25/58] Ada: optional objects, reject pragma Suppress
+ (Interference_Check, On => E)
+
+GNAT extension, AI22-0152-1 (optional objects), review 6 item 10. The
+interference check is suppressed for regions of code (and the optional
+types declared there), not for an entity: the form with an entity was
+accepted and silently ignored; it is now rejected.
+---
+ gcc/ada/sem_prag.adb | 10 ++++++++++
+ 1 file changed, 10 insertions(+)
+
+diff --git a/gcc/ada/sem_prag.adb b/gcc/ada/sem_prag.adb
+index 02e06dbb8..756a71511 100644
+--- a/gcc/ada/sem_prag.adb
++++ b/gcc/ada/sem_prag.adb
+@@ -12110,6 +12110,16 @@ package body Sem_Prag is
+             Check_Optional_Identifier (Arg2, Name_On);
+             E_Id := Get_Pragma_Arg (Arg2);
+ 
++            --  GNAT extension (AI22-0152-1): the interference check is
++            --  suppressed for regions of code and for the optional types
++            --  declared there, not for an entity
++
++            if C = Interference_Check then
++               Error_Pragma_Arg
++                 ("pragma% cannot apply to an entity for Interference_Check",
++                  Arg2);
++            end if;
++
+             --  We are going to check the entity that determines the ghost
+             --  region of that pragma. We need to disable the checks for ghost
+             --  context since the ghost region can only be set after analyzing
+-- 
+2.47.3
+

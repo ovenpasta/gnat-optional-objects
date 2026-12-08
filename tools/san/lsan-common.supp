@@ -1,0 +1,10 @@
+# LeakSanitizer suppressions used by tools/run-tests-fast.sh for every
+# ASan run with leak detection. Only blocks that valgrind would not report
+# either belong here: blocks of libc/libstdc++ that valgrind releases at
+# exit with its freeres hooks (__libc_freeres, __gnu_cxx::__freeres), so
+# that "LeakSanitizer with no roots" (VALGRIND) is the equivalent of
+# valgrind's "in use at exit: 0 bytes in 0 blocks".
+#
+# Emergency pool of libstdc++ for exceptions (libasan.so depends on
+# libstdc++.so, which allocates it in a static constructor).
+leak:eh_alloc.cc

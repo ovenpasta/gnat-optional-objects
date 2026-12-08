@@ -1,0 +1,715 @@
+From 9ad7281f2d58b84e066833f0d5e6a192b5d7e035 Mon Sep 17 00:00:00 2001
+From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
+Date: Fri, 4 Dec 2026 11:36:36 +0100
+Subject: [PATCH 01/58] Ada: parse null inclusion ("null or") as a GNAT
+ extension (phase 1)
+
+Syntax only, for AI22-0152-1 (optional objects). Under -gnatX0 (or
+pragma Extensions_Allowed (All_Extensions)), accept "null or" before
+the subtype indication or subtype mark of object declarations,
+component definitions (record and array), subtype declarations,
+parameter specifications and function results, as the counterpart of
+"not null".
+
+The presence is recorded in the new syntactic flag Null_Inclusion_Present
+of N_Object_Declaration, N_Component_Definition, N_Subtype_Declaration,
+N_Parameter_Specification and N_Function_Specification, and printed by
+Sprint. Semantic analysis rejects the flag with "null inclusion is not
+yet supported" and otherwise ignores it. "not null" together with
+"null or" is diagnosed, and "null or" in other subtype-mark positions
+(type declarations, access types, discriminants, renamings, generic
+formal objects, allocators, ...) gives "`NULL OR` not allowed here".
+---
+ gcc/ada/gen_il-fields.ads        |   1 +
+ gcc/ada/gen_il-gen-gen_nodes.adb |   5 ++
+ gcc/ada/par-ch3.adb              | 130 ++++++++++++++++++++++++++++++-
+ gcc/ada/par-ch6.adb              |  12 +++
+ gcc/ada/par.adb                  |   7 ++
+ gcc/ada/sem_ch12.adb             |  10 +++
+ gcc/ada/sem_ch3.adb              |  36 +++++++++
+ gcc/ada/sem_ch6.adb              |  23 ++++++
+ gcc/ada/sinfo.ads                |  24 ++++++
+ gcc/ada/sprint.adb               |  30 +++++++
+ 10 files changed, 277 insertions(+), 1 deletion(-)
+
+diff --git a/gcc/ada/gen_il-fields.ads b/gcc/ada/gen_il-fields.ads
+index 56e6b90f8..41fce1a49 100644
+--- a/gcc/ada/gen_il-fields.ads
++++ b/gcc/ada/gen_il-fields.ads
+@@ -329,6 +329,7 @@ package Gen_IL.Fields is
+       Null_Excluding_Subtype,
+       Null_Exclusion_Present,
+       Null_Exclusion_In_Return_Present,
++      Null_Inclusion_Present,
+       Null_Present,
+       Null_Record_Present,
+       Null_Statement,
+diff --git a/gcc/ada/gen_il-gen-gen_nodes.adb b/gcc/ada/gen_il-gen-gen_nodes.adb
+index efa510a93..17cbac2e9 100644
+--- a/gcc/ada/gen_il-gen-gen_nodes.adb
++++ b/gcc/ada/gen_il-gen-gen_nodes.adb
+@@ -572,6 +572,7 @@ begin -- Gen_IL.Gen.Gen_Nodes
+         Sy (Aliased_Present, Flag),
+         Sy (Constant_Present, Flag),
+         Sy (Null_Exclusion_Present, Flag, Default_False),
++        Sy (Null_Inclusion_Present, Flag, Default_False),
+         Sy (Object_Definition, Node_Id),
+         Sy (Expression, Node_Id, Default_Empty),
+         Sy (Has_Init_Expression, Flag),
+@@ -616,6 +617,7 @@ begin -- Gen_IL.Gen.Gen_Nodes
+    Cc (N_Subtype_Declaration, N_Declaration,
+        (Sy (Defining_Identifier, Node_Id),
+         Sy (Null_Exclusion_Present, Flag, Default_False),
++        Sy (Null_Inclusion_Present, Flag, Default_False),
+         Sy (Subtype_Indication, Node_Id, Default_Empty),
+         Sy (Aspect_Specifications, List_Id, Default_No_List),
+         Sm (Exception_Junk, Flag),
+@@ -630,6 +632,7 @@ begin -- Gen_IL.Gen.Gen_Nodes
+         Sy (Defining_Unit_Name, Node_Id),
+         Sy (Parameter_Specifications, List_Id, Default_No_List),
+         Sy (Null_Exclusion_Present, Flag, Default_False),
++        Sy (Null_Inclusion_Present, Flag, Default_False),
+         Sy (Result_Definition, Node_Id)));
+ 
+    Cc (N_Procedure_Specification, N_Subprogram_Specification,
+@@ -1207,6 +1210,7 @@ begin -- Gen_IL.Gen.Gen_Nodes
+    Cc (N_Component_Definition, Node_Kind,
+        (Sy (Aliased_Present, Flag),
+         Sy (Null_Exclusion_Present, Flag, Default_False),
++        Sy (Null_Inclusion_Present, Flag, Default_False),
+         Sy (Subtype_Indication, Node_Id, Default_Empty),
+         Sy (Access_Definition, Node_Id, Default_Empty)));
+ 
+@@ -1431,6 +1435,7 @@ begin -- Gen_IL.Gen.Gen_Nodes
+         Sy (In_Present, Flag),
+         Sy (Out_Present, Flag),
+         Sy (Null_Exclusion_Present, Flag, Default_False),
++        Sy (Null_Inclusion_Present, Flag, Default_False),
+         Sy (Parameter_Type, Node_Id),
+         Sy (Expression, Node_Id, Default_Empty),
+         Sy (Aspect_Specifications, List_Id, Default_No_List),
+diff --git a/gcc/ada/par-ch3.adb b/gcc/ada/par-ch3.adb
+index 77c6f1269..d51d5b7e7 100644
+--- a/gcc/ada/par-ch3.adb
++++ b/gcc/ada/par-ch3.adb
+@@ -59,6 +59,15 @@ package body Ch3 is
+    function P_Variant                                      return Node_Id;
+    function P_Variant_Part                                 return Node_Id;
+ 
++   function Null_Or_Follows return Boolean;
++   --  GNAT extension (AI22-0152-1): True if the current token is NULL and
++   --  the next token is OR. The scan position is not changed.
++
++   procedure No_Null_Inclusion;
++   --  GNAT extension (AI22-0152-1): Called where a subtype mark or subtype
++   --  indication is expected but a null inclusion is not allowed. If NULL OR
++   --  is present, an error message is posted and it is scanned out.
++
+    procedure Check_Restricted_Expression (N : Node_Id);
+    --  Check that the expression N meets the Restricted_Expression syntax.
+    --  The syntax is as follows:
+@@ -418,6 +427,11 @@ package body Ch3 is
+          Scan; -- past ALIASED
+       end if;
+ 
++      --  GNAT extension (AI22-0152-1): NULL OR is not allowed in a type
++      --  declaration (NULL RECORD is not affected).
++
++      No_Null_Inclusion;
++
+       --  The following processing deals with either a private type declaration
+       --  or a full type declaration. In the private type case, we build the
+       --  N_Private_Type_Declaration node, setting its Tagged_Present and
+@@ -910,6 +924,9 @@ package body Ch3 is
+    --    subtype DEFINING_IDENTIFIER is [NULL_EXCLUSION] SUBTYPE_INDICATION
+    --      [ASPECT_SPECIFICATIONS];
+ 
++   --  As a GNAT extension (AI22-0152-1), NULL_EXCLUSION may be replaced by
++   --  NULL_INCLUSION.
++
+    --  The caller has checked that the initial token is SUBTYPE
+ 
+    --  Error recovery: can raise Error_Resync
+@@ -932,6 +949,7 @@ package body Ch3 is
+ 
+       Not_Null_Present := P_Null_Exclusion; --  Ada 2005 (AI-231)
+       Set_Null_Exclusion_Present (Decl_Node, Not_Null_Present);
++      Set_Null_Inclusion_Present (Decl_Node, P_Null_Inclusion);
+ 
+       Set_Subtype_Indication
+         (Decl_Node, P_Subtype_Indication (Not_Null_Present));
+@@ -995,16 +1013,72 @@ package body Ch3 is
+             Error_Msg ("`NOT NULL` comes after NEW, not before", Not_Loc);
+          end if;
+ 
++         --  GNAT extension (AI22-0152-1): NOT NULL NULL OR is never legal
++
++         if P_Null_Inclusion then
++            Error_Msg ("`NOT NULL` and `NULL OR` cannot both be given",
++                       Not_Loc);
++         end if;
++
+          return True;
+       end if;
+    end P_Null_Exclusion;
+ 
++   --  NULL_INCLUSION ::= null or
++
++   --  This is a GNAT extension (AI22-0152-1, optional objects). NULL_CONTROL
++   --  ::= NULL_EXCLUSION | NULL_INCLUSION, so the two cannot both be given.
++
++   --  NULL can never start a subtype indication or subtype mark in standard
++   --  Ada, so NULL OR in a position where one is expected cannot be part of
++   --  a legal program. The lookahead below only consumes NULL when OR
++   --  follows; otherwise the scan state is restored and False is returned.
++
++   --  Error recovery: cannot raise Error_Resync
++
++   function P_Null_Inclusion return Boolean is
++      Null_Loc : constant Source_Ptr := Token_Ptr;
++      --  Source position of "null", if present
++
++   begin
++      if not Null_Or_Follows then
++         return False;
++      end if;
++
++      Scan; --  past NULL
++      Scan; --  past OR
++
++      Error_Msg_GNAT_Extension ("null inclusion", Null_Loc);
++
++      if Token = Tok_Not then
++         Error_Msg ("`NULL OR` and `NOT NULL` cannot both be given",
++                    Null_Loc);
++         Scan; --  past NOT
++
++         if Token = Tok_Null then
++            Scan; --  past NULL
++         end if;
++
++      --  An anonymous access type always includes null. False is returned
++      --  in this case, so that the flag is never set together with an
++      --  access definition.
++
++      elsif Token = Tok_Access then
++         Error_Msg_SC ("`NULL OR` not allowed for anonymous access type");
++         return False;
++      end if;
++
++      return True;
++   end P_Null_Inclusion;
++
+    function P_Subtype_Indication
+      (Not_Null_Present : Boolean := False) return Node_Id
+    is
+       Type_Node : Node_Id;
+ 
+    begin
++      No_Null_Inclusion;
++
+       if Token in Tok_Identifier | Tok_Operator_Symbol then
+          Type_Node := P_Subtype_Mark;
+          return P_Subtype_Indication (Type_Node, Not_Null_Present);
+@@ -1058,6 +1132,39 @@ package body Ch3 is
+       end if;
+    end P_Subtype_Indication;
+ 
++   ---------------------
++   -- Null_Or_Follows --
++   ---------------------
++
++   function Null_Or_Follows return Boolean is
++      Scan_State : Saved_Scan_State;
++      Result     : Boolean;
++
++   begin
++      if Token /= Tok_Null then
++         return False;
++      end if;
++
++      Save_Scan_State (Scan_State);
++      Scan; --  past NULL
++      Result := Token = Tok_Or;
++      Restore_Scan_State (Scan_State);
++      return Result;
++   end Null_Or_Follows;
++
++   -----------------------
++   -- No_Null_Inclusion --
++   -----------------------
++
++   procedure No_Null_Inclusion is
++   begin
++      if Null_Or_Follows then
++         Error_Msg_SC ("`NULL OR` not allowed here");
++         Scan; --  past NULL
++         Scan; --  past OR
++      end if;
++   end No_Null_Inclusion;
++
+    -------------------------
+    -- 3.2.2  Subtype Mark --
+    -------------------------
+@@ -1091,6 +1198,8 @@ package body Ch3 is
+          Scan; -- past ACCESS
+       end if;
+ 
++      No_Null_Inclusion;
++
+       if Token = Tok_Array then
+          Error_Msg_SC ("anonymous array definition not allowed here");
+          Discard_Junk_Node (P_Array_Type_Definition);
+@@ -1311,6 +1420,7 @@ package body Ch3 is
+       Init_Loc         : Source_Ptr;
+       Con_Loc          : Source_Ptr;
+       Not_Null_Present : Boolean := False;
++      Null_Or_Present  : Boolean := False;
+ 
+       Def_Ids : Defining_Identifiers;
+       Ident   : Pos;
+@@ -1678,6 +1788,7 @@ package body Ch3 is
+                else
+                   Not_Null_Present := P_Null_Exclusion; --  Ada 2005 (AI-231)
+                   Set_Null_Exclusion_Present (Decl_Node, Not_Null_Present);
++                  Set_Null_Inclusion_Present (Decl_Node, P_Null_Inclusion);
+ 
+                   if Token = Tok_Access then
+                      Error_Msg_Ada_2005_Extension
+@@ -1734,6 +1845,7 @@ package body Ch3 is
+             else
+                Not_Null_Present := P_Null_Exclusion; --  Ada 2005 (AI-231)
+                Set_Null_Exclusion_Present (Decl_Node, Not_Null_Present);
++               Set_Null_Inclusion_Present (Decl_Node, P_Null_Inclusion);
+ 
+                --  Access definition (AI-406) or subtype indication
+ 
+@@ -1865,14 +1977,21 @@ package body Ch3 is
+                Set_Name (Decl_Node, P_Name);
+             end if;
+ 
+-         --  Subtype indication case
++         --  Subtype indication case, possibly with a null inclusion (GNAT
++         --  extension, AI22-0152-1).
+ 
+          else
++            Null_Or_Present := P_Null_Inclusion;
+             Type_Node := P_Subtype_Mark;
+ 
+             --  Object renaming declaration
+ 
+             if Token_Is_Renames then
++               if Null_Or_Present then
++                  Error_Msg_N
++                    ("`NULL OR` not allowed in object renaming", Type_Node);
++               end if;
++
+                No_List;
+                Decl_Node :=
+                  New_Node (N_Object_Renaming_Declaration, Ident_Sloc);
+@@ -1884,6 +2003,7 @@ package body Ch3 is
+             else
+                Decl_Node := New_Node (N_Object_Declaration, Ident_Sloc);
+                Set_Null_Exclusion_Present (Decl_Node, Not_Null_Present);
++               Set_Null_Inclusion_Present (Decl_Node, Null_Or_Present);
+                Set_Object_Definition
+                  (Decl_Node,
+                   P_Subtype_Indication (Type_Node, Not_Null_Present));
+@@ -2694,6 +2814,9 @@ package body Ch3 is
+    --  COMPONENT_DEFINITION ::=
+    --    [aliased] [NULL_EXCLUSION] SUBTYPE_INDICATION | ACCESS_DEFINITION
+ 
++   --  As a GNAT extension (AI22-0152-1), NULL_EXCLUSION may be replaced by
++   --  NULL_INCLUSION.
++
+    --  The caller has checked that the initial token is ARRAY
+ 
+    --  Error recovery: can raise Error_Resync
+@@ -2943,6 +3066,7 @@ package body Ch3 is
+       end if;
+ 
+       Not_Null_Present := P_Null_Exclusion; --  Ada 2005 (AI-231/AI-254)
++      Set_Null_Inclusion_Present (CompDef_Node, P_Null_Inclusion);
+ 
+       --  Ada 2005 (AI-230): Access Definition case
+ 
+@@ -3742,6 +3866,9 @@ package body Ch3 is
+    --  COMPONENT_DEFINITION ::=
+    --    [aliased] [NULL_EXCLUSION] SUBTYPE_INDICATION | ACCESS_DEFINITION
+ 
++   --  As a GNAT extension (AI22-0152-1), NULL_EXCLUSION may be replaced by
++   --  NULL_INCLUSION.
++
+    --  Error recovery: cannot raise Error_Resync, if an error occurs,
+    --  the scan is positioned past the following semicolon.
+ 
+@@ -3805,6 +3932,7 @@ package body Ch3 is
+             end if;
+ 
+             Not_Null_Present := P_Null_Exclusion; -- Ada 2005 (AI-231/AI-254)
++            Set_Null_Inclusion_Present (CompDef_Node, P_Null_Inclusion);
+ 
+             --  Ada 2005 (AI-230): Access Definition case
+ 
+diff --git a/gcc/ada/par-ch6.adb b/gcc/ada/par-ch6.adb
+index 063e528aa..84d2a7be4 100644
+--- a/gcc/ada/par-ch6.adb
++++ b/gcc/ada/par-ch6.adb
+@@ -150,6 +150,9 @@ package body Ch6 is
+ 
+    --  PARAMETER_AND_RESULT_PROFILE ::= [FORMAL_PART] return SUBTYPE_MARK
+ 
++   --  As a GNAT extension (AI22-0152-1), the result SUBTYPE_MARK may be
++   --  preceded by a NULL_INCLUSION (null or), like a NULL_EXCLUSION.
++
+    --  SUBPROGRAM_BODY ::=
+    --    SUBPROGRAM_SPECIFICATION [ASPECT_SPECIFICATIONS] is
+    --      DECLARATIVE_PART
+@@ -257,6 +260,7 @@ package body Ch6 is
+       Fpart_List         : List_Id;
+       Fpart_Sloc         : Source_Ptr;
+       Result_Not_Null    : Boolean := False;
++      Result_Null_Or     : Boolean := False;
+       Result_Node        : Node_Id;
+       Inst_Node          : Node_Id;
+       Body_Node          : Node_Id;
+@@ -480,6 +484,7 @@ package body Ch6 is
+          Scan; -- past RETURN
+ 
+          Result_Not_Null := P_Null_Exclusion;     --  Ada 2005 (AI-231)
++         Result_Null_Or  := P_Null_Inclusion;     --  GNAT extension
+ 
+          --  Ada 2005 (AI-318-02)
+ 
+@@ -514,6 +519,7 @@ package body Ch6 is
+            New_Node (N_Function_Specification, Fproc_Sloc);
+ 
+          Set_Null_Exclusion_Present (Specification_Node, Result_Not_Null);
++         Set_Null_Inclusion_Present (Specification_Node, Result_Null_Or);
+          Set_Result_Definition (Specification_Node, Result_Node);
+ 
+       else
+@@ -1118,6 +1124,7 @@ package body Ch6 is
+          TF_Return;
+ 
+          Result_Not_Null := P_Null_Exclusion;     --  Ada 2005 (AI-231)
++         Set_Null_Inclusion_Present (Specification_Node, P_Null_Inclusion);
+ 
+          --  Ada 2005 (AI-318-02)
+ 
+@@ -1431,6 +1438,9 @@ package body Ch6 is
+    --  | DEFINING_IDENTIFIER_LIST : ACCESS_DEFINITION
+    --      [:= DEFAULT_EXPRESSION]
+ 
++   --  As a GNAT extension (AI22-0152-1), NULL_EXCLUSION may be replaced by
++   --  NULL_INCLUSION (null or).
++
+    --  This scans the construct Formal_Part. The caller has already checked
+    --  that the initial token is a left parenthesis, and skipped past it, so
+    --  that on entry Token is the first token following the left parenthesis.
+@@ -1592,6 +1602,8 @@ package body Ch6 is
+ 
+                   Set_Null_Exclusion_Present
+                     (Specification_Node, Not_Null_Present);
++                  Set_Null_Inclusion_Present
++                    (Specification_Node, P_Null_Inclusion); -- GNAT extension
+ 
+                   if Token = Tok_Procedure
+                        or else
+diff --git a/gcc/ada/par.adb b/gcc/ada/par.adb
+index c0fada1f5..ed53c1143 100644
+--- a/gcc/ada/par.adb
++++ b/gcc/ada/par.adb
+@@ -780,6 +780,13 @@ function Par (Configuration_Pragmas : Boolean) return List_Id is
+       --  anonymous access types in Ada 95, in which case "not null" is legal
+       --  if it precedes "access".
+ 
++      function P_Null_Inclusion return Boolean;
++      --  GNAT extension (AI22-0152-1, optional objects): Parse the
++      --  null-including part "null or". A True result indicates that it was
++      --  present (and is not followed by ACCESS, which is diagnosed here).
++      --  NULL is scanned out only if it is followed by OR, so other uses of
++      --  NULL are left to the caller.
++
+       function P_Subtype_Indication
+         (Not_Null_Present : Boolean := False) return Node_Id;
+       --  Ada 2005 (AI-231): The flag Not_Null_Present indicates that the
+diff --git a/gcc/ada/sem_ch12.adb b/gcc/ada/sem_ch12.adb
+index c0835cb39..258a834db 100644
+--- a/gcc/ada/sem_ch12.adb
++++ b/gcc/ada/sem_ch12.adb
+@@ -4722,6 +4722,16 @@ package body Sem_Ch12 is
+       end if;
+ 
+       if Nkind (Spec) = N_Function_Specification then
++
++         --  GNAT extension (AI22-0152-1): null inclusion is not supported
++         --  yet (see Sem_Ch6.Analyze_Subprogram_Specification).
++
++         if Null_Inclusion_Present (Spec) then
++            Error_Msg
++              ("null inclusion is not yet supported",
++               Sloc (Result_Definition (Spec)));
++         end if;
++
+          if Nkind (Result_Definition (Spec)) = N_Access_Definition then
+             Result_Type := Access_Definition (Spec, Result_Definition (Spec));
+             Set_Etype (Id, Result_Type);
+diff --git a/gcc/ada/sem_ch3.adb b/gcc/ada/sem_ch3.adb
+index 6bf7e308f..3739b4e17 100644
+--- a/gcc/ada/sem_ch3.adb
++++ b/gcc/ada/sem_ch3.adb
+@@ -2064,6 +2064,15 @@ package body Sem_Ch3 is
+       Generate_Definition (Id);
+       Enter_Name (Id);
+ 
++      --  GNAT extension (AI22-0152-1): null inclusion is parsed, but its
++      --  semantics are not implemented yet. Reject it and otherwise ignore
++      --  it. Error_Msg is used rather than Error_Msg_N so that no node gets
++      --  Error_Posted set, which would change the analysis that follows.
++
++      if Null_Inclusion_Present (Component_Definition (N)) then
++         Error_Msg ("null inclusion is not yet supported", Sloc (Ind));
++      end if;
++
+       if Present (Ind) then
+          T := Find_Type_Of_Object
+                 (Subtype_Indication (Component_Definition (N)), N);
+@@ -4412,6 +4421,15 @@ package body Sem_Ch3 is
+    --  Start of processing for Analyze_Object_Declaration
+ 
+    begin
++      --  GNAT extension (AI22-0152-1): null inclusion is not supported yet
++      --  (see Analyze_Component_Declaration).
++
++      if Null_Inclusion_Present (N) then
++         Error_Msg
++           ("null inclusion is not yet supported",
++            Sloc (Object_Definition (N)));
++      end if;
++
+       if Constant_Present (N) then
+          Mutate_Ekind (Id, E_Constant);
+          Set_Is_True_Constant (Id);
+@@ -5787,6 +5805,15 @@ package body Sem_Ch3 is
+    --  Start of processing for Analyze_Subtype_Declaration
+ 
+    begin
++      --  GNAT extension (AI22-0152-1): null inclusion is not supported yet
++      --  (see Analyze_Component_Declaration).
++
++      if Null_Inclusion_Present (N) then
++         Error_Msg
++           ("null inclusion is not yet supported",
++            Sloc (Subtype_Indication (N)));
++      end if;
++
+       Generate_Definition (Id);
+       Set_Is_Pure (Id, Is_Pure (Current_Scope));
+       Reinit_Size_Align (Id);
+@@ -6669,6 +6696,15 @@ package body Sem_Ch3 is
+       --  Process subtype indication if one is present
+ 
+       if Present (Component_Typ) then
++
++         --  GNAT extension (AI22-0152-1): null inclusion is not supported
++         --  yet (see Analyze_Component_Declaration).
++
++         if Null_Inclusion_Present (Component_Def) then
++            Error_Msg
++              ("null inclusion is not yet supported", Sloc (Component_Typ));
++         end if;
++
+          Element_Type :=
+            Process_Subtype
+              (Component_Typ,
+diff --git a/gcc/ada/sem_ch6.adb b/gcc/ada/sem_ch6.adb
+index 022590444..1ab9a611c 100644
+--- a/gcc/ada/sem_ch6.adb
++++ b/gcc/ada/sem_ch6.adb
+@@ -5442,6 +5442,19 @@ package body Sem_Ch6 is
+    --  Start of processing for Analyze_Subprogram_Specification
+ 
+    begin
++      --  GNAT extension (AI22-0152-1): null inclusion is parsed, but its
++      --  semantics are not implemented yet. Reject it and otherwise ignore
++      --  it. Error_Msg is used rather than Error_Msg_N so that no node gets
++      --  Error_Posted set, which would change the analysis that follows.
++
++      if Nkind (N) = N_Function_Specification
++        and then Null_Inclusion_Present (N)
++      then
++         Error_Msg
++           ("null inclusion is not yet supported",
++            Sloc (Result_Definition (N)));
++      end if;
++
+       --  Proceed with analysis. Do not emit a cross-reference entry if the
+       --  specification comes from an expression function, because it may be
+       --  the completion of a previous declaration. If it is not, the cross-
+@@ -13635,6 +13648,16 @@ package body Sem_Ch6 is
+       Param_Spec := First (T);
+       while Present (Param_Spec) loop
+          Formal := Defining_Identifier (Param_Spec);
++
++         --  GNAT extension (AI22-0152-1): null inclusion is not supported
++         --  yet (see Analyze_Subprogram_Specification).
++
++         if Null_Inclusion_Present (Param_Spec) then
++            Error_Msg
++              ("null inclusion is not yet supported",
++               Sloc (Parameter_Type (Param_Spec)));
++         end if;
++
+          Set_Formal_Mode (Formal, Param_Spec, Current_Scope);
+          Set_Never_Set_In_Source (Formal, True);
+          Enter_Name (Formal);
+diff --git a/gcc/ada/sinfo.ads b/gcc/ada/sinfo.ads
+index 3d15d3e31..30418ebfd 100644
+--- a/gcc/ada/sinfo.ads
++++ b/gcc/ada/sinfo.ads
+@@ -2107,6 +2107,16 @@ package Sinfo is
+    --    indication carries a null-exclusion indicator, which is distinct from
+    --    the null-exclusion indicator that may precede the access keyword.
+ 
++   --  Null_Inclusion_Present
++   --    GNAT extension (AI22-0152-1, optional objects), allowed only if all
++   --    extensions are enabled (-gnatX0). Present in N_Component_Definition,
++   --    N_Function_Specification, N_Object_Declaration,
++   --    N_Parameter_Specification and N_Subtype_Declaration. Set if the
++   --    subtype indication or subtype mark is preceded by the null-inclusion
++   --    part "null or", the counterpart of the null exclusion "not null"
++   --    recorded by Null_Exclusion_Present; at most one of the two flags is
++   --    set. Never set if the node has an access definition instead.
++
+    --  Original_Pragma
+    --    When aspects with assertion level associations are transformed in to
+    --    individual aspects without the assertion level we store the original
+@@ -2856,6 +2866,7 @@ package Sinfo is
+       --  Sloc points to SUBTYPE
+       --  Defining_Identifier
+       --  Null_Exclusion_Present
++      --  Null_Inclusion_Present
+       --  Subtype_Indication
+       --  Generic_Parent_Type (for actual of formal private or derived type)
+       --  Exception_Junk
+@@ -2875,6 +2886,15 @@ package Sinfo is
+       --  attribute in all the parents of subtype_indication nodes to indicate
+       --  if the null-exclusion is present.
+ 
++      --  Note: as a GNAT extension (AI22-0152-1), the null exclusion can be
++      --  replaced by a null inclusion in some contexts:
++
++      --    NULL_CONTROL ::= NULL_EXCLUSION | NULL_INCLUSION
++      --    NULL_INCLUSION ::= null or
++
++      --  Its presence is recorded by the Null_Inclusion_Present flag of the
++      --  parent node.
++
+       --  Note: the reason that this node has expression fields is that a
+       --  subtype indication can appear as an operand of a membership test.
+ 
+@@ -2983,6 +3003,7 @@ package Sinfo is
+       --  Aliased_Present
+       --  Constant_Present set if CONSTANT appears
+       --  Null_Exclusion_Present
++      --  Null_Inclusion_Present
+       --  Object_Definition subtype indic./array type def./access def.
+       --  Expression (set to Empty if not present)
+       --  Corresponding_Generic_Association
+@@ -3341,6 +3362,7 @@ package Sinfo is
+       --  Sloc points to ALIASED, ACCESS, or to first token of subtype mark
+       --  Aliased_Present
+       --  Null_Exclusion_Present
++      --  Null_Inclusion_Present
+       --  Subtype_Indication (set to Empty if not present)
+       --  Access_Definition (set to Empty if not present)
+ 
+@@ -5301,6 +5323,7 @@ package Sinfo is
+       --  Defining_Unit_Name (the designator)
+       --  Parameter_Specifications (set to No_List if no formal part)
+       --  Null_Exclusion_Present
++      --  Null_Inclusion_Present
+       --  Result_Definition for result subtype
+       --  Generic_Parent
+       --  Must_Override set if overriding indicator present
+@@ -5466,6 +5489,7 @@ package Sinfo is
+       --  In_Present
+       --  Out_Present
+       --  Null_Exclusion_Present
++      --  Null_Inclusion_Present
+       --  Parameter_Type subtype mark or access definition
+       --  Expression (set to Empty if no default expression)
+       --  More_Ids (set to False if no more identifiers in list)
+diff --git a/gcc/ada/sprint.adb b/gcc/ada/sprint.adb
+index 0ccea82c1..48d9c83ed 100644
+--- a/gcc/ada/sprint.adb
++++ b/gcc/ada/sprint.adb
+@@ -1418,6 +1418,12 @@ package body Sprint is
+                   Write_Str (" not null ");
+                end if;
+ 
++               --  GNAT extension (AI22-0152-1)
++
++               if Null_Inclusion_Present (Node) then
++                  Write_Str ("null or ");
++               end if;
++
+                Sprint_Node (Subtype_Indication (Node));
+ 
+             else
+@@ -2120,6 +2126,12 @@ package body Sprint is
+                Write_Str (" not null ");
+             end if;
+ 
++            --  GNAT extension (AI22-0152-1)
++
++            if Null_Inclusion_Present (Node) then
++               Write_Str ("null or ");
++            end if;
++
+             Sprint_Node (Result_Definition (Node));
+ 
+          when N_Generic_Association =>
+@@ -2456,6 +2468,12 @@ package body Sprint is
+                      Write_Str_With_Col_Check ("not null ");
+                   end if;
+ 
++                  --  GNAT extension (AI22-0152-1)
++
++                  if Null_Inclusion_Present (Node) then
++                     Write_Str_With_Col_Check ("null or ");
++                  end if;
++
+                   --  Print type. We used to print the Object_Definition from
+                   --  the node, but it is much more useful to print the Etype
+                   --  of the defining identifier for the case where the nominal
+@@ -2835,6 +2853,12 @@ package body Sprint is
+                   Write_Str ("aliased ");
+                end if;
+ 
++               --  GNAT extension (AI22-0152-1)
++
++               if Null_Inclusion_Present (Node) then
++                  Write_Str ("null or ");
++               end if;
++
+                Sprint_Node (Parameter_Type (Node));
+ 
+                if Present (Expression (Node)) then
+@@ -3435,6 +3459,12 @@ package body Sprint is
+                Write_Str ("not null ");
+             end if;
+ 
++            --  GNAT extension (AI22-0152-1)
++
++            if Null_Inclusion_Present (Node) then
++               Write_Str ("null or ");
++            end if;
++
+             Sprint_Node (Subtype_Indication (Node));
+             Write_Char (';');
+ 
+-- 
+2.47.3
+

@@ -1,0 +1,38 @@
+From 55a07327f24af966b0c49e59ac316dec2c09866b Mon Sep 17 00:00:00 2001
+From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
+Date: Fri, 4 Dec 2026 15:42:17 +0100
+Subject: [PATCH 09/58] Ada: optional objects, stream and image attributes in
+ instances raise
+
+GNAT extension, AI22-0152-1 (optional objects). In an instance, a
+procedure attribute (Write, Read, Output, Put_Image) of a type with
+optional parts is replaced by a raise statement rather than a raise
+expression, which was captured into a temporary of the void type when
+the statement was wrapped in a transient scope (crash of the back end
+for Ada.Containers.Indefinite_Holders of an optional type).
+---
+ gcc/ada/exp_attr.adb | 8 ++++++--
+ 1 file changed, 6 insertions(+), 2 deletions(-)
+
+diff --git a/gcc/ada/exp_attr.adb b/gcc/ada/exp_attr.adb
+index 3a61edbaa..022b29fbe 100644
+--- a/gcc/ada/exp_attr.adb
++++ b/gcc/ada/exp_attr.adb
+@@ -2505,8 +2505,12 @@ package body Exp_Attr is
+       if Unsupported_Optional_Attribute (N) then
+          if Is_Procedure_Attribute_Name (Attribute_Name (N)) then
+             Rewrite (N,
+-              Make_Raise_Program_Error (Loc,
+-                Reason => PE_Stream_Operation_Not_Allowed));
++              Make_Raise_Statement (Loc,
++                Name       =>
++                  New_Occurrence_Of (Standard_Program_Error, Loc),
++                Expression =>
++                  Make_String_Literal (Loc,
++                    "attribute not supported for optional objects")));
+             Analyze (N);
+          else
+             Rewrite (N,
+-- 
+2.47.3
+

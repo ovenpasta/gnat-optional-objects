@@ -1,0 +1,27 @@
+# The GCC source tree is its own repository; build and install trees are
+# generated. Only the build scripts are tracked here.
+/gcc/*
+!/gcc/build.sh
+!/gcc/build-san.sh
+
+# Scratch of past reviews and design spikes (reproducers plus build output)
+/tools/review*/
+/tools/spike*/
+
+# Build products
+*.o
+*.ali
+*.a
+*.so
+b~*
+__pycache__/
+*.pyc
+/examples/*
+!/examples/*.adb
+!/examples/*.ads
+/gdb.out
+
+# Proposal texts are linked, not redistributed
+/docs/arg/
+# Fuzzer reduction scratch
+/tools/fuzz/red/

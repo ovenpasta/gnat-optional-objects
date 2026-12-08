@@ -1,0 +1,8250 @@
+{
+ "c_abort_idx": {
+  "O0": {
+   "errors": 3,
+   "message": "opt_cov_abort_idx.adb:17:24: error: optional object used in a construct where interference cannot be checked (not yet supported)",
+   "state": "rejected"
+  },
+  "O2": {
+   "errors": 3,
+   "message": "opt_cov_abort_idx.adb:17:24: error: optional object used in a construct where interference cannot be checked (not yet supported)",
+   "state": "rejected"
+  }
+ },
+ "c_accept_body": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  }
+ },
+ "c_accept_family_idx": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok (task): System.Optional_Pins.Raise_In_Use: optional object is in use",
+    "Tasking_Error (caller)",
+    "no exception"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "other in task: raised CONSTRAINT_ERROR : opt_cov_accept_family_idx.adb:15 range check failed",
+    "",
+    "Tasking_Error (caller)",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok (task): System.Optional_Pins.Raise_In_Use: optional object is in use",
+    "Tasking_Error (caller)",
+    "no exception"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "other in task: raised CONSTRAINT_ERROR : opt_cov_accept_family_idx.adb:15 range check failed",
+    "",
+    "Tasking_Error (caller)",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  }
+ },
+ "c_access_free_type": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_agg_box_default": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_agg_iter_range_in_cond": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "CE ok: opt_cov_agg_iter_range_in_cond.adb:13 access check failed"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "CE ok: opt_cov_agg_iter_range_in_cond.adb:13 access check failed"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_agg_of_in_call": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "JUNK",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "JUNK",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_agg_of_in_comp_default": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "JUNK",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "JUNK",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_agg_of_in_cond": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "JUNK",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "JUNK",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_agg_of_in_return": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "JUNK",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "JUNK",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_agg_others_box": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "CE ok: opt_cov_agg_others_box.adb:12 access check failed"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "CE ok: opt_cov_agg_others_box.adb:12 access check failed"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_array_agg_filter": {
+  "O0": {
+   "errors": 3,
+   "message": "opt_cov_array_agg_filter.adb:12:27: error: optional object used in a construct where interference cannot be checked (not yet supported)",
+   "state": "rejected"
+  },
+  "O2": {
+   "errors": 3,
+   "message": "opt_cov_array_agg_filter.adb:12:27: error: optional object used in a construct where interference cannot be checked (not yet supported)",
+   "state": "rejected"
+  }
+ },
+ "c_array_agg_of": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "value: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "value: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_array_comp_constraint": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_array_type": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_array_type_idx": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_asg_agg_in_place": {
+  "O0": {
+   "kind": "CE",
+   "output": [
+    "CE ok: opt_cov_asg_agg_in_place.adb:12 access check failed"
+   ],
+   "state": "run",
+   "suppressed": [
+    "CE ok: opt_cov_asg_agg_in_place.adb:12 access check failed"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "CE",
+   "output": [
+    "CE ok: opt_cov_asg_agg_in_place.adb:12 access check failed"
+   ],
+   "state": "run",
+   "suppressed": [
+    "CE ok: opt_cov_asg_agg_in_place.adb:12 access check failed"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_asg_agg_pos": {
+  "O0": {
+   "kind": "CE",
+   "output": [
+    "CE ok: opt_cov_asg_agg_pos.adb:12 access check failed"
+   ],
+   "state": "run",
+   "suppressed": [
+    "other: raised STORAGE_ERROR : stack overflow or erroneous memory access"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "CE",
+   "output": [
+    "CE ok: opt_cov_asg_agg_pos.adb:12 access check failed"
+   ],
+   "state": "run",
+   "suppressed": [
+    "other: raised STORAGE_ERROR : stack overflow or erroneous memory access"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_asg_concat": {
+  "O0": {
+   "kind": "CE",
+   "output": [
+    "CE ok: opt_cov_asg_concat.adb:11 access check failed"
+   ],
+   "state": "run",
+   "suppressed": [
+    "other: raised STORAGE_ERROR : stack overflow or erroneous memory access"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "CE",
+   "output": [
+    "CE ok: opt_cov_asg_concat.adb:11 access check failed"
+   ],
+   "state": "run",
+   "suppressed": [
+    "other: raised STORAGE_ERROR : stack overflow or erroneous memory access"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_asg_eq": {
+  "O0": {
+   "kind": "CE",
+   "output": [
+    "CE ok: opt_cov_asg_eq.adb:13 access check failed"
+   ],
+   "state": "run",
+   "suppressed": [
+    "",
+    "raised STORAGE_ERROR : stack overflow or erroneous memory access"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "CE",
+   "output": [
+    "CE ok: opt_cov_asg_eq.adb:13 access check failed"
+   ],
+   "state": "run",
+   "suppressed": [
+    "",
+    "raised STORAGE_ERROR : stack overflow or erroneous memory access"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_asg_slice_srck": {
+  "O0": {
+   "kind": "CE",
+   "output": [
+    "CE ok: opt_cov_asg_slice_srck.adb:12 access check failed"
+   ],
+   "state": "run",
+   "suppressed": [
+    "CE ok: opt_cov_asg_slice_srck.adb:12 access check failed"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "CE",
+   "output": [
+    "CE ok: opt_cov_asg_slice_srck.adb:12 access check failed"
+   ],
+   "state": "run",
+   "suppressed": [
+    "CE ok: opt_cov_asg_slice_srck.adb:12 access check failed"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_asg_src": {
+  "N2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_asg_src_tgt": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "CE ok: opt_cov_asg_src_tgt.adb:12 access check failed"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "CE ok: opt_cov_asg_src_tgt.adb:12 access check failed"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_asg_target_name": {
+  "O0": {
+   "kind": "CE",
+   "output": [
+    "CE ok: opt_cov_asg_target_name.adb:12 access check failed"
+   ],
+   "state": "run",
+   "suppressed": [
+    "CE ok: opt_cov_asg_target_name.adb:12 access check failed"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "CE",
+   "output": [
+    "CE ok: opt_cov_asg_target_name.adb:12 access check failed"
+   ],
+   "state": "run",
+   "suppressed": [
+    "CE ok: opt_cov_asg_target_name.adb:12 access check failed"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_asg_target_name_call": {
+  "O0": {
+   "output": [
+    "CE ok: cov_pk.adb:82 range check failed"
+   ],
+   "state": "defect",
+   "symptom": "Constraint_Error not raised by an access check (probe artifact?): CE ok: cov_pk.adb:82 range check failed"
+  },
+  "O2": {
+   "output": [
+    "CE ok: cov_pk.adb:82 range check failed"
+   ],
+   "state": "defect",
+   "symptom": "Constraint_Error not raised by an access check (probe artifact?): CE ok: cov_pk.adb:82 range check failed"
+  }
+ },
+ "c_asg_target_name_s": {
+  "O0": {
+   "kind": "CE",
+   "output": [
+    "CE ok: opt_cov_asg_target_name_s.adb:12 access check failed"
+   ],
+   "state": "run",
+   "suppressed": [
+    "CE ok: opt_cov_asg_target_name_s.adb:12 access check failed"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "CE",
+   "output": [
+    "CE ok: opt_cov_asg_target_name_s.adb:12 access check failed"
+   ],
+   "state": "run",
+   "suppressed": [
+    "CE ok: opt_cov_asg_target_name_s.adb:12 access check failed"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_asg_tgt_idx": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "CE ok: opt_cov_asg_tgt_idx.adb:12 access check failed"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "CE ok: opt_cov_asg_tgt_idx.adb:12 access check failed"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_asg_tgt_idxk": {
+  "O0": {
+   "kind": "CE",
+   "output": [
+    "CE ok: opt_cov_asg_tgt_idxk.adb:12 access check failed"
+   ],
+   "state": "run",
+   "suppressed": [
+    "CE ok: opt_cov_asg_tgt_idxk.adb:12 access check failed"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "CE",
+   "output": [
+    "CE ok: opt_cov_asg_tgt_idxk.adb:12 access check failed"
+   ],
+   "state": "run",
+   "suppressed": [
+    "CE ok: opt_cov_asg_tgt_idxk.adb:12 access check failed"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_asg_whole": {
+  "O0": {
+   "kind": "CE",
+   "output": [
+    "CE ok: opt_cov_asg_whole.adb:12 access check failed"
+   ],
+   "state": "run",
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "CE",
+   "output": [
+    "CE ok: opt_cov_asg_whole.adb:12 access check failed"
+   ],
+   "state": "run",
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_atc": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  }
+ },
+ "c_atc_trigger": {
+  "O0": {
+   "errors": 3,
+   "message": "opt_cov_atc_trigger.adb:62:15: error: optional object used in a construct where interference cannot be checked (not yet supported)",
+   "state": "rejected"
+  },
+  "O2": {
+   "errors": 3,
+   "message": "opt_cov_atc_trigger.adb:62:15: error: optional object used in a construct where interference cannot be checked (not yet supported)",
+   "state": "rejected"
+  }
+ },
+ "c_atc_trigger_ok": {
+  "O0": {
+   "errors": 3,
+   "message": "opt_cov_atc_trigger_ok.adb:22:17: error: optional object used in a construct where interference cannot be checked (not yet supported)",
+   "state": "rejected"
+  },
+  "O2": {
+   "errors": 3,
+   "message": "opt_cov_atc_trigger_ok.adb:22:17: error: optional object used in a construct where interference cannot be checked (not yet supported)",
+   "state": "rejected"
+  }
+ },
+ "c_atc_trigger_p": {
+  "O0": {
+   "kind": "clean",
+   "output": [
+    "in ER: aaa",
+    "no exception"
+   ],
+   "state": "run",
+   "valgrind": "VALGRIND-TASKING"
+  },
+  "O2": {
+   "kind": "clean",
+   "output": [
+    "in ER: aaa",
+    "no exception"
+   ],
+   "state": "run",
+   "valgrind": "VALGRIND-TASKING"
+  }
+ },
+ "c_attr_prefix": {
+  "O0": {
+   "kind": "clean",
+   "output": [
+    "no exception"
+   ],
+   "state": "run",
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "clean",
+   "output": [
+    "no exception"
+   ],
+   "state": "run",
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_call": {
+  "N2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_case_alt": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_case_expr_byref": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_case_sel": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_case_stmt_in_loop_of": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_comp_default": {
+  "N2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_comp_default_str": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_cond_call": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  }
+ },
+ "c_contract_cases": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_conversion_inout": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_ctl_block_end": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: opt_cov_ctl_block_end.adb:15 finalize/adjust raised exception"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: J",
+    "read after kill: \u008b",
+    "read after kill: J",
+    "read after kill: (",
+    "read after kill: J",
+    "read after kill: \u0000",
+    "read after kill: J",
+    "read after kill: \u0000",
+    "read after kill: J",
+    "read after kill: \u00eb",
+    "read after kill: J",
+    "read after kill: \u000b",
+    "read after kill: J",
+    "read after kill: \u0019",
+    "read after kill: J",
+    "read after kill: \u00ce",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: opt_cov_ctl_block_end.adb:15 finalize/adjust raised exception"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: J",
+    "read after kill: \u008b",
+    "read after kill: J",
+    "read after kill: (",
+    "read after kill: J",
+    "read after kill: \u0000",
+    "read after kill: J",
+    "read after kill: \u0000",
+    "read after kill: J",
+    "read after kill: \u00eb",
+    "read after kill: J",
+    "read after kill: \u000b",
+    "read after kill: J",
+    "read after kill: \u0019",
+    "read after kill: J",
+    "read after kill: \u00ce",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_ctl_decl_arg": {
+  "O0": {
+   "kind": "clean",
+   "output": [
+    "in Use2: abcd",
+    "in Q2: aaaa",
+    "X null: TRUE",
+    "no exception"
+   ],
+   "state": "run",
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "clean",
+   "output": [
+    "in Use2: abcd",
+    "in Q2: aaaa",
+    "X null: TRUE",
+    "no exception"
+   ],
+   "state": "run",
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_ctl_in_loop": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "in Use2: abcd",
+    "PE ok: opt_cov_ctl_in_loop.adb:16 finalize/adjust raised exception"
+   ],
+   "state": "run",
+   "suppressed": [
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: \u00f8",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: \u000f",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: \u0000",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: \u0000",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: \u001e",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: q",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: \u00ae",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: \r",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "in Use2: abcd",
+    "PE ok: opt_cov_ctl_in_loop.adb:16 finalize/adjust raised exception"
+   ],
+   "state": "run",
+   "suppressed": [
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: \u00f8",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: \u000f",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: \u0000",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: \u0000",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: \u001e",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: q",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: \u00ae",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: \r",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "in Use2: abcd",
+    "read after kill: J",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_ctl_transient": {
+  "O0": {
+   "kind": "clean",
+   "output": [
+    "in Use2: aaaa",
+    "X null: TRUE",
+    "no exception"
+   ],
+   "state": "run",
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "clean",
+   "output": [
+    "in Use2: aaaa",
+    "X null: TRUE",
+    "no exception"
+   ],
+   "state": "run",
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_decl_anon_array": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_decl_const_str": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_decl_constraint": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_decl_declare_expr": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_decl_declare_expr2": {
+  "O0": {
+   "kind": "CE",
+   "output": [
+    "CE ok: opt_cov_decl_declare_expr2.adb:11 access check failed"
+   ],
+   "state": "run",
+   "suppressed": [
+    "CE ok: opt_cov_decl_declare_expr2.adb:11 access check failed"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "CE",
+   "output": [
+    "CE ok: opt_cov_decl_declare_expr2.adb:11 access check failed"
+   ],
+   "state": "run",
+   "suppressed": [
+    "CE ok: opt_cov_decl_declare_expr2.adb:11 access check failed"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_decl_in_stmts": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_decl_var": {
+  "N2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_declare_expr_byref": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_declare_expr_loop": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: J",
+    "read after kill: \u00e3",
+    "read after kill: J",
+    "read after kill: >",
+    "read after kill: J",
+    "read after kill: \u0000",
+    "read after kill: J",
+    "read after kill: \u0000",
+    "read after kill: J",
+    "read after kill: \u00ec",
+    "read after kill: J",
+    "read after kill: >",
+    "read after kill: J",
+    "read after kill: \u008e",
+    "read after kill: J",
+    "read after kill: y",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: J",
+    "read after kill: \u00e3",
+    "read after kill: J",
+    "read after kill: >",
+    "read after kill: J",
+    "read after kill: \u0000",
+    "read after kill: J",
+    "read after kill: \u0000",
+    "read after kill: J",
+    "read after kill: \u00ec",
+    "read after kill: J",
+    "read after kill: >",
+    "read after kill: J",
+    "read after kill: \u008e",
+    "read after kill: J",
+    "read after kill: y",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_delay": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  }
+ },
+ "c_delay_until": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  }
+ },
+ "c_delta_arr": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "value: aaaa",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "value: aaaa",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_delta_inplace": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "CE ok: opt_cov_delta_inplace.adb:12 access check failed"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "CE ok: opt_cov_delta_inplace.adb:12 access check failed"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_delta_inplace_rec": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_delta_rec": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "value: aaaa",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "value: aaaa",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_derived_discr": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_derived_type": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_dexpr_actual": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_dexpr_body_call": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_dexpr_byref_actual": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "JJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "JJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_dexpr_if": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_dexpr_loop_cond": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_dexpr_rename": {
+  "O0": {
+   "state": "defect",
+   "symptom": "compile error: opt_cov_dexpr_rename.adb:13:41: error: cannot rename part of optional object"
+  },
+  "O2": {
+   "state": "defect",
+   "symptom": "compile error: opt_cov_dexpr_rename.adb:13:41: error: cannot rename part of optional object"
+  }
+ },
+ "c_dexpr_return": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_dexpr_stmt": {
+  "N2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_dic": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_discr_default": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_dyn_pred_actual": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_dyn_pred_inout_int": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "other: raised STORAGE_ERROR : stack overflow or erroneous memory access"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "other: raised STORAGE_ERROR : stack overflow or erroneous memory access"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_dyn_pred_obj": {
+  "O0": {
+   "kind": "clean",
+   "output": [
+    "read after kill: aaaa",
+    "no exception"
+   ],
+   "state": "run",
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "clean",
+   "output": [
+    "read after kill: aaaa",
+    "no exception"
+   ],
+   "state": "run",
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_elsif_cond": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_entry_barrier": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  }
+ },
+ "c_entry_call": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  }
+ },
+ "c_entry_family_call_idx": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "read after kill: oooo",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "read after kill: oooo",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  }
+ },
+ "c_exit_when": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_exit_when_in_of": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_expr_func": {
+  "N2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_expr_func_param": {
+  "N2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_ext_return_body": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_ext_return_init": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_ext_return_loop_of": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: J",
+    "read after kill: |",
+    "read after kill: J",
+    "read after kill: \u0007",
+    "read after kill: J",
+    "read after kill: \u0000",
+    "read after kill: J",
+    "read after kill: \u0000",
+    "read after kill: J",
+    "read after kill: \u00fc",
+    "read after kill: J",
+    "read after kill: \u0004",
+    "read after kill: J",
+    "read after kill: \u00d6",
+    "read after kill: J",
+    "read after kill: \r",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: J",
+    "read after kill: |",
+    "read after kill: J",
+    "read after kill: \u0007",
+    "read after kill: J",
+    "read after kill: \u0000",
+    "read after kill: J",
+    "read after kill: \u0000",
+    "read after kill: J",
+    "read after kill: \u00fc",
+    "read after kill: J",
+    "read after kill: \u0004",
+    "read after kill: J",
+    "read after kill: \u00d6",
+    "read after kill: J",
+    "read after kill: \r",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_ext_return_str": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "JJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "JJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_for_attr_filter": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_for_attr_range": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_for_hi": {
+  "N2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_for_in_handler_range": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_for_lo_attr": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_for_nested_range": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_for_of": {
+  "N2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: J",
+    "read after kill: \u00f4",
+    "read after kill: J",
+    "read after kill: /",
+    "read after kill: J",
+    "read after kill: \u0000",
+    "read after kill: J",
+    "read after kill: \u0000",
+    "read after kill: J",
+    "read after kill: *",
+    "read after kill: J",
+    "read after kill: Q",
+    "read after kill: J",
+    "read after kill: K",
+    "read after kill: J",
+    "read after kill: 1",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: J",
+    "read after kill: \u00f4",
+    "read after kill: J",
+    "read after kill: /",
+    "read after kill: J",
+    "read after kill: \u0000",
+    "read after kill: J",
+    "read after kill: \u0000",
+    "read after kill: J",
+    "read after kill: *",
+    "read after kill: J",
+    "read after kill: Q",
+    "read after kill: J",
+    "read after kill: K",
+    "read after kill: J",
+    "read after kill: 1",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: J",
+    "read after kill: \u00f4",
+    "read after kill: J",
+    "read after kill: /",
+    "read after kill: J",
+    "read after kill: \u0000",
+    "read after kill: J",
+    "read after kill: \u0000",
+    "read after kill: J",
+    "read after kill: *",
+    "read after kill: J",
+    "read after kill: Q",
+    "read after kill: J",
+    "read after kill: K",
+    "read after kill: J",
+    "read after kill: 1",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_for_of_asg": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "other: raised STORAGE_ERROR : stack overflow or erroneous memory access"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "other: raised STORAGE_ERROR : stack overflow or erroneous memory access"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_for_of_call": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_for_of_filter": {
+  "N2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: J",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: J",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: J",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_for_of_outer": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: J",
+    "read after kill: H",
+    "read after kill: J",
+    "read after kill: \u0014",
+    "read after kill: J",
+    "read after kill: \u0000",
+    "read after kill: J",
+    "read after kill: \u0000",
+    "read after kill: J",
+    "read after kill: \u00ef",
+    "read after kill: J",
+    "read after kill: \u00ed",
+    "read after kill: J",
+    "read after kill: +",
+    "read after kill: J",
+    "read after kill: ^",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: J",
+    "read after kill: H",
+    "read after kill: J",
+    "read after kill: \u0014",
+    "read after kill: J",
+    "read after kill: \u0000",
+    "read after kill: J",
+    "read after kill: \u0000",
+    "read after kill: J",
+    "read after kill: \u00ef",
+    "read after kill: J",
+    "read after kill: \u00ed",
+    "read after kill: J",
+    "read after kill: +",
+    "read after kill: J",
+    "read after kill: ^",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_for_of_rev": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: \u009a",
+    "read after kill: J",
+    "read after kill: \u0007",
+    "read after kill: J",
+    "read after kill: \u00ed",
+    "read after kill: J",
+    "read after kill:  ",
+    "read after kill: J",
+    "read after kill: \u0000",
+    "read after kill: J",
+    "read after kill: \u0000",
+    "read after kill: J",
+    "read after kill: \u0000",
+    "read after kill: J",
+    "read after kill: `",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: \u009a",
+    "read after kill: J",
+    "read after kill: \u0007",
+    "read after kill: J",
+    "read after kill: \u00ed",
+    "read after kill: J",
+    "read after kill:  ",
+    "read after kill: J",
+    "read after kill: \u0000",
+    "read after kill: J",
+    "read after kill: \u0000",
+    "read after kill: J",
+    "read after kill: \u0000",
+    "read after kill: J",
+    "read after kill: `",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_for_of_slice_kill": {
+  "O0": {
+   "kind": "CE",
+   "output": [
+    "CE ok: opt_cov_for_of_slice_kill.adb:12 access check failed"
+   ],
+   "state": "run",
+   "suppressed": [
+    "CE ok: opt_cov_for_of_slice_kill.adb:12 access check failed"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "CE",
+   "output": [
+    "CE ok: opt_cov_for_of_slice_kill.adb:12 access check failed"
+   ],
+   "state": "run",
+   "suppressed": [
+    "CE ok: opt_cov_for_of_slice_kill.adb:12 access check failed"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_for_range_filter": {
+  "N2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "body",
+    "CE ok: opt_cov_for_range_filter.adb:12 access check failed"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "body",
+    "CE ok: opt_cov_for_range_filter.adb:12 access check failed"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "body",
+    "CE ok: opt_cov_for_range_filter.adb:12 access check failed"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_for_rev": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_for_slice": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: J",
+    "read after kill: \u008b",
+    "read after kill: J",
+    "read after kill: \b",
+    "read after kill: J",
+    "read after kill: \u0000",
+    "read after kill: J",
+    "read after kill: \u0000",
+    "read after kill: J",
+    "read after kill: \u00cc",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: J",
+    "read after kill: \u008b",
+    "read after kill: J",
+    "read after kill: \b",
+    "read after kill: J",
+    "read after kill: \u0000",
+    "read after kill: J",
+    "read after kill: \u0000",
+    "read after kill: J",
+    "read after kill: \u00cc",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_for_subtype": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_generic_actual": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_generic_actual_bool": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_generic_actual_char": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "CE ok: opt_cov_generic_actual_char.adb:16 access check failed"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "CE ok: opt_cov_generic_actual_char.adb:16 access check failed"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_generic_actual_lib": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok (unhandled): System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-ACCESS"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok (unhandled): System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-ACCESS"
+  }
+ },
+ "c_generic_actual_proc": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "V = 74",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "V = 74",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_generic_actual_str": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_generic_body": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_generic_body_loop": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: J",
+    "read after kill: \u0081",
+    "read after kill: J",
+    "read after kill: 8",
+    "read after kill: J",
+    "read after kill: \u0000",
+    "read after kill: J",
+    "read after kill: \u0000",
+    "read after kill: J",
+    "read after kill: 4",
+    "read after kill: J",
+    "read after kill: \u0011",
+    "read after kill: J",
+    "read after kill: Y",
+    "read after kill: J",
+    "read after kill: \u0001",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: J",
+    "read after kill: \u0081",
+    "read after kill: J",
+    "read after kill: 8",
+    "read after kill: J",
+    "read after kill: \u0000",
+    "read after kill: J",
+    "read after kill: \u0000",
+    "read after kill: J",
+    "read after kill: 4",
+    "read after kill: J",
+    "read after kill: \u0011",
+    "read after kill: J",
+    "read after kill: Y",
+    "read after kill: J",
+    "read after kill: \u0001",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_generic_formal_subp": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_generic_inout": {
+  "O0": {
+   "state": "defect",
+   "symptom": "compile error: opt_cov_generic_inout.adb:19:28: error: cannot rename part of optional object"
+  },
+  "O2": {
+   "state": "defect",
+   "symptom": "compile error: opt_cov_generic_inout.adb:19:28: error: cannot rename part of optional object"
+  }
+ },
+ "c_goto": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_handler_stmt": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_hnd_choice_accept": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  }
+ },
+ "c_hnd_choice_asg": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_hnd_choice_block_decl": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_hnd_choice_call": {
+  "N2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_hnd_choice_case": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_hnd_choice_for_of": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: J",
+    "read after kill: #",
+    "read after kill: J",
+    "read after kill: \"",
+    "read after kill: J",
+    "read after kill: \u0000",
+    "read after kill: J",
+    "read after kill: \u0000",
+    "read after kill: J",
+    "read after kill: r",
+    "read after kill: J",
+    "read after kill: \u009d",
+    "read after kill: J",
+    "read after kill: 1",
+    "read after kill: J",
+    "read after kill: \u0082",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: J",
+    "read after kill: #",
+    "read after kill: J",
+    "read after kill: \"",
+    "read after kill: J",
+    "read after kill: \u0000",
+    "read after kill: J",
+    "read after kill: \u0000",
+    "read after kill: J",
+    "read after kill: r",
+    "read after kill: J",
+    "read after kill: \u009d",
+    "read after kill: J",
+    "read after kill: 1",
+    "read after kill: J",
+    "read after kill: \u0082",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "read after kill: J",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_hnd_choice_if": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_hnd_choice_loop": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_hnd_choice_main": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_hnd_choice_nested_stmt": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_hnd_choice_pkg": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok",
+    "no exception"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok",
+    "no exception"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_hnd_choice_pragma": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_hnd_choice_raise": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "other: raised TASKING_ERROR : JJJ"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "other: raised TASKING_ERROR : JJJ"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_hnd_choice_return": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_hnd_choice_task": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok (task): System.Optional_Pins.Raise_In_Use: optional object is in use",
+    "no exception"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok (task): System.Optional_Pins.Raise_In_Use: optional object is in use",
+    "no exception"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  }
+ },
+ "c_hnd_choice_while": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_hnd_nochoice_call": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_if_cond": {
+  "N2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_if_expr_byref": {
+  "N2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_if_expr_cond": {
+  "O0": {
+   "kind": "CE",
+   "output": [
+    "CE ok: opt_cov_if_expr_cond.adb:13 access check failed"
+   ],
+   "state": "run",
+   "suppressed": [
+    "CE ok: opt_cov_if_expr_cond.adb:13 access check failed"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "CE",
+   "output": [
+    "CE ok: opt_cov_if_expr_cond.adb:13 access check failed"
+   ],
+   "state": "run",
+   "suppressed": [
+    "CE ok: opt_cov_if_expr_cond.adb:13 access check failed"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_if_stmts": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_image_call": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    " 74",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    " 74",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_implicit_loop": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "after KillH: J",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "after KillH: J",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_implicit_release": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "value: 74",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "value: 74",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_index_kill_actual": {
+  "O0": {
+   "kind": "CE",
+   "output": [
+    "CE ok: opt_cov_index_kill_actual.adb:13 access check failed"
+   ],
+   "state": "run",
+   "suppressed": [
+    "CE ok: opt_cov_index_kill_actual.adb:13 access check failed"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "CE",
+   "output": [
+    "CE ok: opt_cov_index_kill_actual.adb:13 access check failed"
+   ],
+   "state": "run",
+   "suppressed": [
+    "CE ok: opt_cov_index_kill_actual.adb:13 access check failed"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_inout_int": {
+  "O0": {
+   "kind": "CE",
+   "output": [
+    "read after kill N: 8",
+    "CE ok: opt_cov_inout_int.adb:12 access check failed"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill N: 8",
+    "CE ok: opt_cov_inout_int.adb:12 access check failed"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "CE",
+   "output": [
+    "read after kill N: 8",
+    "CE ok: opt_cov_inout_int.adb:12 access check failed"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill N: 8",
+    "CE ok: opt_cov_inout_int.adb:12 access check failed"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_interp": {
+  "O0": {
+   "kind": "CE",
+   "output": [
+    "CE ok: opt_cov_interp.adb:12 access check failed"
+   ],
+   "state": "run",
+   "suppressed": [
+    "other: raised STORAGE_ERROR : stack overflow or erroneous memory access"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "CE",
+   "output": [
+    "CE ok: opt_cov_interp.adb:12 access check failed"
+   ],
+   "state": "run",
+   "suppressed": [
+    "other: raised STORAGE_ERROR : stack overflow or erroneous memory access"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_interp_call": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "74",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "74",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_iter_assoc": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "CE ok: opt_cov_iter_assoc.adb:12 access check failed"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "CE ok: opt_cov_iter_assoc.adb:12 access check failed"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_iterable_aspect": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "read after kill: \u00c8\u0010&\t",
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "read after kill: \u00c8\u0010&\t",
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_lib_array_type": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok (unhandled): System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-ACCESS"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok (unhandled): System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-ACCESS"
+  }
+ },
+ "c_lib_body_decl": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok (unhandled): System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-ACCESS"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok (unhandled): System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-ACCESS"
+  }
+ },
+ "c_lib_body_stmt": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok",
+    "no exception"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok",
+    "no exception"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_lib_inst": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok (unhandled): System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-ACCESS"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok (unhandled): System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-ACCESS"
+  }
+ },
+ "c_lib_spec": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok (unhandled): System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-ACCESS"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok (unhandled): System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-ACCESS"
+  }
+ },
+ "c_lib_subtype": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok (unhandled): System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-ACCESS"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok (unhandled): System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-ACCESS"
+  }
+ },
+ "c_loop_body": {
+  "N2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_loop_in_block": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_loop_in_handler": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_membership": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_named_nested": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_nested_opt": {
+  "N2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_nested_pkg_body": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_nested_pkg_body_decl": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_nested_pkg_spec": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_nested_stmt": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_null_proc_pre": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_null_repin": {
+  "O0": {
+   "kind": "CE",
+   "output": [
+    "CE ok: opt_cov_null_repin.adb:13 access check failed"
+   ],
+   "state": "run",
+   "suppressed": [
+    "CE ok: opt_cov_null_repin.adb:13 access check failed"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "CE",
+   "output": [
+    "CE ok: opt_cov_null_repin.adb:13 access check failed"
+   ],
+   "state": "run",
+   "suppressed": [
+    "CE ok: opt_cov_null_repin.adb:13 access check failed"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_null_repin2": {
+  "O0": {
+   "kind": "CE",
+   "output": [
+    "CE ok: opt_cov_null_repin2.adb:13 access check failed"
+   ],
+   "state": "run",
+   "suppressed": [
+    "CE ok: opt_cov_null_repin2.adb:13 access check failed"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "CE",
+   "output": [
+    "CE ok: opt_cov_null_repin2.adb:13 access check failed"
+   ],
+   "state": "run",
+   "suppressed": [
+    "CE ok: opt_cov_null_repin2.adb:13 access check failed"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_null_shared2": {
+  "O0": {
+   "kind": "clean",
+   "output": [
+    "in Q: aaa",
+    "no exception"
+   ],
+   "state": "run",
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "clean",
+   "output": [
+    "in Q: aaa",
+    "no exception"
+   ],
+   "state": "run",
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_null_shared3": {
+  "O0": {
+   "kind": "CE",
+   "output": [
+    "CE ok: opt_cov_null_shared3.adb:13 access check failed"
+   ],
+   "state": "run",
+   "suppressed": [
+    "CE ok: opt_cov_null_shared3.adb:13 access check failed"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "CE",
+   "output": [
+    "CE ok: opt_cov_null_shared3.adb:13 access check failed"
+   ],
+   "state": "run",
+   "suppressed": [
+    "CE ok: opt_cov_null_shared3.adb:13 access check failed"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_null_shared_big": {
+  "O0": {
+   "kind": "CE",
+   "output": [
+    "CE ok: opt_cov_null_shared_big.adb:20 access check failed"
+   ],
+   "state": "run",
+   "suppressed": [
+    "JUNK read from null+offset: 100 105",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "CE",
+   "output": [
+    "CE ok: opt_cov_null_shared_big.adb:20 access check failed"
+   ],
+   "state": "run",
+   "suppressed": [
+    "JUNK read from null+offset: 100 105",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_null_shared_big_w": {
+  "O0": {
+   "kind": "CE",
+   "output": [
+    "CE ok: opt_cov_null_shared_big_w.adb:19 access check failed"
+   ],
+   "state": "run",
+   "suppressed": [
+    "CE ok: opt_cov_null_shared_big_w.adb:19 access check failed"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "CE",
+   "output": [
+    "CE ok: opt_cov_null_shared_big_w.adb:19 access check failed"
+   ],
+   "state": "run",
+   "suppressed": [
+    "CE ok: opt_cov_null_shared_big_w.adb:19 access check failed"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_param_default": {
+  "N2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_param_default_fn": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_post": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_post_old": {
+  "O0": {
+   "kind": "CE",
+   "output": [
+    "read after kill: aaaa",
+    "CE ok: opt_cov_post_old.adb:8 access check failed"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: aaaa",
+    "other: raised STORAGE_ERROR : stack overflow or erroneous memory access"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "CE",
+   "output": [
+    "read after kill: aaaa",
+    "CE ok: opt_cov_post_old.adb:8 access check failed"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: aaaa",
+    "other: raised STORAGE_ERROR : stack overflow or erroneous memory access"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_post_old_call": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_post_param": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_post_result": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "other: raised ADA.ASSERTIONS.ASSERTION_ERROR : failed postcondition from opt_cov_post_result.adb:8"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "other: raised ADA.ASSERTIONS.ASSERTION_ERROR : failed postcondition from opt_cov_post_result.adb:8"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_pragma_assert": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_pragma_assert_msg": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "other: raised ADA.ASSERTIONS.ASSERTION_ERROR : JJJ"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "other: raised ADA.ASSERTIONS.ASSERTION_ERROR : JJJ"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_pragma_assume": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_pragma_check": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_pragma_debug": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_pragma_decl": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_pragma_loop_inv": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_pragma_loop_var": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_pre": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_pre_param": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_pred_failure": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "other: raised ADA.ASSERTIONS.ASSERTION_ERROR : JJJ"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "other: raised ADA.ASSERTIONS.ASSERTION_ERROR : JJJ"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_prot_comp_default": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  }
+ },
+ "c_prot_entry": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  }
+ },
+ "c_prot_entry_family_decl": {
+  "O0": {
+   "state": "defect",
+   "symptom": "compile error: opt_cov_prot_entry_family_decl.adb:12:31: error: optional object in the family of an entry of a protected type is not yet supported"
+  },
+  "O2": {
+   "state": "defect",
+   "symptom": "compile error: opt_cov_prot_entry_family_decl.adb:12:31: error: optional object in the family of an entry of a protected type is not yet supported"
+  }
+ },
+ "c_prot_family": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  }
+ },
+ "c_prot_family_spec_only": {
+  "O0": {
+   "state": "defect",
+   "symptom": "compile error: opt_cov_prot_family_spec_only.adb:13:40: error: optional object in the family of an entry of a protected type is not yet supported"
+  },
+  "O2": {
+   "state": "defect",
+   "symptom": "compile error: opt_cov_prot_family_spec_only.adb:13:40: error: optional object in the family of an entry of a protected type is not yet supported"
+  }
+ },
+ "c_prot_func": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  }
+ },
+ "c_prot_proc": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  }
+ },
+ "c_qualified_byref": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_quant_all": {
+  "N2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "TRUE",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "TRUE",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "TRUE",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_quant_comp_default": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "JUNK",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "JUNK",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_quant_filter": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "FALSE",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "FALSE",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_quant_in_array_type": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_quant_in_case": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "JUNK",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "JUNK",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_quant_in_delay": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  }
+ },
+ "c_quant_in_elsif": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "JUNK",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "JUNK",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_quant_in_entry_barrier": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "PE ok: opt_cov_quant_in_entry_barrier.adb:12 access check failed"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "PE ok: opt_cov_quant_in_entry_barrier.adb:12 access check failed"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  }
+ },
+ "c_quant_in_exit": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_quant_in_for_range": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_quant_in_guard": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok (task): System.Optional_Pins.Raise_In_Use: optional object is in use",
+    "no exception"
+   ],
+   "state": "run",
+   "suppressed": [
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok (task): System.Optional_Pins.Raise_In_Use: optional object is in use",
+    "no exception"
+   ],
+   "state": "run",
+   "suppressed": [
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  }
+ },
+ "c_quant_in_lib": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok (unhandled): System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "JUNK",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-ACCESS"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok (unhandled): System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "JUNK",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-ACCESS"
+  }
+ },
+ "c_quant_in_loop_cond": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_quant_in_post": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "other: raised ADA.ASSERTIONS.ASSERTION_ERROR : failed postcondition from opt_cov_quant_in_post.adb:8"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "other: raised ADA.ASSERTIONS.ASSERTION_ERROR : failed postcondition from opt_cov_quant_in_post.adb:8"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_quant_in_pragma": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "other: raised ADA.ASSERTIONS.ASSERTION_ERROR : opt_cov_quant_in_pragma.adb:12"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "other: raised ADA.ASSERTIONS.ASSERTION_ERROR : opt_cov_quant_in_pragma.adb:12"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_quant_in_pre": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "other: raised ADA.ASSERTIONS.ASSERTION_ERROR : failed precondition from opt_cov_quant_in_pre.adb:8"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "other: raised ADA.ASSERTIONS.ASSERTION_ERROR : failed precondition from opt_cov_quant_in_pre.adb:8"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_quant_in_raise": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "other: raised TASKING_ERROR : FALSE"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "other: raised TASKING_ERROR : FALSE"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_quant_in_return": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "JUNK",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "JUNK",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_quant_in_subtype": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "other: raised ADA.ASSERTIONS.ASSERTION_ERROR : Dynamic_Predicate failed at opt_cov_quant_in_subtype.adb:12"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "other: raised ADA.ASSERTIONS.ASSERTION_ERROR : Dynamic_Predicate failed at opt_cov_quant_in_subtype.adb:12"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_quant_param_default": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "JUNK",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "JUNK",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_quant_range": {
+  "O0": {
+   "kind": "CE",
+   "output": [
+    "CE ok: opt_cov_quant_range.adb:11 access check failed"
+   ],
+   "state": "run",
+   "suppressed": [
+    "CE ok: opt_cov_quant_range.adb:11 access check failed"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "CE",
+   "output": [
+    "CE ok: opt_cov_quant_range.adb:11 access check failed"
+   ],
+   "state": "run",
+   "suppressed": [
+    "CE ok: opt_cov_quant_range.adb:11 access check failed"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_quant_some": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "JUNK",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "JUNK",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_raise_expr": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_raise_with": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "other: raised TASKING_ERROR : JJJ"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "other: raised TASKING_ERROR : JJJ"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_rec_comp_constraint": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_rec_comp_discr": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_rec_comp_discr_named": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_rec_variant_constraint": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_reduce_attr": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "value: 4759",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "value: 4759",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_reduce_in_cond": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "JUNK",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "JUNK",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_reduce_seq": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "value: 4759",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "value: 4759",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_reduce_seq_filter": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "value: 4736",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "value: 4736",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_requeue": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  }
+ },
+ "c_requeue_family_idx": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  }
+ },
+ "c_return": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_return_in_loop_of": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: J",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: J",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_return_str": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "JJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "JJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_select_accept_family_idx": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok (task): System.Optional_Pins.Raise_In_Use: optional object is in use",
+    "no exception"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "other in task: raised CONSTRAINT_ERROR : opt_cov_select_accept_family_idx.adb:16 range check failed",
+    "",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok (task): System.Optional_Pins.Raise_In_Use: optional object is in use",
+    "no exception"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "other in task: raised CONSTRAINT_ERROR : opt_cov_select_accept_family_idx.adb:16 range check failed",
+    "",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  }
+ },
+ "c_select_alt_stmts": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok (task): System.Optional_Pins.Raise_In_Use: optional object is in use",
+    "no exception"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok (task): System.Optional_Pins.Raise_In_Use: optional object is in use",
+    "no exception"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  }
+ },
+ "c_select_delay_alt": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok (task): System.Optional_Pins.Raise_In_Use: optional object is in use",
+    "no exception"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok (task): System.Optional_Pins.Raise_In_Use: optional object is in use",
+    "no exception"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  }
+ },
+ "c_select_guard": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok (task): System.Optional_Pins.Raise_In_Use: optional object is in use",
+    "no exception"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok (task): System.Optional_Pins.Raise_In_Use: optional object is in use",
+    "no exception"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  }
+ },
+ "c_short_circuit": {
+  "O0": {
+   "kind": "CE",
+   "output": [
+    "CE ok: opt_cov_short_circuit.adb:13 access check failed"
+   ],
+   "state": "run",
+   "suppressed": [
+    "CE ok: opt_cov_short_circuit.adb:13 access check failed"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "CE",
+   "output": [
+    "CE ok: opt_cov_short_circuit.adb:13 access check failed"
+   ],
+   "state": "run",
+   "suppressed": [
+    "CE ok: opt_cov_short_circuit.adb:13 access check failed"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_slice_actual": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_slice_bound_kill": {
+  "O0": {
+   "kind": "CE",
+   "output": [
+    "CE ok: opt_cov_slice_bound_kill.adb:13 access check failed"
+   ],
+   "state": "run",
+   "suppressed": [
+    "CE ok: opt_cov_slice_bound_kill.adb:13 access check failed"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "CE",
+   "output": [
+    "CE ok: opt_cov_slice_bound_kill.adb:13 access check failed"
+   ],
+   "state": "run",
+   "suppressed": [
+    "CE ok: opt_cov_slice_bound_kill.adb:13 access check failed"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_subtype": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_subtype_range": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_task_body": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok (task): System.Optional_Pins.Raise_In_Use: optional object is in use",
+    "no exception"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok (task): System.Optional_Pins.Raise_In_Use: optional object is in use",
+    "no exception"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  }
+ },
+ "c_task_body_stmt": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok (task): System.Optional_Pins.Raise_In_Use: optional object is in use",
+    "no exception"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok (task): System.Optional_Pins.Raise_In_Use: optional object is in use",
+    "no exception"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  }
+ },
+ "c_task_discr": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  }
+ },
+ "c_task_entry_family_decl": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  }
+ },
+ "c_task_type_family": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  }
+ },
+ "c_timed_call": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  }
+ },
+ "c_timed_call_delay": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  }
+ },
+ "c_timed_call_stmts": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: zJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND-TASKING"
+  }
+ },
+ "c_type_inv": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_user_agg": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "last: J",
+    "JUNK",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "last: J",
+    "JUNK",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_vec_cursor_loop": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "PE ok: opt_cov_vec_cursor_loop.adb:11 finalize/adjust raised exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "PE ok: opt_cov_vec_cursor_loop.adb:11 finalize/adjust raised exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_vec_iter": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "PE ok: opt_cov_vec_iter.adb:10 finalize/adjust raised exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "PE ok: opt_cov_vec_iter.adb:10 finalize/adjust raised exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_vec_ref": {
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "PE ok: opt_cov_vec_ref.adb:10 finalize/adjust raised exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "PE ok: opt_cov_vec_ref.adb:10 finalize/adjust raised exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_while": {
+  "N2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O0": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "PE",
+   "output": [
+    "PE ok: System.Optional_Pins.Raise_In_Use: optional object is in use"
+   ],
+   "state": "run",
+   "suppressed": [
+    "read after kill: JJJJ",
+    "no exception"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ },
+ "c_while_cond_byref": {
+  "O0": {
+   "kind": "CE",
+   "output": [
+    "CE ok: opt_cov_while_cond_byref.adb:12 access check failed"
+   ],
+   "state": "run",
+   "suppressed": [
+    "CE ok: opt_cov_while_cond_byref.adb:12 access check failed"
+   ],
+   "valgrind": "VALGRIND"
+  },
+  "O2": {
+   "kind": "CE",
+   "output": [
+    "CE ok: opt_cov_while_cond_byref.adb:12 access check failed"
+   ],
+   "state": "run",
+   "suppressed": [
+    "CE ok: opt_cov_while_cond_byref.adb:12 access check failed"
+   ],
+   "valgrind": "VALGRIND"
+  }
+ }
+}

@@ -1,0 +1,51 @@
+From a5a342772f737b20cad0713515b734da244561b2 Mon Sep 17 00:00:00 2001
+From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
+Date: Sun, 6 Dec 2026 16:26:24 +0100
+Subject: [PATCH 46/58] Interference check: pins of a call removed after the
+ copy of its composite result
+
+Fuzz seed 2002696 (false positive, no interference): in
+P2 (Node'(L => F2 (LN.Left.L), Left => null), LN.Left.L), the pin of the
+block of LN.Left.L taken for the actual of F2, a function whose optional
+result cannot designate a part of its actual, was held until the end of
+the call of P2, which releases the block through its out formal. The pins
+of such a call (Unpin_After_Call) are now also removed after an assignment
+made by the compiler that copies its result (a component of an aggregate
+built in place), as they already were after the capture of the result by
+reference.
+
+Test: opt_pin_fp_composite_result_copy.
+---
+ gcc/ada/optional_objects.adb | 16 ++++++++++++++++
+ 1 file changed, 16 insertions(+)
+
+diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
+index 512aa5740..1b520c812 100644
+--- a/gcc/ada/optional_objects.adb
++++ b/gcc/ada/optional_objects.adb
+@@ -11101,6 +11101,22 @@ package body Optional_Objects is
+                         then
+                            Insert_List_After_And_Analyze
+                              (Parent (Parent (Call)), Stmts);
++
++                        --  Or copied by an assignment made by the compiler
++                        --  (a component of an aggregate built in place,
++                        --  A.C := Call), after which the reference passed to
++                        --  the call is not used (review 10, fuzz seed
++                        --  2002696: P (Node'(L => F (X.L), ...), X.L), the
++                        --  pin of the block of X.L taken for F was held
++                        --  during P, which releases it)
++
++                        elsif Nkind (Parent (Call)) = N_Assignment_Statement
++                          and then Expression (Parent (Call)) = Call
++                          and then not Comes_From_Source (Parent (Call))
++                          and then Is_List_Member (Parent (Call))
++                        then
++                           Insert_List_After_And_Analyze
++                             (Parent (Call), Stmts);
+                         end if;
+ 
+                         goto Next_Pair;
+-- 
+2.47.3
+

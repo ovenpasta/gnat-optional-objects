@@ -1,0 +1,1158 @@
+From 2d461a0512688a4702e27ecc1a78b172fab590ad Mon Sep 17 00:00:00 2001
+From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
+Date: Fri, 4 Dec 2026 16:44:09 +0100
+Subject: [PATCH 12/58] Ada: optional objects, review 4 fixes
+
+GNAT extension, AI22-0152-1 (optional objects).
+
+- Default actuals: a default actual that may have side effects is
+  evaluated before the call when another actual goes through the
+  dereference of an optional object (Order_Optional_Default, called from
+  Resolve_Actuals.Insert_Default), and the checks of that name are applied
+  again. The state is kept in locals of Resolve_Actuals instead of the
+  global list Hoisted_Calls.
+- Ada.Direct_IO, Ada.Sequential_IO, Ada.Storage_IO, Ada.Task_Attributes
+  (types that may fit in an address), Ada.Containers.Bounded_Holders,
+  GNAT.Dynamic_Tables and GNAT.Table cannot be instantiated with a type
+  with optional parts (Check_Optional_Instantiation).
+- The renaming, 'Access and overlapping-actuals rules look through
+  conditional expressions, declare expressions, qualified expressions and
+  conversions (Collect_Dependent_Names); an actual of mode in of an
+  elementary type (by copy) does not overlap.
+- No "useless assignment to itself" warning for the assignments built by
+  the distribution of a conditional expression (Is_Distributed_Assignment).
+- Generic units using optional objects declared outside: the references
+  wrapped in an optional dereference or implicit allocation are saved in
+  the template (Sem_Ch12.Save_References_In_Identifier), and
+  Find_Selected_Component does not take the shortcut for a preset
+  selector when the prefix is an optional object.
+- The temporaries moved by Expand_Optional_Assignment are recognized
+  structurally (no global list Movable_Temporaries).
+- A captured source that is the name of a composite object is renamed
+  rather than copied when the target has no side effects (no extra deep
+  copy).
+---
+ gcc/ada/optional_objects.adb | 591 ++++++++++++++++++++++++++++++++---
+ gcc/ada/optional_objects.ads |  99 ++++--
+ gcc/ada/sem_ch12.adb         |  20 ++
+ gcc/ada/sem_ch5.adb          |   6 +
+ gcc/ada/sem_ch8.adb          |  14 +-
+ gcc/ada/sem_res.adb          |  25 +-
+ 6 files changed, 681 insertions(+), 74 deletions(-)
+
+diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
+index e16bfaa8d..8c86e6b10 100644
+--- a/gcc/ada/optional_objects.adb
++++ b/gcc/ada/optional_objects.adb
+@@ -91,6 +91,17 @@ package body Optional_Objects is
+    --  the check is then repeated on the full type, see Check_Optional_
+    --  Completion and Complete_Optional_Wrapper.
+ 
++   procedure Collect_Dependent_Names (N : Node_Id; Names : Elist_Id);
++   --  Append to Names the expressions that expression N may denote: N
++   --  itself, or, looking through qualified expressions, type conversions
++   --  and parentheses, the dependent expressions of the conditional
++   --  expressions and the expressions of the declare expressions of N,
++   --  recursively (also when they have been expanded already).
++
++   function Has_Dependent_Optional_Dereference (N : Node_Id) return Boolean;
++   --  True if Has_Optional_Dereference holds for one of the expressions that
++   --  expression N may denote (see Collect_Dependent_Names).
++
+    function Existing_Wrapper (Typ : Entity_Id) return Entity_Id;
+    --  Return the optional wrapper of Typ (or of its incomplete view) if there
+    --  is one that can be used at the current point, otherwise Empty.
+@@ -188,9 +199,6 @@ package body Optional_Objects is
+    --  analyzed or resolved have been followed by actions that may release
+    --  or replace these objects.
+ 
+-   Hoisted_Calls : Elist_Id := No_Elist;
+-   --  Calls for which Order_Optional_Actuals has evaluated actuals first
+-
+    Component_Name : Name_Id := No_Name;
+    --  Cache for Wrapper_Component_Name
+ 
+@@ -199,12 +207,6 @@ package body Optional_Objects is
+    --  the main unit or in a unit it depends on): checks that are needed only
+    --  for programs that use optional objects are skipped otherwise.
+ 
+-   Movable_Temporaries : Elist_Id := No_Elist;
+-   --  Temporaries of an optional wrapper type built by Capture_Assignment_
+-   --  Source to hold the value of the right-hand side of an assignment: they
+-   --  are used only by that assignment, which moves their value (see
+-   --  Is_Statement_Temporary).
+-
+    ------------------
+    -- Bodies_Built --
+    ------------------
+@@ -457,7 +459,8 @@ package body Optional_Objects is
+          function Assign (Expr : Node_Id) return List_Id;
+          --  Return the assignment of Expr to the target (or to a copy of the
+          --  target after the first one), which is considered as coming from
+-         --  the source, so that it is processed as the original one.
++         --  the source, so that it is processed as the original one (see
++         --  Is_Distributed_Assignment).
+ 
+          ------------
+          -- Assign --
+@@ -782,19 +785,65 @@ package body Optional_Objects is
+          end if;
+       end if;
+ 
+-      --  Generate:
++      --  If the source is a name of a composite object (whose side effects
++      --  are in its prefix, indexes or bounds) and the target has no side
++      --  effects, the object is renamed rather than copied, which saves a
++      --  deep copy: nothing can release or replace it between the renaming
++      --  and the assignment, which copies it as the original one. Generate:
+       --    declare
+-      --       Tmp : constant Subt := Rhs;   --  a variable for a wrapper
++      --       Tmp : Subt renames Rhs;
+       --    begin
+       --       Lhs := Tmp;
+       --    end;
+ 
+-      Tmp := Make_Temporary (Loc, 'S', Rhs);
++      if not Is_Optional_Wrapper (Typ)
++        and then not Is_Elementary_Type (Typ)
++        and then Nkind (Rhs_Copy) in N_Explicit_Dereference
++                                   | N_Indexed_Component
++                                   | N_Selected_Component
++                                   | N_Slice
++        and then not Is_Overloaded (Rhs_Copy)
++        and then Present (Etype (Rhs_Copy))
++        and then Is_Object_Reference (Rhs_Copy)
++        and then not Is_Dependent_Component_Of_Mutable_Object (Rhs_Copy)
++        and then not Possible_Bit_Aligned_Component (Rhs_Copy)
++        and then not Is_Possibly_Unaligned_Object (Rhs_Copy)
++        and then Has_No_Side_Effects (Lhs_Copy)
++      then
++         Tmp := Make_Temporary (Loc, 'S', Rhs);
+ 
+-      if Is_Optional_Wrapper (Typ) then
+-         Append_New_Elmt (Tmp, Movable_Temporaries);
++         Rewrite (N,
++           Make_Block_Statement (Loc,
++             Declarations               => New_List (
++               Make_Object_Renaming_Declaration (Loc,
++                 Defining_Identifier => Tmp,
++                 Subtype_Mark        =>
++                   New_Occurrence_Of (Base_Type (Typ), Loc),
++                 Name                => Rhs)),
++             Handled_Statement_Sequence =>
++               Make_Handled_Sequence_Of_Statements (Loc,
++                 Statements => New_List (
++                   Make_Assignment_Statement (Loc,
++                     Name       => Lhs,
++                     Expression => New_Occurrence_Of (Tmp, Loc))))));
++
++         Analyze (N);
++         return True;
+       end if;
+ 
++      --  Otherwise generate:
++      --    declare
++      --       Tmp : constant Subt := Rhs;   --  a variable for a wrapper
++      --    begin
++      --       Lhs := Tmp;
++      --    end;
++
++      --  If the target is of an optional wrapper type, the temporary is a
++      --  variable, used only by the assignment, which moves its value (see
++      --  Is_Statement_Temporary).
++
++      Tmp := Make_Temporary (Loc, 'S', Rhs);
++
+       Append_To (Decls,
+         Make_Object_Declaration (Loc,
+           Defining_Identifier => Tmp,
+@@ -821,18 +870,27 @@ package body Optional_Objects is
+    -- Check_Optional_Actuals --
+    ----------------------------
+ 
+-   procedure Check_Optional_Actuals (N : Node_Id; Subp : Entity_Id) is
++   procedure Check_Optional_Actuals
++     (N       : Node_Id;
++      Subp    : Entity_Id;
++      Recheck : Boolean)
++   is
+       type Actual_Info is record
+          Actual   : Node_Id   := Empty;
++         Name     : Node_Id   := Empty;
+          Formal   : Entity_Id := Empty;
+          Root     : Entity_Id := Empty;
+          Steps    : Elist_Id  := No_Elist;
+          Writable : Boolean   := False;
++         By_Copy  : Boolean   := False;
+       end record;
+-      --  An actual, its formal, and the path from the stand-alone object of
+-      --  which it denotes a part (Root, Empty if unknown) to the actual: the
+-      --  selected components, indexed components, slices and dereferences
+-      --  of optional objects (in this order).
++      --  A name that an actual may denote (the actual itself, or one of its
++      --  dependent names, see Collect_Dependent_Names), the actual, its
++      --  formal, and the path from the stand-alone object of which the name
++      --  denotes a part (Root, Empty if unknown) to the name: the selected
++      --  components, indexed components, slices and dereferences of optional
++      --  objects (in this order). By_Copy is set for an actual of mode in of
++      --  an elementary type, whose value is read before the call.
+ 
+       type Actual_Array is array (Pos range <>) of Actual_Info;
+ 
+@@ -852,7 +910,7 @@ package body Optional_Objects is
+       ----------------
+ 
+       procedure Build_Path (Info : in out Actual_Info) is
+-         P     : Node_Id := Info.Actual;
++         P     : Node_Id := Info.Name;
+          E     : Entity_Id;
+          Owner : Node_Id;
+ 
+@@ -979,8 +1037,10 @@ package body Optional_Objects is
+ 
+       Count : Nat := 0;
+       A     : Node_Id;
++      Elmt  : Elmt_Id;
+       F     : Entity_Id;
+       K     : Nat;
++      Names : Elist_Id;
+       Step  : Elmt_Id;
+ 
+    --  Start of processing for Check_Optional_Actuals
+@@ -991,7 +1051,7 @@ package body Optional_Objects is
+ 
+       A := First_Actual (N);
+       while Present (A) loop
+-         if Has_Optional_Dereference (A) then
++         if Has_Dependent_Optional_Dereference (A) then
+             Count := Count + 1;
+          end if;
+ 
+@@ -1002,39 +1062,62 @@ package body Optional_Objects is
+          return;
+       end if;
+ 
+-      Count := List_Length (Parameter_Associations (N));
++      --  The number of names that the actuals may denote
++
++      Count := 0;
++      A     := First_Actual (N);
++      while Present (A) loop
++         Names := New_Elmt_List;
++         Collect_Dependent_Names (A, Names);
++         Count := Count + List_Length (Names);
++         Next_Actual (A);
++      end loop;
+ 
+       declare
+          Info : Actual_Array (1 .. Count);
+ 
+       begin
+-         --  Paths of the actuals that are names
++         --  Paths of the names
+ 
+          Count := 0;
+          A     := First_Actual (N);
+          F     := First_Formal (Subp);
+          while Present (A) and then Present (F) loop
+-            Count := Count + 1;
+-            Info (Count).Actual   := A;
+-            Info (Count).Formal   := F;
+-            Info (Count).Writable := Ekind (F) /= E_In_Parameter;
+-            Build_Path (Info (Count));
++            Names := New_Elmt_List;
++            Collect_Dependent_Names (A, Names);
++
++            Elmt := First_Elmt (Names);
++            while Present (Elmt) loop
++               Count := Count + 1;
++               Info (Count).Actual   := A;
++               Info (Count).Name     := Node (Elmt);
++               Info (Count).Formal   := F;
++               Info (Count).Writable := Ekind (F) /= E_In_Parameter;
++               Info (Count).By_Copy  :=
++                 Ekind (F) = E_In_Parameter
++                   and then Is_Elementary_Type (Etype (F));
++               Build_Path (Info (Count));
++
++               Next_Elmt (Elmt);
++            end loop;
+ 
+             Next_Actual (A);
+             Next_Formal (F);
+          end loop;
+ 
+-         --  An actual J reaches a part of the value of an optional object
+-         --  denoted by the first K steps of its path; another actual I
+-         --  denotes that object or an enclosing one.
++         --  A name J of an actual reaches a part of the value of an optional
++         --  object denoted by the first K steps of its path; a name I of
++         --  another actual denotes that object or an enclosing one. The name
++         --  J of an actual passed by copy is not a concern: its value is read
++         --  before the call.
+ 
+          for J in 1 .. Count loop
+             K    := 0;
+             Step := First_Elmt (Info (J).Steps);
+-            while Present (Step) loop
++            while Present (Step) and then not Info (J).By_Copy loop
+                if Nkind (Node (Step)) = N_Explicit_Dereference then
+                   for I in 1 .. Count loop
+-                     if I /= J
++                     if Info (I).Actual /= Info (J).Actual
+                        and then (Info (I).Writable or else Info (J).Writable)
+                        and then Cover (Info (I), Info (J), K)
+                      then
+@@ -1059,13 +1142,16 @@ package body Optional_Objects is
+          --  Actuals of N have been evaluated before the others: check again
+          --  the optional objects in the names of the latter.
+ 
+-         if Contains (Hoisted_Calls, N) then
+-            Remove (Hoisted_Calls, N);
+-
+-            for J in 1 .. Count loop
+-               if Is_Risky_Actual (Info (J).Actual, Info (J).Formal) then
+-                  Recheck_Optional_Dereferences (Info (J).Actual);
++         if Recheck then
++            A := First_Actual (N);
++            F := First_Formal (Subp);
++            while Present (A) and then Present (F) loop
++               if Is_Risky_Actual (A, F) then
++                  Recheck_Optional_Dereferences (A);
+                end if;
++
++               Next_Actual (A);
++               Next_Formal (F);
+             end loop;
+          end if;
+       end;
+@@ -1091,7 +1177,7 @@ package body Optional_Objects is
+             | Attribute_Unchecked_Access
+             | Attribute_Unrestricted_Access
+          =>
+-            if Has_Optional_Dereference (Prefix (N)) then
++            if Has_Dependent_Optional_Dereference (Prefix (N)) then
+                Error_Msg_N
+                  ("cannot take access of part of optional object",
+                   Prefix (N));
+@@ -1316,6 +1402,183 @@ package body Optional_Objects is
+       end if;
+    end Check_Optional_Equality;
+ 
++   ----------------------------------
++   -- Check_Optional_Instantiation --
++   ----------------------------------
++
++   procedure Check_Optional_Instantiation (N : Node_Id; Gen_Unit : Entity_Id)
++   is
++      function Has_Optional_Part (T : Entity_Id) return Boolean;
++      --  True if T is an optional wrapper type or has a subcomponent of an
++      --  optional wrapper type.
++
++      function May_Fit_In_Address (T : Entity_Id) return Boolean;
++      --  T has an optional part. False if T is known to be larger than an
++      --  address: a record type without discriminants with two components
++      --  that are elementary or have an optional part, one of which has an
++      --  optional part, or a constrained array type with at least two
++      --  components.
++
++      -----------------------
++      -- Has_Optional_Part --
++      -----------------------
++
++      function Has_Optional_Part (T : Entity_Id) return Boolean is
++         U    : constant Entity_Id := Underlying_Type (T);
++         Comp : Entity_Id;
++
++      begin
++         if No (U) then
++            return False;
++
++         elsif Is_Optional_Wrapper (U) then
++            return True;
++
++         elsif Is_Array_Type (U) then
++            return Has_Optional_Part (Component_Type (U));
++
++         elsif Is_Record_Type (U) then
++            Comp := First_Component (U);
++            while Present (Comp) loop
++               if Has_Optional_Part (Etype (Comp)) then
++                  return True;
++               end if;
++
++               Next_Component (Comp);
++            end loop;
++         end if;
++
++         return False;
++      end Has_Optional_Part;
++
++      ------------------------
++      -- May_Fit_In_Address --
++      ------------------------
++
++      function May_Fit_In_Address (T : Entity_Id) return Boolean is
++         U     : constant Entity_Id := Underlying_Type (T);
++         Comp  : Entity_Id;
++         Count : Nat := 0;
++         Indx  : Node_Id;
++         Len   : Uint := Uint_1;
++
++      begin
++         if Is_Record_Type (U)
++           and then not Is_Optional_Wrapper (U)
++           and then not Has_Discriminants (U)
++         then
++            Comp := First_Component (U);
++            while Present (Comp) loop
++               if Is_Elementary_Type (Etype (Comp))
++                 or else Has_Optional_Part (Etype (Comp))
++               then
++                  Count := Count + 1;
++               end if;
++
++               Next_Component (Comp);
++            end loop;
++
++            return Count < 2;
++
++         elsif Is_Array_Type (U)
++           and then Is_Constrained (U)
++           and then Compile_Time_Known_Bounds (U)
++         then
++            Indx := First_Index (U);
++            while Present (Indx) loop
++               Len :=
++                 Len * UI_Max (Uint_0,
++                         Expr_Value (Type_High_Bound (Etype (Indx)))
++                           - Expr_Value (Type_Low_Bound (Etype (Indx))) + 1);
++               Next_Index (Indx);
++            end loop;
++
++            return Len < 2;
++         end if;
++
++         return True;
++      end May_Fit_In_Address;
++
++      --  Local variables
++
++      Act      : Node_Id;
++      Assoc    : Node_Id;
++      Is_TA    : Boolean;
++      Typ      : Entity_Id;
++      Unit_Nam : Unit_Name_Type;
++
++   --  Start of processing for Check_Optional_Instantiation
++
++   begin
++      if not Null_Inclusions_Used
++        or else No (Gen_Unit)
++        or else not Is_Compilation_Unit (Gen_Unit)
++        or else not In_Internal_Unit (Gen_Unit)
++
++        --  Instances in the instance of a library unit (GNAT.Table uses
++        --  GNAT.Dynamic_Tables): the outer instance is rejected
++
++        or else (In_Instance and then In_Internal_Unit (N))
++      then
++         return;
++      end if;
++
++      Unit_Nam := Unit_Name (Get_Source_Unit (Gen_Unit));
++      Get_Name_String (Unit_Nam);
++
++      if Name_Buffer (1 .. Name_Len) not in "ada.direct_io%s"
++                                          | "ada.sequential_io%s"
++                                          | "ada.storage_io%s"
++                                          | "ada.task_attributes%s"
++                                          | "ada.containers.bounded_holders%s"
++                                          | "gnat.dynamic_tables%s"
++                                          | "gnat.table%s"
++      then
++         return;
++      end if;
++
++      --  Ada.Task_Attributes stores a value that fits in an address in the
++      --  task control block by unchecked conversion, other values in an
++      --  object allocated by an allocator.
++
++      Is_TA := Name_Buffer (1 .. Name_Len) = "ada.task_attributes%s";
++
++      Assoc := First (Generic_Associations (N));
++      while Present (Assoc) loop
++         if Nkind (Assoc) = N_Generic_Association then
++            Act := Explicit_Generic_Actual_Parameter (Assoc);
++
++            if Present (Act)
++              and then Is_Entity_Name (Act)
++              and then Present (Entity (Act))
++              and then Is_Type (Entity (Act))
++              and then Has_Optional_Part (Entity (Act))
++            then
++               Typ := Entity (Act);
++
++               if not Is_TA or else May_Fit_In_Address (Typ) then
++                  if Is_Optional_Wrapper (Underlying_Type (Typ)) then
++                     Error_Msg_NE
++                       ("optional object type cannot be the actual of an "
++                        & "instance of &", Act, Gen_Unit);
++                  else
++                     Error_Msg_Node_2 := Gen_Unit;
++                     Error_Msg_NE
++                       ("type & with optional components cannot be the "
++                        & "actual of an instance of &", Act, Typ);
++                  end if;
++
++                  Error_Msg_N
++                    ("\the instance would copy the internal pointer of the "
++                     & "optional objects", Act);
++               end if;
++            end if;
++         end if;
++
++         Next (Assoc);
++      end loop;
++   end Check_Optional_Instantiation;
++
+    -----------------------------
+    -- Check_Optional_Renaming --
+    -----------------------------
+@@ -1325,7 +1588,7 @@ package body Optional_Objects is
+       if Null_Inclusions_Used
+         and then (Comes_From_Source (N)
+                    or else Present (Corresponding_Generic_Association (N)))
+-        and then Has_Optional_Dereference (Name (N))
++        and then Has_Dependent_Optional_Dereference (Name (N))
+       then
+          Error_Msg_N ("cannot rename part of optional object", Name (N));
+       end if;
+@@ -1395,6 +1658,63 @@ package body Optional_Objects is
+       return False;
+    end Check_Wrapped_Type;
+ 
++   -----------------------------
++   -- Collect_Dependent_Names --
++   -----------------------------
++
++   procedure Collect_Dependent_Names (N : Node_Id; Names : Elist_Id) is
++      Alt : Node_Id;
++      P   : Node_Id := N;
++
++   begin
++      loop
++         --  A conditional or declare expression that has been expanded
++         --  (for example into Cnn.all, Cnn designating the value of the
++         --  selected dependent expression)
++
++         if Is_Rewrite_Substitution (P)
++           and then Nkind (Original_Node (P)) in N_Case_Expression
++                                               | N_Expression_With_Actions
++                                               | N_If_Expression
++         then
++            P := Original_Node (P);
++         end if;
++
++         case Nkind (P) is
++            when N_Qualified_Expression
++               | N_Type_Conversion
++               | N_Unchecked_Type_Conversion
++            =>
++               P := Expression (P);
++
++            when N_Expression_With_Actions =>
++               P := Expression (P);
++
++            when N_If_Expression =>
++               Alt := Next (First (Expressions (P)));
++               while Present (Alt) loop
++                  Collect_Dependent_Names (Alt, Names);
++                  Next (Alt);
++               end loop;
++
++               return;
++
++            when N_Case_Expression =>
++               Alt := First (Alternatives (P));
++               while Present (Alt) loop
++                  Collect_Dependent_Names (Expression (Alt), Names);
++                  Next (Alt);
++               end loop;
++
++               return;
++
++            when others =>
++               Append_Elmt (P, Names);
++               return;
++         end case;
++      end loop;
++   end Collect_Dependent_Names;
++
+    -------------------------------
+    -- Complete_Optional_Wrapper --
+    -------------------------------
+@@ -1840,6 +2160,30 @@ package body Optional_Objects is
+       return False;
+    end Has_Default_Optional_Part;
+ 
++   ----------------------------------------
++   -- Has_Dependent_Optional_Dereference --
++   ----------------------------------------
++
++   function Has_Dependent_Optional_Dereference (N : Node_Id) return Boolean
++   is
++      Elmt  : Elmt_Id;
++      Names : constant Elist_Id := New_Elmt_List;
++
++   begin
++      Collect_Dependent_Names (N, Names);
++
++      Elmt := First_Elmt (Names);
++      while Present (Elmt) loop
++         if Has_Optional_Dereference (Node (Elmt)) then
++            return True;
++         end if;
++
++         Next_Elmt (Elmt);
++      end loop;
++
++      return False;
++   end Has_Dependent_Optional_Dereference;
++
+    -------------------------
+    -- Has_No_Side_Effects --
+    -------------------------
+@@ -2254,6 +2598,37 @@ package body Optional_Objects is
+       return Frozen (Typ) and then Frozen (Base_Type (Typ));
+    end Is_Fully_Frozen;
+ 
++   -------------------------------
++   -- Is_Distributed_Assignment --
++   -------------------------------
++
++   function Is_Distributed_Assignment (N : Node_Id) return Boolean is
++      Stmt : Node_Id;
++
++   begin
++      if not Null_Inclusions_Used
++        or else Nkind (N) /= N_Assignment_Statement
++        or else not Is_List_Member (N)
++      then
++         return False;
++      end if;
++
++      --  N is in the statements of an if statement or of an alternative of
++      --  a case statement that replaces an assignment statement.
++
++      Stmt := Parent (N);
++
++      if Nkind (Stmt) = N_Case_Statement_Alternative then
++         Stmt := Parent (Stmt);
++      end if;
++
++      return Nkind (Stmt) in N_Case_Statement | N_If_Statement
++        and then Is_Rewrite_Substitution (Stmt)
++        and then Nkind (Original_Node (Stmt)) = N_Assignment_Statement
++        and then Nkind (Expression (Original_Node (Stmt))) in
++                   N_Case_Expression | N_If_Expression;
++   end Is_Distributed_Assignment;
++
+    ---------------------------
+    -- Is_Optional_Aggregate --
+    ---------------------------
+@@ -2332,9 +2707,55 @@ package body Optional_Objects is
+    function Is_Statement_Temporary (Obj : Node_Id; N : Node_Id)
+      return Boolean
+    is
++      function Is_Captured_Source (E : Entity_Id) return Boolean;
++      --  True if E is the temporary built by Capture_Assignment_Source for
++      --  the source of the assignment that N replaces:
++
++      --    declare            --  replaces an assignment from the source
++      --       ...
++      --       E : W := Rhs;
++      --    begin
++      --       ...
++      --       N               --  Lhs := E
++      --    end;
++
++      ------------------------
++      -- Is_Captured_Source --
++      ------------------------
++
++      function Is_Captured_Source (E : Entity_Id) return Boolean is
++         Blk  : Node_Id;
++         Decl : constant Node_Id := Parent (E);
++
++      begin
++         if Ekind (E) /= E_Variable
++           or else Comes_From_Source (E)
++           or else not Is_Optional_Wrapper (Etype (E))
++           or else Nkind (Decl) /= N_Object_Declaration
++           or else not Is_List_Member (Decl)
++           or else not Is_List_Member (N)
++         then
++            return False;
++         end if;
++
++         Blk := Parent (List_Containing (Decl));
++
++         return Nkind (Blk) = N_Block_Statement
++           and then Is_Rewrite_Substitution (Blk)
++           and then Nkind (Original_Node (Blk)) = N_Assignment_Statement
++           and then List_Containing (Decl) = Declarations (Blk)
++           and then Present (Handled_Statement_Sequence (Blk))
++           and then List_Containing (N) =
++                      Statements (Handled_Statement_Sequence (Blk));
++      end Is_Captured_Source;
++
++      --  Local variables
++
+       Decl : Node_Id;
+       E    : Entity_Id;
+ 
++   --  Start of processing for Is_Statement_Temporary
++
+    begin
+       --  Result of a function call: Rnn.all, with
+       --    Rnn : constant <access type> := F (...)'Reference;
+@@ -2364,7 +2785,7 @@ package body Optional_Objects is
+       elsif Is_Entity_Name (Obj) then
+          E := Entity (Obj);
+ 
+-         if Contains (Movable_Temporaries, E) then
++         if Is_Captured_Source (E) then
+             return True;
+ 
+          elsif Ekind (E) /= E_Variable
+@@ -3208,6 +3629,37 @@ package body Optional_Objects is
+       return Null_Inclusions_Used;
+    end Optional_Objects_Used;
+ 
++   --------------------------------
++   -- Optional_Rewritten_Operand --
++   --------------------------------
++
++   function Optional_Rewritten_Operand (N : Node_Id) return Node_Id is
++      Alloc : Node_Id;
++
++   begin
++      if not Null_Inclusions_Used or else No (N) then
++         return Empty;
++
++      --  E._p.all
++
++      elsif Is_Optional_Dereference (N) then
++         return Prefix (Prefix (N));
++
++      --  (_p => new T'(E))
++
++      elsif Is_Optional_Aggregate (N) then
++         Alloc := Expression (First (Component_Associations (N)));
++
++         if Nkind (Alloc) = N_Allocator
++           and then Nkind (Expression (Alloc)) = N_Qualified_Expression
++         then
++            return Expression (Expression (Alloc));
++         end if;
++      end if;
++
++      return Empty;
++   end Optional_Rewritten_Operand;
++
+    -------------------------------
+    -- Optional_Types_Compatible --
+    -------------------------------
+@@ -3240,10 +3692,14 @@ package body Optional_Objects is
+    -- Order_Optional_Actuals --
+    ----------------------------
+ 
+-   procedure Order_Optional_Actuals (N : Node_Id; Subp : Entity_Id) is
+-      A     : Node_Id;
+-      F     : Entity_Id;
+-      Risky : Boolean := False;
++   procedure Order_Optional_Actuals
++     (N       : Node_Id;
++      Subp    : Entity_Id;
++      Risky   : out Boolean;
++      Hoisted : out Boolean)
++   is
++      A : Node_Id;
++      F : Entity_Id;
+ 
+       function Actual_For (F : Entity_Id) return Boolean;
+       --  True if A is the actual for formal F (as in Resolve_Actuals)
+@@ -3262,12 +3718,17 @@ package body Optional_Objects is
+    --  Start of processing for Order_Optional_Actuals
+ 
+    begin
++      Risky   := False;
++      Hoisted := False;
++
+       if not Expander_Active or else not Null_Inclusions_Used then
+          return;
+       end if;
+ 
+       --  Look for an actual that is a name evaluated before the call and
+-      --  that goes through the dereference of an optional object.
++      --  that goes through the dereference of an optional object. The
++      --  default expression of a formal without actual is inserted later
++      --  as its actual.
+ 
+       A := First_Actual (N);
+       F := First_Formal (Subp);
+@@ -3278,6 +3739,11 @@ package body Optional_Objects is
+             end if;
+ 
+             Next_Actual (A);
++
++         elsif Present (Default_Value (F))
++           and then Is_Risky_Actual (Default_Value (F), F)
++         then
++            Risky := True;
+          end if;
+ 
+          Next_Formal (F);
+@@ -3307,7 +3773,7 @@ package body Optional_Objects is
+                  and then not Side_Effect_Free (A)
+                then
+                   Remove_Side_Effects (A);
+-                  Append_New_Elmt (N, Hoisted_Calls);
++                  Hoisted := True;
+                end if;
+             end if;
+ 
+@@ -3318,6 +3784,33 @@ package body Optional_Objects is
+       end loop;
+    end Order_Optional_Actuals;
+ 
++   ----------------------------
++   -- Order_Optional_Default --
++   ----------------------------
++
++   procedure Order_Optional_Default
++     (F       : Entity_Id;
++      Actual  : Node_Id;
++      Hoisted : in out Boolean)
++   is
++   begin
++      --  As for the explicit actuals in Order_Optional_Actuals (a default
++      --  actual is of mode in).
++
++      if not Has_No_Side_Effects (Actual)
++        and then not Is_Risky_Actual (Actual, F)
++        and then Etype (F) /= Any_Type
++        and then not Is_Access_Type (Etype (F))
++        and then not Is_Tagged_Type (Etype (F))
++        and then Nkind (Actual) in N_Subexpr
++        and then Etype (Actual) /= Any_Type
++        and then not Side_Effect_Free (Actual)
++      then
++         Remove_Side_Effects (Actual);
++         Hoisted := True;
++      end if;
++   end Order_Optional_Default;
++
+    ----------------------------
+    -- Process_Null_Inclusion --
+    ----------------------------
+diff --git a/gcc/ada/optional_objects.ads b/gcc/ada/optional_objects.ads
+index a0d894571..d80aa552b 100644
+--- a/gcc/ada/optional_objects.ads
++++ b/gcc/ada/optional_objects.ads
+@@ -132,27 +132,50 @@ package Optional_Objects is
+    --  rather than a copy), analyze it and return True. Otherwise return
+    --  False.
+ 
+-   procedure Check_Optional_Actuals (N : Node_Id; Subp : Entity_Id);
++   procedure Check_Optional_Actuals
++     (N       : Node_Id;
++      Subp    : Entity_Id;
++      Recheck : Boolean);
+    --  Called by Sem_Res.Resolve_Actuals after the actuals of call N to Subp
+    --  have been resolved. If an actual is a part of the value of an optional
+-   --  object (it goes through its dereference):
++   --  object (it goes through its dereference, possibly in a dependent
++   --  expression of a conditional expression or in the expression of a
++   --  declare expression, through qualified expressions and conversions):
+ 
+    --  * Report an error if another actual denotes that optional object or
+    --    an object that contains it, and one of the two is passed for an out
+    --    or in out formal: the call could release the value while the formal
+    --    denoting a part of it exists (Swap (X, X.Left)). Indexes that are
+-   --    not static are taken as equal.
+-
+-   --  * If Order_Optional_Actuals has evaluated other actuals before (they
+-   --    may release or replace the optional object), check again that the
+-   --    optional objects in the name of the actual are not null.
++   --    not static are taken as equal. An actual of mode in of an elementary
++   --    type is passed by copy, its value is read before the call: it is not
++   --    taken into account (Set (X, X.Count)).
++
++   --  * If Recheck is True (Order_Optional_Actuals or Order_Optional_Default
++   --    have evaluated other actuals before, which may release or replace
++   --    the optional object), check again that the optional objects in the
++   --    name of the actual are not null.
++
++   procedure Check_Optional_Instantiation (N : Node_Id; Gen_Unit : Entity_Id);
++   --  Called after the analysis of the generic actuals of the instantiation
++   --  N of generic package Gen_Unit. Reject the instantiation of one of the
++   --  library units that copy the representation of values of a formal type
++   --  (whose internal pointer would then have two owners) with a type that
++   --  has an optional part (or of an optional wrapper type): Ada.Direct_IO,
++   --  Ada.Sequential_IO, Ada.Storage_IO, Ada.Task_Attributes (only for a type
++   --  that may fit in an address, which it then stores directly), and the
++   --  GNAT units Ada.Containers.Bounded_Holders, GNAT.Dynamic_Tables and
++   --  GNAT.Table (documented as not supporting controlled types). As for
++   --  the stream and image attributes, the default behavior would expose or
++   --  duplicate the internal pointer.
+ 
+    procedure Check_Optional_Renaming (N : Node_Id);
+    --  Called for object renaming declaration N after the resolution of its
+    --  name. Reject the renaming of a part of the value of an optional object
+-   --  (the value could be released while the renaming exists). Renaming the
+-   --  optional object itself, or an optional component of an object that
+-   --  is not optional, is allowed.
++   --  (the value could be released while the renaming exists), also when
++   --  the name is a qualified expression or a conversion whose operand is a
++   --  conditional or declare expression of which a dependent expression is
++   --  such a part. Renaming the optional object itself, or an optional
++   --  component of an object that is not optional, is allowed.
+ 
+    procedure Check_Optional_Conformance (Designator : Entity_Id);
+    --  Called when no declaration has been found for the body of subprogram
+@@ -171,7 +194,8 @@ package Optional_Objects is
+ 
+    --  * Access, Unchecked_Access and Unrestricted_Access of a part of the
+    --    value of an optional object (the value may be released while the
+-   --    access value exists);
++   --    access value exists), looking through conditional expressions as
++   --    for Check_Optional_Renaming;
+ 
+    --  * Image, Wide_Image, Wide_Wide_Image, Img, Put_Image, Read, Write,
+    --    Input and Output of a type that has an optional part (or of an
+@@ -262,6 +286,17 @@ package Optional_Objects is
+    --  are not null, so that the prefix is not evaluated (or captured by a
+    --  check) before a call that may release it.
+ 
++   function Is_Distributed_Assignment (N : Node_Id) return Boolean;
++   --  True if assignment statement N is one of the assignments of the
++   --  dependent expressions of a conditional expression built by Capture_
++   --  Assignment_Source, which replace an assignment whose source is the
++   --  conditional expression. They are marked as coming from the source, so
++   --  that they are processed as the original assignment (legality checks,
++   --  references and modifications of the target, Capture_Assignment_Source
++   --  itself for a nested conditional expression or a target that goes
++   --  through an optional object), but the warning for an assignment of an
++   --  object to itself does not apply to them (X := (if C then X else null)).
++
+    function Is_Optional_Aggregate (N : Node_Id) return Boolean;
+    --  True if N is an aggregate of an optional wrapper type built by the
+    --  compiler, i.e. (_p => <expression>).
+@@ -342,6 +377,15 @@ package Optional_Objects is
+    --  Typ is an optional wrapper type and N is of its designated type, or
+    --  the reverse. If N is overloaded, one of its interpretations must be.
+ 
++   function Optional_Rewritten_Operand (N : Node_Id) return Node_Id;
++   --  If N is the result of the rewriting of an expression E during its
++   --  analysis or resolution, as the dereference E._p.all of an optional
++   --  object (see Rewrite_Optional_Prefix and Resolve_Optional_Conversion)
++   --  or as the implicit allocation (_p => new T'(E)), return E, otherwise
++   --  Empty. Used by Sem_Ch12.Save_Global_References: the references in E
++   --  are saved in the generic template, the rewriting being done again in
++   --  each instance.
++
+    function Optional_Types_Compatible
+      (Typ    : Entity_Id;
+       Actual : Entity_Id) return Boolean;
+@@ -354,14 +398,33 @@ package Optional_Objects is
+    function Optional_Objects_Used return Boolean;
+    --  True if a null inclusion has been processed in the current compilation
+ 
+-   procedure Order_Optional_Actuals (N : Node_Id; Subp : Entity_Id);
++   procedure Order_Optional_Actuals
++     (N       : Node_Id;
++      Subp    : Entity_Id;
++      Risky   : out Boolean;
++      Hoisted : out Boolean);
+    --  Called by Sem_Res.Resolve_Actuals before the actuals of call N to Subp
+-   --  are resolved. If an actual whose formal is out or in out, or passed by
+-   --  reference, goes through the dereference of an optional object, and
+-   --  another actual of mode in may have side effects (a call, which may
+-   --  release or replace the optional object), resolve that other actual and
+-   --  evaluate it into a temporary first. The name of the first actual and
+-   --  its checks are then evaluated afterwards (see Check_Optional_Actuals).
++   --  are resolved. Risky is set if an actual whose formal is out or in out,
++   --  or passed by reference, goes through the dereference of an optional
++   --  object (a risky actual); the default expression of a formal without
++   --  actual is considered as its actual. In this case, every explicit
++   --  actual of mode in that may have side effects (a call, which may
++   --  release or replace the optional object) is resolved and evaluated
++   --  into a temporary first, and Hoisted is set if there is one. The name
++   --  of the risky actual and its checks are then evaluated afterwards (see
++   --  Check_Optional_Actuals). Defaults actuals are processed when they are
++   --  inserted, see Order_Optional_Default.
++
++   procedure Order_Optional_Default
++     (F       : Entity_Id;
++      Actual  : Node_Id;
++      Hoisted : in out Boolean);
++   --  Called by Sem_Res.Resolve_Actuals after the insertion and resolution of
++   --  Actual, the default actual of formal F, in a call for which Order_
++   --  Optional_Actuals has set Risky. If Actual may have side effects, it is
++   --  evaluated into a temporary (before the call, and before the evaluation
++   --  of the names of the risky actuals, which takes place at the call), and
++   --  Hoisted is set.
+ 
+    procedure Process_Null_Inclusion (Ind : Node_Id; Context : Node_Id);
+    --  Process subtype indication Ind, preceded by "null or", in Context (see
+diff --git a/gcc/ada/sem_ch12.adb b/gcc/ada/sem_ch12.adb
+index 1c3d1bec7..d74678cc9 100644
+--- a/gcc/ada/sem_ch12.adb
++++ b/gcc/ada/sem_ch12.adb
+@@ -45,6 +45,7 @@ with Nlists;         use Nlists;
+ with Namet;          use Namet;
+ with Nmake;          use Nmake;
+ with Opt;            use Opt;
++with Optional_Objects; use Optional_Objects;
+ with Rident;         use Rident;
+ with Restrict;       use Restrict;
+ with Rtsfind;        use Rtsfind;
+@@ -5207,6 +5208,11 @@ package body Sem_Ch12 is
+             goto Leave;
+          end if;
+ 
++         --  GNAT extension (AI22-0152-1): library units that copy the
++         --  representation of values of a formal type
++
++         Check_Optional_Instantiation (N, Gen_Unit);
++
+          Vis_Prims_List := Check_Hidden_Primitives (Renamings);
+ 
+          --  Set minimal decoration on the original entity
+@@ -18271,6 +18277,20 @@ package body Sem_Ch12 is
+ 
+          procedure Save_References_In_Identifier (N : Node_Id) is
+          begin
++            --  GNAT extension (AI22-0152-1): the analysis of the generic copy
++            --  wrapped the identifier, which denotes or yields an optional
++            --  object or a value of its designated type, in the dereference
++            --  of the optional object or in the implicit allocation of a
++            --  copy. Save the references of the wrapped identifier: the
++            --  wrapping is done again in the instance.
++
++            while Present
++                    (Optional_Rewritten_Operand (Get_Associated_Node (N)))
++            loop
++               Set_Associated_Node
++                 (N, Optional_Rewritten_Operand (Get_Associated_Node (N)));
++            end loop;
++
+             --  The node did not undergo a transformation
+ 
+             if Nkind (N) = Nkind (Get_Associated_Node (N)) then
+diff --git a/gcc/ada/sem_ch5.adb b/gcc/ada/sem_ch5.adb
+index caaec412f..45276120e 100644
+--- a/gcc/ada/sem_ch5.adb
++++ b/gcc/ada/sem_ch5.adb
+@@ -1102,6 +1102,12 @@ package body Sem_Ch5 is
+          --  other package.
+ 
+         and then Nkind (Original_Node (Rhs)) not in N_Op
++
++        --  GNAT extension (AI22-0152-1): nor the assignment of a dependent
++        --  expression of a conditional expression that is the source of an
++        --  assignment to an optional object (X := (if C then X else null)).
++
++        and then not Is_Distributed_Assignment (N)
+       then
+          if Nkind (Lhs) in N_Has_Entity then
+             Error_Msg_NE -- CODEFIX
+diff --git a/gcc/ada/sem_ch8.adb b/gcc/ada/sem_ch8.adb
+index c46f3f417..8378a5343 100644
+--- a/gcc/ada/sem_ch8.adb
++++ b/gcc/ada/sem_ch8.adb
+@@ -8294,7 +8294,19 @@ package body Sem_Ch8 is
+       --  that it is defined for the type (it may be a private component used
+       --  in the expansion of record equality).
+ 
+-      if Present (Entity (Selector_Name (N))) then
++      --  GNAT extension (AI22-0152-1): this does not apply to the selection
++      --  of a component of the value designated by an optional object, whose
++      --  selector has an entity in an instance (it is a global reference of
++      --  the generic template). Analyze_Selected_Component then applies the
++      --  selection to the designated value (the prefix is not of the record
++      --  type of the selector).
++
++      if Present (Entity (Selector_Name (N)))
++        and then not (Present (Etype (P))
++                       and then Is_Optional_Wrapper (Etype (P))
++                       and then Chars (Selector_Name (N)) /=
++                                  Wrapper_Component_Name)
++      then
+          if No (Etype (N)) or else Etype (N) = Any_Type then
+             declare
+                Sel_Name : constant Node_Id   := Selector_Name (N);
+diff --git a/gcc/ada/sem_res.adb b/gcc/ada/sem_res.adb
+index c50e4e0f3..2a3d9ce09 100644
+--- a/gcc/ada/sem_res.adb
++++ b/gcc/ada/sem_res.adb
+@@ -3695,6 +3695,11 @@ package body Sem_Res is
+       --  the name of the actual in a named association must carry the name
+       --  of the actual of the subprogram being called.
+ 
++      Optional_Risky   : Boolean := False;
++      Optional_Hoisted : Boolean := False;
++      --  GNAT extension (AI22-0152-1): set by Order_Optional_Actuals and
++      --  Order_Optional_Default, see Optional_Objects.
++
+       procedure Check_Aliased_Parameter;
+       --  Check rules on aliased parameters and related accessibility rules
+       --  in (RM 3.10.2 (10.2-10.4)).
+@@ -4087,6 +4092,14 @@ package body Sem_Res is
+             then
+                Set_Is_Controlling_Actual (Actval);
+             end if;
++
++            --  GNAT extension (AI22-0152-1): a default actual that may
++            --  release an optional object is evaluated before the call, as
++            --  the explicit ones (see Order_Optional_Actuals).
++
++            if Optional_Risky then
++               Order_Optional_Default (F, Actval, Optional_Hoisted);
++            end if;
+          end if;
+ 
+          --  If the default expression raises constraint error, then just
+@@ -4225,13 +4238,13 @@ package body Sem_Res is
+ 
+       if Present (First_Actual (N)) then
+          Check_Prefixed_Call;
++      end if;
+ 
+-         --  GNAT extension (AI22-0152-1): actuals that may release an
+-         --  optional object are evaluated before the actuals that are names
+-         --  of parts of its value.
++      --  GNAT extension (AI22-0152-1): actuals that may release an optional
++      --  object are evaluated before the actuals that are names of parts of
++      --  its value.
+ 
+-         Order_Optional_Actuals (N, Nam);
+-      end if;
++      Order_Optional_Actuals (N, Nam, Optional_Risky, Optional_Hoisted);
+ 
+       A := First_Actual (N);
+       F := First_Formal (Nam);
+@@ -5357,7 +5370,7 @@ package body Sem_Res is
+       --  GNAT extension (AI22-0152-1): aliasing of actuals through optional
+       --  objects.
+ 
+-      Check_Optional_Actuals (N, Nam);
++      Check_Optional_Actuals (N, Nam, Recheck => Optional_Hoisted);
+    end Resolve_Actuals;
+ 
+    -----------------------
+-- 
+2.47.3
+

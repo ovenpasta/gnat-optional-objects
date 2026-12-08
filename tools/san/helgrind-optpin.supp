@@ -1,0 +1,344 @@
+# Suppressions for helgrind and drd (tools/stress-rt.sh).
+#
+# Policy: every entry names ONE access site and says why the report there is
+# a false positive. There is no blanket suppression of System.Optional_Pins:
+# a race at any other line of s-optpin.adb (a plain access that is not
+# ordered by one of the atomic operations listed below, e.g. a read of a
+# table without its lock by a task that does not own it) is reported, and
+# stage 2 of tools/stress-rt.sh fails. (The former file suppressed every
+# Helgrind:Race/drd:ConflictingAccess whose innermost frame matched
+# *optional_pins*: 2.3 million reports in one run of opt_rt_b_t04, plain
+# accesses included.)
+#
+# Why the tools are wrong on these sites. The shared mode of
+# System.Optional_Pins (s-optpin.adb) synchronizes the tasks with GCC
+# __atomic builtins (Load_8/Load_32/Load_Address with acquire order,
+# Store_8/Store_32 with release order, compare-and-swap with seq_cst or
+# acquire order). On x86-64 an acquire load and a release store are plain
+# MOV instructions and a CAS is LOCK CMPXCHG: helgrind and drd see an
+# ordinary memory access, they do not model C11 acquire/release, so
+# (1) the atomic accesses themselves are reported as races with each other,
+# and (2) a plain access whose happens-before edge comes only from such an
+# acquire/release pair is reported too. Helgrind and drd only derive
+# happens-before from the pthread API (mutexes, condition variables,
+# create/join...). ThreadSanitizer does model the __atomic builtins: stage 3
+# of tools/stress-rt.sh builds s-optpin.adb with -fsanitize=thread, and
+# reports nothing for System.Optional_Pins (review of 6 December 2026).
+#
+# Matching: "src:s-optpin.adb:LINE" on the innermost frame (valgrind expands
+# the inlined frames, so this is the line of the access itself, not of its
+# caller). tools/stress-rt.sh runs both tools with
+# --vex-iropt-register-updates=allregs-at-mem-access --vex-guest-chase=no so
+# that the reported line is exact: without them, drd reported the read of
+# T.Desc.Mask by Needs_Growth (line 513, reached through a jump) at the jump
+# instruction, s-optpin.adb:1343 in Claim (seen without the options and
+# with the first one alone).
+#
+# The lines refer to the installed s-optpin.adb (adainclude of
+# gcc/install, identical to gcc/src/gcc/ada/libgnat/s-optpin.adb on
+# 6 December 2026). Each entry has a "#@ LINE TEXT" line: tools/stress-rt.sh
+# checks, before stage 2, that line LINE of the installed s-optpin.adb
+# contains TEXT, and fails if not (the body changed: review the sites again
+# and update the line numbers; never widen an entry to a whole function).
+#
+# Sites (all observed in helgrind/drd runs of tests/optional/opt_rt_*.adb
+# without any s-optpin suppression; a site not listed here has not been
+# reported):
+#
+#   atomic operations (category 1):
+#     513  -- see category 2
+#     1028 Enter_Sequential:      Load_8 (Mode, Acquire)
+#     1056 Enter_Sequential_Slow: Load_8 (Mode, Acquire)
+#          (Mode is written only by Store_8 with Release, lines 1077, 1222,
+#          1249, and by compare-and-swap, lines 1142, 1243)
+#     1280 Age:      Load_32 (T.Owner, Acquire)
+#     1284 Age:      Compare_Exchange_32 (T.Owner, Idle -> Marked)
+#     1298 Age:      Compare_Exchange_32 (T.Owner, Marked -> Free)
+#     1439 Set_Idle: Store_32 (T.Owner, Idle, Release)
+#     1455 Take:     Load_32 (T.Owner, Acquire)
+#     1464 Take:     Compare_Exchange_32 (T.Owner, -> Active)
+#          (T.Owner is accessed only by these atomic operations once the
+#          table is published; Alloc_Table initializes it before
+#          Publish_Table's seq_cst compare-and-swap)
+#     1498 May_Hold:   Load_32 (T.Summary (B), Acquire)
+#     1521 Note_Entry: Store_32 (T.Summary (B), ..., Release)
+#          (only the store of line 1521 is suppressed: the plain read of
+#          T.Summary (B) and T.Counts (B) on lines 1523-1524 are made by the
+#          owner under the lock of the table and stay checked)
+#
+#   plain accesses ordered by an atomic acquire/release pair (category 2):
+#     513  Needs_Growth: plain read of D.Mask and D.Used of the task's own
+#          table, without the lock (Pin, line 1768). The other writers of
+#          these components are the previous owners of the table (Add,
+#          Grow, Remove under the lock, e.g. Remove line 543); ownership is
+#          handed over by Set_Idle (Store_32 Release, line 1439), possibly
+#          followed by the compare-and-swaps of Age (read-modify-write
+#          operations, which continue the release sequence), and Take
+#          (Compare_Exchange_32 Acquire, line 1464), so the previous owner's
+#          writes happen before the read. The tool sees neither the lock
+#          (the reader does not take it) nor the atomics.
+#     1347 Claim, 1605 Check_Release, 1671 and 1695 Detach: plain read of
+#          T.Next while walking the list of tables. T.Next is written once,
+#          by Publish_Table (line 1411), before the seq_cst
+#          compare-and-swap of Tables that publishes T (line 1413), and never
+#          again (tables are never freed or unlinked); the walk starts with
+#          First_Table, Load_Address (Tables, Acquire), line 1479, and each
+#          table further down the list was published before the one that
+#          points to it (its publisher read it with an acquire load, line
+#          1410), so every write of a Next component happens before its read.
+#     1644 Detach: plain read of Global (the global area of the shared mode).
+#          Global is written by Choose_Shared (line 1248) or Switch_To_Shared
+#          (line 1166) before Store_8 (Mode, Mode_Shared, Release) (lines
+#          1249, 1222); Detach reaches line 1644 only after Enter_Sequential
+#          returned False, i.e. after an acquire load of Mode that returned
+#          Mode_Shared (line 1056, or line 1151 in Switch_To_Shared), or in
+#          the thread that wrote Global itself.
+
+{
+   optpin-1028-enter_sequential-load-mode-helgrind
+   Helgrind:Race
+   src:s-optpin.adb:1028
+}
+#@ 1028 Load_8 (Mode'Address, Acquire)
+{
+   optpin-1028-enter_sequential-load-mode-drd
+   drd:ConflictingAccess
+   src:s-optpin.adb:1028
+}
+{
+   optpin-1056-enter_sequential_slow-load-mode-helgrind
+   Helgrind:Race
+   src:s-optpin.adb:1056
+}
+#@ 1056 Load_8 (Mode'Address, Acquire)
+{
+   optpin-1056-enter_sequential_slow-load-mode-drd
+   drd:ConflictingAccess
+   src:s-optpin.adb:1056
+}
+{
+   optpin-1280-age-load-owner-helgrind
+   Helgrind:Race
+   src:s-optpin.adb:1280
+}
+#@ 1280 Load_32 (T.Owner'Address, Acquire)
+{
+   optpin-1280-age-load-owner-drd
+   drd:ConflictingAccess
+   src:s-optpin.adb:1280
+}
+{
+   optpin-1284-age-cas-owner-helgrind
+   Helgrind:Race
+   src:s-optpin.adb:1284
+}
+#@ 1284 Compare_Exchange_32
+#@ 1285 (T.Owner'Address, Expected'Address, State_Marked
+{
+   optpin-1284-age-cas-owner-drd
+   drd:ConflictingAccess
+   src:s-optpin.adb:1284
+}
+{
+   optpin-1298-age-cas-owner-helgrind
+   Helgrind:Race
+   src:s-optpin.adb:1298
+}
+#@ 1298 Compare_Exchange_32
+#@ 1299 (T.Owner'Address, Expected'Address, State_Free
+{
+   optpin-1298-age-cas-owner-drd
+   drd:ConflictingAccess
+   src:s-optpin.adb:1298
+}
+{
+   optpin-1439-set_idle-store-owner-helgrind
+   Helgrind:Race
+   src:s-optpin.adb:1439
+}
+#@ 1439 Store_32 (T.Owner'Address, State_Idle, Release)
+{
+   optpin-1439-set_idle-store-owner-drd
+   drd:ConflictingAccess
+   src:s-optpin.adb:1439
+}
+{
+   optpin-1455-take-load-owner-helgrind
+   Helgrind:Race
+   src:s-optpin.adb:1455
+}
+#@ 1455 Load_32 (T.Owner'Address, Acquire)
+{
+   optpin-1455-take-load-owner-drd
+   drd:ConflictingAccess
+   src:s-optpin.adb:1455
+}
+{
+   optpin-1464-take-cas-owner-helgrind
+   Helgrind:Race
+   src:s-optpin.adb:1464
+}
+#@ 1464 exit when Compare_Exchange_32
+#@ 1465 (T.Owner'Address, Expected'Address, State_Active
+{
+   optpin-1464-take-cas-owner-drd
+   drd:ConflictingAccess
+   src:s-optpin.adb:1464
+}
+{
+   optpin-1498-may_hold-load-summary-helgrind
+   Helgrind:Race
+   src:s-optpin.adb:1498
+}
+#@ 1498 Load_32 (T.Summary (B)'Address, Acquire)
+{
+   optpin-1498-may_hold-load-summary-drd
+   drd:ConflictingAccess
+   src:s-optpin.adb:1498
+}
+{
+   optpin-1521-note_entry-store-summary-helgrind
+   Helgrind:Race
+   src:s-optpin.adb:1521
+}
+#@ 1521 Store_32
+#@ 1522 (T.Summary (B)'Address,
+#@ 1525 Release);
+{
+   optpin-1521-note_entry-store-summary-drd
+   drd:ConflictingAccess
+   src:s-optpin.adb:1521
+}
+{
+   optpin-513-needs_growth-own-table-helgrind
+   Helgrind:Race
+   src:s-optpin.adb:513
+}
+#@ 513 return D.Mask /= 0 and then 4 * (D.Used + 1) > 3 * (D.Mask + 1);
+{
+   optpin-513-needs_growth-own-table-drd
+   drd:ConflictingAccess
+   src:s-optpin.adb:513
+}
+{
+   optpin-1347-claim-next-helgrind
+   Helgrind:Race
+   src:s-optpin.adb:1347
+}
+#@ 1347 T := To_Task_Table (T.Next);
+{
+   optpin-1347-claim-next-drd
+   drd:ConflictingAccess
+   src:s-optpin.adb:1347
+}
+{
+   optpin-1605-check_release-next-helgrind
+   Helgrind:Race
+   src:s-optpin.adb:1605
+}
+#@ 1605 T := To_Task_Table (T.Next);
+{
+   optpin-1605-check_release-next-drd
+   drd:ConflictingAccess
+   src:s-optpin.adb:1605
+}
+{
+   optpin-1671-detach-next-helgrind
+   Helgrind:Race
+   src:s-optpin.adb:1671
+}
+#@ 1671 T := To_Task_Table (T.Next);
+{
+   optpin-1671-detach-next-drd
+   drd:ConflictingAccess
+   src:s-optpin.adb:1671
+}
+{
+   optpin-1695-detach-next-helgrind
+   Helgrind:Race
+   src:s-optpin.adb:1695
+}
+#@ 1695 T := To_Task_Table (T.Next);
+{
+   optpin-1695-detach-next-drd
+   drd:ConflictingAccess
+   src:s-optpin.adb:1695
+}
+{
+   optpin-1644-detach-global-helgrind
+   Helgrind:Race
+   src:s-optpin.adb:1644
+}
+#@ 1644 DL   : constant Address     :=
+#@ 1645 To_Global (Global).Detach_Lock'Address;
+{
+   optpin-1644-detach-global-drd
+   drd:ConflictingAccess
+   src:s-optpin.adb:1644
+}
+#@ 1411 T.Next   := To_Address (Expected);
+#@ 1479 To_Task_Table (To_Address (Load_Address (Tables'Address, Acquire)));
+#@ 1248 Global := New_Global;
+#@ 1249 Store_8 (Mode'Address, Mode_Shared, Release);
+
+# ---------------------------------------------------------------------------
+# Not System.Optional_Pins: upstream GNAT run time and glibc. These are not
+# part of this project (and gcc/ is not modified from here); each entry
+# names one function.
+
+# GNAT, raise-gcc.c, db_indent: "static int current_indentation_level" is
+# incremented/reset by every exception propagation in every thread
+# (personality_body calls db_indent (DB_INDENT_RESET) and
+# db_indent (DB_INDENT_INCREASE) unconditionally); the value is only used
+# to indent the EH_DEBUG trace on stderr. A real but harmless race of the
+# upstream run time (seen in opt_rt_b_t01 and opt_rt_b_t05: two tasks
+# raising Program_Error at the same time).
+{
+   upstream-raise-gcc-db_indent-helgrind
+   Helgrind:Race
+   fun:db_indent
+}
+{
+   upstream-raise-gcc-db_indent-drd
+   drd:ConflictingAccess
+   fun:db_indent
+}
+
+# GNAT, s-tasini.adb:799, Abort_Undefer reads Self_ID.Pending_Action without
+# the lock of the task while the timer server of Ada.Calendar.Delays /
+# asynchronous select (s-taasde.adb:340, Locked_Abort_To_Level,
+# s-tasini.adb:578) sets it under that lock (s-taskin.ads documents
+# "Protection: Self.L"). Upstream design: the flag is a hint polled at abort
+# completion points, Do_Pending_Action re-reads the state under the lock.
+# Seen in opt_rt_b_t03 (ATC storm).
+{
+   upstream-abort_undefer-pending_action-helgrind
+   Helgrind:Race
+   fun:system__tasking__initialization__abort_undefer
+}
+{
+   upstream-abort_undefer-pending_action-drd
+   drd:ConflictingAccess
+   fun:system__tasking__initialization__abort_undefer
+}
+
+# glibc >= 2.25 (pthread_cond_wait.c:434): when a timed wait times out after
+# it may have consumed a signal, __pthread_cond_wait_common passes the
+# signal on by calling pthread_cond_signal itself, before it re-acquires the
+# mutex. Helgrind intercepts that internal call and complains that the
+# mutex is not held: the program never called pthread_cond_signal there
+# (stack: pthread_cond_signal_WRK <- __pthread_cond_wait_common <-
+# pthread_cond_timedwait <- GNAT Timed_Delay/Timed_Sleep). Seen in
+# opt_rt_b_t03.
+{
+   glibc-condvar-timedwait-internal-signal-dubious
+   Helgrind:Dubious
+   fun:pthread_cond_signal_WRK
+   fun:__pthread_cond_wait_common
+}
+{
+   glibc-condvar-timedwait-internal-signal-misc
+   Helgrind:Misc
+   fun:pthread_cond_signal_WRK
+   fun:__pthread_cond_wait_common
+}

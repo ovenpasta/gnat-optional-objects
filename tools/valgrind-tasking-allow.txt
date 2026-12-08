@@ -1,0 +1,31 @@
+# Allow-list for VALGRIND-TASKING (tools/run-tests.sh): extended regular
+# expressions matched against the stack trace of each block that valgrind
+# reports as "still reachable" at exit. A block is accepted only if one of
+# its allocation frames matches a line below. These are the blocks that the
+# GNAT tasking run time allocates for itself and never frees (environment
+# task control block and related tables, recorded with the run time of
+# gcc/install, GCC 16.1.0, x86_64-linux). Everything else that is still
+# reachable (for example a value owned by a library-level optional object)
+# makes the case fail.
+system\.tasking\.initialize \(s-taskin\.adb:
+# The timer server task of asynchronous select statements with a delay
+# (created by the elaboration of System.Tasking.Async_Delays), which lives
+# until the end of the program.
+system\.tasking\.async_delays'Elab_Body \(s-taasde\.adb:
+# The tables of the pins of the tasks, and the global lock, of the
+# interference check (System.Optional_Pins in the shared mode, used in
+# programs with tasking): never freed (other tasks may walk the list of the
+# tables at any time); a table is reused when the task that owned it has
+# no pin left.
+system(\.|__)optional_pins(\.|__)switch_to_shared \(s-optpin\.adb:
+system(\.|__)optional_pins(\.|__)choose_shared \(s-optpin\.adb:
+system(\.|__)optional_pins(\.|__)alloc_table \(s-optpin\.adb:
+system(\.|__)optional_pins(\.|__)new_table \(s-optpin\.adb:
+system(\.|__)optional_pins(\.|__)claim \(s-optpin\.adb:
+# The task control block of a task declared at library level (allocated by
+# Create_Task during the elaboration of its package): the stock run time
+# never frees it, even after the task has terminated (the environment task
+# waits for library-level tasks but does not deallocate them). Control
+# without optional objects, pristine compiler: a package with a task, its
+# ATCB still reachable at exit (review 10, opt_rt_b_t12 under --mem=both).
+system\.tasking\.stages\.create_task \(s-tassta\.adb:

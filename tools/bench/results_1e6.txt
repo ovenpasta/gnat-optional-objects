@@ -1,0 +1,19 @@
+tree, N=1000000, median of 5
+head  tree  insert 0.456 sum x10 0.331 copy 0.094 release 0.087 | peak 62.9 MB | checksum 5371298062311360 
+on    tree  insert 1.033 sum x10 0.840 copy 0.135 release 0.087 | peak 63.0 MB | checksum 5371298062311360 
+off   tree  insert 0.473 sum x10 0.317 copy 0.114 release 0.082 | peak 62.9 MB | checksum 5371298062311360 
+list, N=1000000, median of 5, stack unlimited
+head  list  build 0.074 sum x10 0.024 release 0.012 | peak 124.0 MB | checksum 5000005000000 
+on    list  build 0.165 sum x10 0.780 release 0.010 | peak 203.3 MB | checksum 5000005000000 
+off   list  build 0.061 sum x10 0.023 release 0.011 | peak 123.9 MB | checksum 5000005000000 
+list, N=1000000, 8 MB stack (deep recursion)
+head  list  build 0.072 sum x10 0.024 release 0.012 | peak 124.0 MB | checksum 5000005000000 ERROR raised STORAGE_ERROR : s-intman.adb:136 explicit raise
+on    list  build 0.163 sum x10 0.774 release 0.011 | peak 203.3 MB | checksum 5000005000000 ERROR raised STORAGE_ERROR : s-intman.adb:136 explicit raise
+off   list  build 0.061 sum x10 0.023 release 0.011 | peak 123.9 MB | checksum 5000005000000 ERROR raised STORAGE_ERROR : s-intman.adb:136 explicit raise
+results in <scratch>/bench6
+
+(8 MB stack rows: the program fails in all three variants at this depth;
+the phase times shown there are those of the unlimited-stack runs, which
+share the output files. Maximum depth of the list workload with an 8 MB
+stack, measured separately: head and off between 80000 and 90000, on
+between 70000 and 80000.)

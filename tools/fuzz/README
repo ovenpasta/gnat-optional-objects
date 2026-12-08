@@ -1,0 +1,464 @@
+Random-program fuzzer for optional objects (`null or T`, -gnatX0)
+=================================================================
+
+Files
+  gen.py      generator: gen.py SEED OUTDIR [--nuke|--no-nuke] [--allow-known]
+              writes OUTDIR/fz_SEED.adb (+ .json sidecar: mode, features,
+              spans of removable statements; fz_SEED_lib.ads/adb for the
+              multi-unit programs). Deterministic per seed. If no mode is
+              given, odd seeds are "nuke" programs and even seeds "no-nuke"
+              programs.
+  run.sh      run N programs and print the statistics (--quick: quick profile)
+  run.py      driver (parallel, timeouts, classification, resumable)
+  stats.py    summary of a results.jsonl (variants, per-phase times, rate)
+  selftest.py injects known defects and checks that the driver reports them
+  reduce.py   greedy statement/line reducer driven by a predicate script
+  repro/      minimal reproducers of the findings (command, actual and
+              expected output in each header)
+
+This copy (review 9) extends the fuzzer of tools/review8/fuzz; see
+"Review 9 extensions" below. The history notes at the end are those of
+review 8 (directory tools/review8/fuzz).
+
+Run N programs (one command; the statistics are printed at the end):
+  tools/fuzz/run.sh N [FIRST_SEED] [JOBS]           full profile (the gate)
+  tools/fuzz/run.sh --quick N [FIRST_SEED] [JOBS]   quick profile
+  (results in $FUZZ_WORK/run-FIRST-LAST, or run-quick-FIRST-LAST, default
+  FUZZ_WORK /var/tmp/gnat-optional/fuzz; TMPDIR is set under it; JOBS default
+  12, never more on this shared machine)
+or directly:
+  python3 run.py --profile full --from 1000 --to 2999 --jobs 12 --out OUT
+  python3 stats.py OUT/results.jsonl
+  A killed run is continued by running the same command again (same --out):
+  the seeds already in OUT/results.jsonl are skipped (a truncated last line
+  is ignored and its seed redone; driver_error seeds are redone).
+
+  Options: --profile full|quick, --rotation V,V,... (override the rotation
+  of the profile, "" for none), --nonuke V,... (override the variants built
+  for every no-nuke program), --valgrind-every K (c0 + valgrind for every
+  K-th seed, 0: only the failing seeds; default 5 in full, 0 in quick),
+  --watchdog S (per-program wall-clock limit, default 1800 s), --mode
+  nuke|nonuke (default alt = by seed parity), --allow-known (also generate
+  patterns of the known-not-done list), --keep-all, --o0-only (only the -O0
+  entries of the rotation).
+  Self-test of the driver (about 2-3 minutes; run it after changing run.py):
+  python3 selftest.py /var/tmp/.../selftest-out
+
+What a program looks like
+  One main procedure; types Leaf (Integer, String (1 .. 4), optionally a
+  controlled component Pay.Ctl with counting Adjust/Finalize, a magic number
+  to detect double/garbage finalization, a nuke hook and fault injection),
+  Vec (unconstrained array), Node (recursive: L : null or Leaf, Left/Right :
+  null or Node), VRec (variant record with optional components in
+  variants), Arr (array of null or Leaf), Holder (nested optionals); globals
+  G : null or Holder, GT : Tree, GV : null or Vec, GL, GR, GH, GA, GN; main
+  locals LH, LT, LV, LR, LN. Random functions/procedures with in, in out,
+  out formals of these types; random statements: reads, writes, copies,
+  X := null, replacements, self-part assignments (X := X.Left on optional
+  targets), swaps, delta aggregates (in place and as values), aggregates,
+  iterated aggregates, slices (as values, targets and in/in out actuals),
+  concatenation, if/case statements, case on the discriminant, for loops
+  (ranges, 'Range of optional parts, reverse, exit when), for E of over
+  optional vectors, arrays of optionals, strings, while loops, nested blocks
+  with local optionals and handlers with choice parameters, early returns,
+  extended returns, if/case/declare expressions, quantified expressions,
+  membership, short circuit, deep "=" (including a user "=" on Leaf),
+  function results. Every statement that reads a part of an optional is
+  guarded by null/discriminant/index tests (7% are left unguarded, so some
+  Constraint_Error is expected). Each phase of the main program starts
+  from a fresh state (Reset_All) and ends with a dump of all globals.
+
+  "nuke" programs additionally contain Nuke_N procedures that release or
+  replace global optionals (G := null, shorter vector, other variant, plain
+  holder reassigned, ...), NukeF/NukeB/NukeIdx functions that call them,
+  "victim" subprograms that call a nuke and then use their by-reference
+  formal, and interference templates: victim (G.Part), for E of G.Part loop
+  Nuke ... E ..., G.V (NukeIdx (K)) := ..., X := X + NukeF (K), copies with
+  the user Adjust hook armed, range loops calling a nuke, aggregates whose
+  components call a nuke, nukes from user Finalize (hook counters set at
+  random), nukes as actuals and in conditions, and (added after the first
+  campaign, feature "intf_cond_operand*") an if-expression condition or
+  case-expression selector that reads a part of an optional (vector
+  element, discriminant of a component of an optional, nested optional) used
+  as an operand of an expression whose other operand is a call whose result
+  is captured before the statement and which shrinks/releases the optional:
+  Character'Pos (NukeS (K) (2)) (String result), NukeC (K).Id (controlled
+  record result) or NukeF (K); as an assignment to another variable, to the
+  read element itself, or as the initial value of a constant in a block. "no-nuke" programs never
+  write a global from a subprogram and the hooks do nothing, so they never
+  interfere.
+
+Build variants (all with -gnatX0)
+  c0  -g -O0                     check on, no ASan (valgrind runs on it)
+  a0  -g -O0 -fsanitize=address  check on: THE REFERENCE OUTPUT
+  a2  -g1 -O2 -fsanitize=address
+  ga  -g -O0 -gnata -fsanitize=address   (contracts, predicates)
+  va  -g -O0 -gnatVa -fsanitize=address  (validity checks)
+  na  -g1 -O2 -gnatn -fsanitize=address  (inlining across units)
+  s0  -g -O0 -gnatec with pragma Suppress (Interference_Check)
+  p0  -g -O0 -gnatp
+  (c2 -g1 -O2, check on, no ASan: only with --rotation)
+  -g1 (line tables) instead of -g for the -O2 builds: -g does not change
+  the code, -g1 keeps the file:line frames of the ASan reports, and the
+  variable tracking of -g at -O2 costs 15-30% of those compiles.
+  Each variant is built like gnatmake -f would (the same commands: gcc -c
+  of each unit, gnatbind -x, gnatlink with the compiler flags), directly.
+
+Profiles (which variants a program gets; stats.py prints the number of
+programs that got each variant, "programs per variant")
+  full (default; the acceptance gate):
+    a0  every program (reference)
+    one rotation variant per program, by (seed // 2) mod 8 (seed // 2 so
+        that nuke and no-nuke seeds both get every entry):
+        ga va ga va a2 ga va na  ->  ga 3/8, va 3/8, a2 1/8, na 1/8
+    s0, p0  every no-nuke program
+    c0 + valgrind  every 5th seed (seed mod 5 = 0) and every failing seed
+        (c0 is built afterwards for a failing seed that did not have it)
+    task programs: the reference run 3 more times
+  quick (after every compiler change; run.sh --quick):
+    a0  every program (reference), p0 every no-nuke program, task reruns;
+    c0 + valgrind only for the failing seeds.
+  Before the speed-up (until review 10) every program got c0 (reference)
+  and a0, one of a2/ga/va/na (1/4 each), s0/p0 when no-nuke, valgrind on c0
+  for every 5th seed and the failing seeds.  The -O2 ASan builds cost about
+  10x an -O0 build (20-30 s each under load: 2/3 of the old driver's time),
+  so the rotation gives them 1/8 of the programs each.  Measured on the
+  same seeds and compiler, concurrently (see "Speed" below), the full
+  profile runs 1.76x as many programs per hour as the old driver, so per
+  hour it builds a2 and na each for about 0.9x as many programs as before
+  (1.76/8 vs 1/4), ga and va for 2.6x (1.76*3/8 vs 1/4), and s0, p0, a0,
+  and the valgrind sample for 1.76x.  --rotation changes the trade-off:
+  e.g. ga,va,ga,va,ga,va,ga,a2,va,ga,va,ga,va,ga,va,na (a2, na 1/16 each)
+  saves about 2.6 s of the 11.8 s per program.
+
+Speed (seconds of one job per program; 12 jobs on 16 CPUs shared with
+other users, load 15-30; the old driver measured with timing wrappers only)
+  old driver, all profiles:  about 21 s/program  (1,900-2,000 programs/h)
+    a2 6-7 s, na 7-8 s (1/4 of the programs each, 25-30 s per build),
+    a0 2.5 s, c0 + reject loop 1.8 s, ga/va/s0/p0 0.6 s each, rest < 0.5 s
+  full:  1.76x / 1.92x fewer job-seconds per program than the old driver
+  quick: 5.25x / 5.76x
+  (two paired measurements, old driver, full and quick run concurrently
+  with 4 jobs each on the same seeds and compiler: seeds 530000.. at load
+  about 20: 20.8 / 11.8 / 4.0 s per program; seeds 550000.. at load about
+  27: 32.6 / 17.0 / 5.7 s per program)
+  The floor is the a0 build (one -O0 ASan compile of the main unit, 1 s
+  unloaded, 2.5-3 s under load: 70% of the quick profile); nothing in the
+  driver can make it cheaper without changing the programs.  What made it
+  faster: a0 as the reference (c0 only for the valgrind sample and failing
+  seeds), the -O2 rotation, -g1 at -O2, the reject loop compiling only the
+  main unit with the a0 flags and keeping the last compile, generation in
+  process (0.08 -> 0.03 s), no gnatmake.  Measured and not worth it: -pipe,
+  -g1/-g0 at -O0, shared libgnat (link time unchanged), -gnatc for the
+  reject loop (it does not see the verifier rejections, which come from the
+  expander; a failed full compile stops after the front end anyway).
+
+The reference build and the designed rejections
+  The main unit is compiled with the a0 flags (gcc -c).  Compile errors
+  that are designed rejections (verifier "cannot be checked" and its
+  continuation lines, overlapping actuals, discriminant-dependent component
+  with optional parts) are counted in "rejects", the rejected lines are
+  recorded (reject_lines; stats.py groups them by shape), the offending
+  statements are replaced by `null;` and the unit recompiled (up to 8
+  times; a failed compile stops after the front end, so this costs about
+  0.1 s; the rejections come from the front end, which does not depend on
+  -O or -fsanitize).  The successful compile is the a0 build's.  Any other
+  compile error is "compile_error" (generator problem or compiler false
+  rejection: inspect).  If the a0 compile crashes (or fails otherwise), the
+  main unit is compiled with the c0 flags: if c0 crashes too, it is
+  "compiler_crash" (a GNAT BUG box), unless it is one of the stock GNAT
+  crashes reproduced without optional objects by the controls
+  repro/*pristine_also* and tools/review8/fuzz/repro/*pristine_also*
+  ("known_stock_crash", see run.py known_stock_crash); if c0 builds, c0 is
+  the reference of that program and the a0 failure is classified like a
+  variant's (below).  c0 is also the reference when the a0 run is left out
+  (known stock ASan report, below).
+  Failed builds of the other variants: compiler_crash_<v> (or known_<v>),
+  legality_differs_<v> (a designed rejection in a build of a variant while
+  the reference is accepted: the legality must not depend on the switches),
+  build_fail_<v>.  A build step that fails because the toolchain is being
+  reinstalled (cannot execute, file truncated, ...) or the disk is full is
+  retried (4 times, 20-30 s apart).
+
+Oracle (status FAIL, case kept in OUT/keep/SEED/ with outputs).  Every
+check below is made for every program that has the builds it involves:
+  - any ASan report (a0 and a2/ga/va/na when built): asan_<v>:<kind>;
+    except the stock declare-expression constant finalized after its scope
+    (stack-use-after-scope in a ...NIF frame, known stock_declx_finalize_<v>,
+    the build is left out of the comparisons; since review 11 the source
+    line of the first frame of the program must contain the declare
+    expression: the spot check of the classifier found two programs,
+    seeds 4009560 and 4017660, whose late finalization was of temporaries
+    made by the expansion of optional objects, not reproduced without
+    optional objects, now fixed; the remaining matches have the
+    declare-expression constant of repro/asan_declare_expr_const_in_
+    aggregate_pristine_also.adb, also on the path of an exception).  An internal CHECK failure
+    of the ASan run time ("CHECK failed: sanitizer_posix_libcdep.cpp:189
+    ... sigaltstack" when a task thread ends: printed by nearly every
+    program with tasks, almost always with exit status 0; the old driver
+    ignored it unless the exit status was non-zero) is the note
+    asan_rt_check_<v> when the exit status is 0, and the failure
+    asan_rt_check_<v> (instead of rc<N>_<v>) when not;
+  - any valgrind error (Invalid read/write/free, Conditional jump, Use of
+    uninitialised value, Mismatched free) on c0: valgrind_c0:<kind>;
+  - "STORAGE_ERROR"/"erroneous memory access", "DOUBLE FINALIZE",
+    "FINALIZE of garbage", "ADJUST of garbage", "GNAT BUG" in the output of
+    any build but p0;
+  - timeout (20 s) of any build's run, non-zero exit status of any build
+    but p0 (the main procedure catches all exceptions, so this means a
+    crash);
+  - the output of every check-on build (c0, a2, ga, va, na) differs from
+    the reference a0 (mismatch_<a>_<b>, e.g. mismatch_a0_na,
+    mismatch_c0_a0), except that for the optimized builds (a2, na, c2) a
+    difference only in the Eq_Count field of the ctl lines is recorded as
+    the note known_stock_composite_eq_pure_<v> (stock GNAT marks the
+    composite record "=" pure although it calls a user "=": seed 100390,
+    repro/stock_composite_eq_pure_drops_user_eq_pristine_also.adb);
+  - no-nuke programs: "optional object is in use" in the reference (false
+    positive), the reference differs from s0 (check suppressed), the
+    reference differs from p0 (-gnatp; only compared when the reference
+    raised no Constraint_Error, since -gnatp removes the checks; the
+    "other" handlers print the exception name); the counts of
+    Adjust/Finalize and the line of a "finalize/adjust raised exception"
+    message are not compared with s0/p0 (they depend on the temporaries);
+  - a variant build rejected while the reference is not
+    (legality_differs_<v>);
+  - programs with tasks: 3 more runs of the reference, output and exit
+    status must not change (tasks_nondeterministic_<ref>);
+  - watchdog: the whole program (all builds and runs) took more than
+    --watchdog seconds (a hung build or run is killed with its process
+    group at its own timeout first: 600 s per build step, 20 s per run,
+    300 s for valgrind).
+  Program_Error and Constraint_Error by themselves are fine.
+  Differences that are legal executions, recorded as notes (stats.py
+  lists them), each found by a failing seed of review 10 and argued in
+  run.py:
+  - call_order_<v>: the outputs have the same lines in each phase, in
+    another order (two calls of the same statement that print traces,
+    evaluated in another order: RM 6.4(10), 5.2(7); seed 600658);
+  - va_order_interference (va builds of nuke programs): the outputs differ
+    only in phases where one of them reports "optional object is in use"
+    (the validity checks capture operands and fix another order of
+    evaluation; one order pins the reference before the call that releases
+    the object, the other runs the call first; seed 560189);
+  - fault_phase_skipped_<v> (s0, p0): the outputs differ only in phases
+    where a "finalize/adjust raised exception" is reported (with fault
+    injection, which Adjust/Finalize call raises depends on the number of
+    temporaries, RM 7.6(21/3); seed 570730);
+  - known_stock_double_finalize_after_fault_<v>: a DOUBLE FINALIZE that
+    follows a "finalize/adjust raised exception" in the same phase (stock
+    GNAT finalizes again the target whose old value's Finalize raised;
+    seed 550316, repro/stock_double_finalize_after_fault_pristine_also.adb);
+    or immediately followed by that message, the target being declared in
+    a block left by the exception, finalized again before the handler
+    that reports the exception runs (review 11, seed 5401498,
+    repro/stock_double_finalize_after_fault_block_pristine_also.adb).
+  - fault_truncated_p0: the p0 output equals the reference up to the
+    first phase in which either reports a "finalize/adjust raised
+    exception" (after a fault fired at another call, the -gnatp execution
+    may reach a check that the reference never reached and is then
+    erroneous, RM 11.5(26); seed 2010154);
+  - timeout_p0_after_ce: the -gnatp build does not terminate while the
+    reference raised Constraint_Error (from that check on, the -gnatp
+    execution is erroneous, RM 11.5(26); seed 1000146);
+  - known stock_aggr_finalize_<v>: ASan stack-use-after-scope in the deep
+    finalize procedure of a type, at a line with an if expression and a
+    qualified aggregate (the temporary of the aggregate, in the actions of
+    the if expression, is finalized after its storage has ended; seed
+    1008719, repro/stock_if_expr_aggregate_finalize_pristine_also.adb);
+    also when the deep finalize procedures of the enclosing types are
+    called in a chain before the frame of the source line (vrecDF <-
+    holderDF <- holderFD, with .constprop/.isra suffixes at -O2; review 11,
+    seeds 3003775 and 4011261: case ((if ... then F1 (Holder'(others =>
+    <>)) else ...)) mod 3 is, control
+    repro/stock_if_expr_aggregate_finalize_nested_pristine_also.adb, which
+    fails the same way with the pristine compiler);
+  - check_order_<v> (s0, p0; review 11, seed 3001846): the outputs differ
+    only in the name of the check of Constraint_Error lines that name the
+    same source line ("CE main 0: fz_N.adb:361 access check failed" in a0,
+    "... discriminant check failed" in s0). An unguarded statement that
+    fails two checks, one of its target and one of its source:
+    GR.Ov := (Leaf'(LH.Items (2)) with delta K => ...), GR of another
+    variant and LH.Items (2) null. The target name and the expression of an
+    assignment are evaluated in an arbitrary order (RM 5.2(7)), so either
+    check may fail first; both executions raise Constraint_Error in the
+    same statement, and the message of a language-defined check is
+    implementation defined (RM 11.4.1(10.1/4)). With the interference
+    check, the discriminant check of a variant component whose prefix may
+    change is made where the component is used, after the source
+    (Inline_Discriminant_Check); with the check suppressed (s0) or -gnatp
+    (p0) it is made before. Any other difference of the outputs is still a
+    failure (run.py same_but_check_name);
+  - known stock_elsif_declare_expr also when the Storage_Error of the
+    compiler is reported at another statement of an if statement that has
+    an elsif part with a declare expression (seeds 600496, 1006122,
+    1011844, 1013358: each compiles once the declare expressions of those
+    elsif parts are replaced by their expressions). Since review 12 the
+    scans skip comment lines: the "--R" lines left at column 0 by the
+    reject loop hid the elsif part from the forward scan (seed 7210424,
+    -gnatp; repro/crash_elsif_declare_expr_optional_gnatp.adb, pristine
+    control repro/stock_elsif_declare_expr_nested_pristine_also.adb);
+  - known_stock_short_circuit_declx_<v> (s0, p0) when the output of the
+    build stops with an unhandled Storage_Error after lines that are the
+    start of the reference, and the program has an if, elsif, exit or
+    while condition with a declare expression in the right operand of a
+    short-circuit form: stock GNAT 16.1 finalizes the constant of such a
+    declare expression after the statement even when the operand was not
+    evaluated, on an uninitialized master node (seed 7203108; the outcome
+    depends on the stack garbage, even on the length of the name of the
+    executable; repro/crash_short_circuit_declx_optional_gnatp.adb, pristine
+    control repro/stock_short_circuit_declx_finalize_pristine_also.adb,
+    which crashes with and without -gnatp). With the interference check on,
+    the condition is evaluated in a block made for the pins whose master
+    node is initialized first (run.py stock_short_circuit_declx_p0).
+  The generator also keeps the actuals of a call in a no-nuke program from
+  aliasing through formals: when a writable actual is a global or a formal
+  of the caller, the other actuals use neither (seed 570214: P2 (G), then
+  in P2 a call P1 (..., A0.V, G.V (...)) whose in out actual is G.V: a
+  true interference, reported as a false positive). And, in a subprogram
+  of a no-nuke program, a writable formal (which may denote a global: the
+  main program passes globals for in out and out formals) is not written,
+  nor passed as a writable actual, while a loop iterates over a global
+  (review 11, seeds 4001986: for E of reverse G.V loop A0 := GH.V; with
+  P2 (G.V, ...), and 4011462: for E of GN.Left.Left.L.S loop
+  A0.Left.Left := A0.Right.Right; with P2 (GN, ...): true interference, the
+  iterated block is released; gen.py param_may_alias_frozen). Nuke
+  programs are generated as before.
+  What changed with the speed-up: the c0-vs-a0 comparison and the checks
+  on the c0 output are made for the c0 programs only (every 5th seed and
+  the failing seeds, about 21% of the programs, instead of all); the
+  comparisons of a2/ga/va/na/s0/p0 are made against a0 instead of c0
+  (a0 = c0 is itself checked where both exist); the fractions of the
+  rotation variants changed as listed under Profiles.
+  The generator gives the scalar (Integer) locals an initial value (seeds
+  100140, 100557 were reads of an uninitialised Integer local: a bounded
+  error that valgrind reports and whose value differs between builds).
+
+results.jsonl fields: status (built/FAIL/compile_error/compiler_crash/
+known_stock_crash/reject_unremovable/build_fail_noerr/enospc/driver_error),
+nuke, rejects {class: n}, rebuilds, ref (reference build), planned
+(variants of the profile for this seed), built, build_fail, btime,
+in_use / in_use_c2 (interference detected), ce, fail [classes], notes,
+known, features, profile, valgrind, tm {phase: seconds} (gen, reject_loop =
+the failed compiles of the reject loop, build_<v> = all compile/bind/link
+steps of a variant, run_<v>, valgrind_c0, task_reruns, keep), wall (seconds
+for the whole program), t_start, jobs, suspended_s (host suspended while the
+program ran: such programs are left out of the rates in stats.py).
+
+Other tools
+  triage.py OUT...   attributes kept failing cases to the repro/ buckets
+  reduce.py IN.adb IN.json PRED.sh OUTDIR   (PRED.sh: exit 0 = still failing;
+                     red/p*.sh are the predicates used for the findings)
+
+Review 9 extensions (templates catalogue; each has a feature name in
+results.jsonl, see stats.py "feature coverage")
+  declx_*        declare expressions with constants of optional types
+                 (alone, chained, with a call, inside an aggregate)
+  fpread_*       a by-copy read of a part of an optional and a call in the
+                 same expression (review 8 FP3)
+  target_name_call  X.K := (@ + F) on a part of an optional
+  target_name_index  X.V (I) := (@ + F) mod 1000 on an element of an
+                 optional vector, the index possibly a call (NukeIdx in nuke
+                 programs; review 11, item 2)
+  cond_then_call a read in the left operand of a short circuit, a call
+                 (possibly a nuke) in the right one
+  contract_call  Pre, Post and Dynamic_Predicate on optional objects
+                 (checked in the ga builds)
+  generic_outside_optional  a generic instance whose body uses a global
+                 optional (G_Use; with a nuke actual in nuke programs)
+  tasks_protected  (1 program in 5, separate random draw) a protected
+                 object that holds an optional, a task type that updates it
+                 through protected calls and a rendezvous, a nuke from the
+                 task in nuke programs
+  multi_unit, lib_*  (1 program in 3, separate random draw) a library
+                 package Fz_N_Lib with its own optional type and object,
+                 used by the main program through reads, read-only calls,
+                 replacements and, in nuke programs, a call that replaces
+                 the object whose part is read; since step 3.4 (lib_5 ..
+                 lib_7) also null inclusions of types of other units: a
+                 record type of the library package used with null or in
+                 the client and compared with a value of the type (mixed
+                 equality), null or String in the profiles of the library
+                 package (results, in out formals) and in the client
+                 (copies, equality, concatenation)
+  The ThreadSanitizer/helgrind check of the run time is not done by the
+  fuzzer: see tools/stress-rt.sh.
+
+Phase 4 extensions (attribute Move, AI22-0164-3)
+  move_asg, move_self  X := Y'Move (Y an optional object or component),
+                 X := X'Move
+  move_aggregate Node'(..., L/Left/Right => Y'Move) assigned to a node or
+                 an optional node
+  move_actual    a procedure call with Y'Move for a formal of mode in
+  move_decl      a block declaring a local initialized with Y'Move
+  move_cond      X := (if C then Y'Move else null / Z'Move)
+  move_rotate    M : T := Y'Move; Y := X'Move; X := M'Move (a rotation)
+  move_iterated  (nuke programs) a loop over the elements of an optional
+                 vector Y that moves Y into a local at its first iteration:
+                 the block is pinned by the loop, so the move raises
+                 Program_Error before anything changes (Y keeps its block,
+                 the local stays null; a handler around the loop prints
+                 both); then Y is moved into the local and back
+  move_return    return Y'Move in a function returning an optional type
+  The moved root (and, in a no-nuke program, every global and formal when
+  it is a global or a formal, which may denote it) is used nowhere else in
+  the statement (ctx.avoid_roots): a read of the moved object in the same
+  statement would raise Constraint_Error with the check on and read a null
+  pointer with -gnatp, an oracle difference that is not a defect. A move
+  writes its prefix, so the source is chosen as a writable path (globals
+  only where globals may be written; not a root iterated by an enclosing
+  loop in a no-nuke program; not a component of a variant). No oracle
+  change: the moves of a statement are evaluated in an order fixed by the
+  front end (a move in an aggregate is made before the aggregate), the
+  same in every build.
+  Nuke programs: the nukes also move globals and parts of globals into
+  sinks (GSH, GST, GSL, GSV, not otherwise used): called while a reference
+  into the moved block is live (victims, loops over parts, ...), the move
+  raises Program_Error "optional object is in use" before anything changes
+  (the source keeps its block, the sink is unchanged), in every build with
+  the check. (Step 3.4 had let such a move succeed, the pin staying with
+  the block; that relaxation was reverted.)
+
+Null inclusions in generic units, of private and tagged types
+  genopt_*       a generic package G_Opt (type E is private) declaring a
+                 recursive record Cell with "V : null or E; Next : null or
+                 Cell" and a subtype Opt_Cell (for "use type"), with Push
+                 (an aggregate with a move), Image (calls of the formal
+                 function Img), Rev (in place, by moves) and Count; it is
+                 instantiated with Leaf (controlled in ctl programs), with
+                 Ada.Strings.Unbounded.Unbounded_String (a private type of
+                 another unit) and in ctl programs with Pay.Ctl (a tagged
+                 controlled type). Statements (main only): push, reverse,
+                 trace, clear, and "OLeaf := GOL.V" / "GOL.V := OLeaf"
+                 (null or E in the instance for Leaf is OLeaf).
+
+History of the runs of review 8 (tools/review8/fuzz, honest notes)
+  results/        seeds 1000-1199 (+1196, 1200.. as time allowed): all builds
+                  (c0, c2, a0, a2 for every 4th seed, s0, p0 for no-nuke)
+  results_o0/     seeds 3000-3969: -O0 builds only (--o0-only)
+  results_known/  seeds 6000-6059: no-nuke, --allow-known, -O0 only
+  results_cond/   seeds 7000-7299: nuke programs, -O0 only, after adding the
+                  intf_cond_operand templates
+  The generator changed once during results_o0 (around seed 3245): in
+  no-nuke programs the body of a "for E of X..." loop no longer writes the
+  root X (before, the main body could assign the iterated object directly,
+  which is real interference: seed 3152 is such a true positive). Seeds
+  replayed now use the current generator.
+
+Findings: see repro/*.adb (header of each file: command, actual, expected).
+
+Finding of review 11, fixed (gigi): repro/o2_variant_fat_bounds_hoist.adb
+  (seeds 3003887 and 6000105): at -O2, GCC's loop invariant motion moved the
+  loads of the bounds of the fat pointer of an optional unconstrained array
+  in a variant part (GR.Vv._p) above the test of the discriminant, a load
+  that gigi marked as not trapping; for another variant the bounds pointer
+  is whatever the storage holds (0) and the program faulted. See the header
+  of the file.
+
+results_cond (seeds 7000-7299, nuke, -O0 c0 + ASan a0, valgrind on failures):
+  300 generated, 293 built, 203 contain an intf_cond_operand statement;
+  39 programs hit the conditional-operand blocker with the check on
+  (38 null-pointer SIGSEGV -> Storage_Error, 1 ASan heap-buffer-overflow;
+  all 39 confirmed by valgrind "Invalid read" at the template line);
+  triage.py buckets them as COND_OPERAND. The earlier campaigns (about
+  1,400 programs) had no such template and never hit this class.

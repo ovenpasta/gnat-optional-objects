@@ -1,0 +1,108 @@
+From 5b242ddc3f6bff70f4ed6d2fec001cc4be2f645a Mon Sep 17 00:00:00 2001
+From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
+Date: Fri, 4 Dec 2026 14:12:21 +0100
+Subject: [PATCH 07/58] Ada: optional objects, abort deferral and case
+ selectors (phase 3.1)
+
+GNAT extension, AI22-0152-1 (optional objects).
+
+- The exchange of pointers that completes an assignment to an optional
+  object is done with abort deferred (RM 9.8(11)), so that an abort never
+  leaves the value owned by two objects.
+- A case statement whose selecting expression is an optional object is
+  rejected ("not yet supported"); with -gnatX0 it was taken as a general
+  case statement, and the choice null made the pattern analysis recurse
+  until the stack overflowed.
+- A selected component whose prefix denotes a wrapper type (not an
+  object) is not rewritten as a dereference.
+---
+ gcc/ada/optional_objects.adb | 16 +++++++++++++---
+ gcc/ada/sem_ch4.adb          |  1 +
+ gcc/ada/sem_ch5.adb          | 12 +++++++++++-
+ 3 files changed, 25 insertions(+), 4 deletions(-)
+
+diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
+index 6011b1080..f1837c61f 100644
+--- a/gcc/ada/optional_objects.adb
++++ b/gcc/ada/optional_objects.adb
+@@ -38,6 +38,7 @@ with Nmake;          use Nmake;
+ with Opt;            use Opt;
+ with Restrict;       use Restrict;
+ with Rident;         use Rident;
++with Rtsfind;        use Rtsfind;
+ with Sem;            use Sem;
+ with Sem_Aux;        use Sem_Aux;
+ with Sem_Ch8;        use Sem_Ch8;
+@@ -615,7 +616,9 @@ package body Optional_Objects is
+       --  component of a wrapper.
+ 
+       function Swap (Src : Node_Id; Old_Id : Entity_Id) return List_Id;
+-      --  Build the statements Lhs._p := Src._p; Src._p := Old_Id;
++      --  Build the statements Lhs._p := Src._p; Src._p := Old_Id; with abort
++      --  deferred (RM 9.8(11)), so that an abort never leaves the value
++      --  owned by both objects. Nothing in between can raise an exception.
+ 
+       ------------
+       -- Assign --
+@@ -635,14 +638,21 @@ package body Optional_Objects is
+       ----------
+ 
+       function Swap (Src : Node_Id; Old_Id : Entity_Id) return List_Id is
+-      begin
+-         return New_List (
++         Stmts : constant List_Id := New_List (
+            Assign
+              (Make_Component_Ref (New_Copy_Tree (Lhs)),
+               Make_Component_Ref (New_Copy_Tree (Src))),
+            Assign
+              (Make_Component_Ref (New_Copy_Tree (Src)),
+               New_Occurrence_Of (Old_Id, Loc)));
++
++      begin
++         if Abort_Allowed then
++            Prepend_To (Stmts, Build_Runtime_Call (Loc, RE_Abort_Defer));
++            Append_To (Stmts, Build_Runtime_Call (Loc, RE_Abort_Undefer));
++         end if;
++
++         return Stmts;
+       end Swap;
+ 
+       --  Local variables
+diff --git a/gcc/ada/sem_ch4.adb b/gcc/ada/sem_ch4.adb
+index 81f59b5ce..337b79889 100644
+--- a/gcc/ada/sem_ch4.adb
++++ b/gcc/ada/sem_ch4.adb
+@@ -5438,6 +5438,7 @@ package body Sem_Ch4 is
+ 
+       if Is_Optional_Wrapper (Prefix_Type)
+         and then Chars (Sel) /= Wrapper_Component_Name
++        and then not (Is_Entity_Name (Pref) and then Is_Type (Entity (Pref)))
+       then
+          Rewrite_Optional_Prefix (Pref);
+          Prefix_Type := Etype (Pref);
+diff --git a/gcc/ada/sem_ch5.adb b/gcc/ada/sem_ch5.adb
+index 56c376724..12b71d1f3 100644
+--- a/gcc/ada/sem_ch5.adb
++++ b/gcc/ada/sem_ch5.adb
+@@ -1615,7 +1615,17 @@ package body Sem_Ch5 is
+          Resolve (Exp, Etype (Exp));
+          Exp_Type := Etype (Exp);
+          Is_General_Case_Statement := True;
+-         if not (Is_Record_Type (Exp_Type) or Is_Array_Type (Exp_Type)) then
++
++         --  GNAT extension (AI22-0152-1): null as a case choice is not
++         --  supported yet, nor are patterns for the designated value.
++
++         if Is_Optional_Wrapper (Exp_Type) then
++            Error_Msg_N
++              ("case on an optional object is not yet supported", Exp);
++            return;
++
++         elsif not (Is_Record_Type (Exp_Type) or Is_Array_Type (Exp_Type))
++         then
+             Error_Msg_N
+               ("selecting expression of general case statement " &
+                "must be a record or an array",
+-- 
+2.47.3
+

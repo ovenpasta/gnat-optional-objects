@@ -1,0 +1,26 @@
+# LeakSanitizer suppressions for VALGRIND-TASKING (tools/run-tests-fast.sh),
+# the counterpart of tools/valgrind-tasking-allow.txt: used (together with
+# lsan-common.supp) for the second run of a tasking case, where LSan has no
+# roots and so reports every heap block still allocated at exit. A block is
+# accepted if one of the frames of its allocation stack matches.
+#
+# Function names are the linker names of the Ada subprograms (as printed in
+# the LSan stack traces); ^ and $ anchor the match.
+#
+# Environment task control block and related tables
+# (valgrind: system\.tasking\.initialize \(s-taskin\.adb:)
+leak:^system__tasking__initialize$
+# Timer server task of asynchronous select statements with a delay,
+# created by the elaboration of System.Tasking.Async_Delays
+# (valgrind: system\.tasking\.async_delays'Elab_Body \(s-taasde\.adb:)
+leak:^system__tasking__async_delays___elabb$
+# Tables of the pins of the tasks and the global lock of the interference
+# check (System.Optional_Pins in the shared mode), never freed
+# (valgrind: system(\.|__)optional_pins(\.|__)switch_to_shared / claim /
+# alloc_table): the global area and the tables, allocated when the program
+# switches to the shared mode or when a task claims a table
+leak:^system__optional_pins__switch_to_shared$
+leak:^system__optional_pins__choose_shared$
+leak:^system__optional_pins__alloc_table$
+leak:^system__optional_pins__new_table$
+leak:^system__optional_pins__claim$
