@@ -1,4 +1,4 @@
-From ad34a956d9ff45fa1127c5ae2adcf9af85ede9e0 Mon Sep 17 00:00:00 2001
+From 6bd58d73134f2ff7fbade7bd4d23f8b34aa38863 Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Tue, 8 Dec 2026 12:25:22 +0100
 Subject: [PATCH 52/58] Optional objects: release built optional parts when an
@@ -20,7 +20,7 @@ as with the unpatched compiler in every position.
  2 files changed, 223 insertions(+), 8 deletions(-)
 
 diff --git a/gcc/ada/exp_aggr.adb b/gcc/ada/exp_aggr.adb
-index 58410a675..c0c30f13f 100644
+index 58410a6756..c0c30f13fc 100644
 --- a/gcc/ada/exp_aggr.adb
 +++ b/gcc/ada/exp_aggr.adb
 @@ -3727,22 +3727,236 @@ package body Exp_Aggr is
@@ -266,7 +266,7 @@ index 58410a675..c0c30f13f 100644
              Insert_Actions (N, Stmts);
           end if;
 diff --git a/gcc/ada/optional_objects.ads b/gcc/ada/optional_objects.ads
-index 17abf442c..f4d88ca55 100644
+index 17abf442c3..f4d88ca550 100644
 --- a/gcc/ada/optional_objects.ads
 +++ b/gcc/ada/optional_objects.ads
 @@ -586,9 +586,10 @@ package Optional_Objects is

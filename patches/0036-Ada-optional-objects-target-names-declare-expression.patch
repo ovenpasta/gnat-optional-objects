@@ -1,4 +1,4 @@
-From bd5441f82400facc24ca64e9d50f034530b669df Mon Sep 17 00:00:00 2001
+From 69f341ab03beaf6c3cb897ae9a04ebd75c9cda86 Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Sat, 5 Dec 2026 23:04:13 +0100
 Subject: [PATCH 36/58] Ada: optional objects, target names, declare
@@ -23,7 +23,7 @@ by Sinput.Sloc_Range could loop on rewritten nodes).
  2 files changed, 63 insertions(+), 9 deletions(-)
 
 diff --git a/gcc/ada/exp_ch5.adb b/gcc/ada/exp_ch5.adb
-index 64d3ab084..2bb08dfd9 100644
+index 64d3ab0847..2bb08dfd94 100644
 --- a/gcc/ada/exp_ch5.adb
 +++ b/gcc/ada/exp_ch5.adb
 @@ -2315,11 +2315,23 @@ package body Exp_Ch5 is
@@ -56,7 +56,7 @@ index 64d3ab084..2bb08dfd9 100644
           --  GNAT extension (AI22-0152-1): if the left-hand side goes through
           --  the dereference of an optional object, which the right-hand side
 diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
-index 272cf2674..e538d0355 100644
+index 272cf26740..e538d03555 100644
 --- a/gcc/ada/optional_objects.adb
 +++ b/gcc/ada/optional_objects.adb
 @@ -4943,7 +4943,6 @@ package body Optional_Objects is

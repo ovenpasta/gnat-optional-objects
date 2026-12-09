@@ -10,7 +10,7 @@
 --  Build: gnatmake -gnatX0 slot_map.adb (also -O2, -gnatp: same output;
 --  valgrind-clean).
 --
---  Friction met while writing it (compiler at 3c180e53c):
+--  Friction met while writing it (compiler at 02fdb01b4):
 --
 --  1. "if First = H then" with First : null or Handle and H : Handle
 --     -> error: invalid operand types for operator "="

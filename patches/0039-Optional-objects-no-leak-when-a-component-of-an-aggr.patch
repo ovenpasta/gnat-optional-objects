@@ -1,4 +1,4 @@
-From 07bfca67e1176e4c8d5d282c70917d111e17e31b Mon Sep 17 00:00:00 2001
+From d9326835d720a75ffabe2146294856861ef5b315 Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Sun, 6 Dec 2026 00:20:05 +0100
 Subject: [PATCH 39/58] Optional objects: no leak when a component of an
@@ -23,7 +23,7 @@ Subject: [PATCH 39/58] Optional objects: no leak when a component of an
  4 files changed, 421 insertions(+), 5 deletions(-)
 
 diff --git a/gcc/ada/exp_ch4.adb b/gcc/ada/exp_ch4.adb
-index 8e16bd321..6c9cbe77b 100644
+index 8e16bd3214..6c9cbe77bf 100644
 --- a/gcc/ada/exp_ch4.adb
 +++ b/gcc/ada/exp_ch4.adb
 @@ -4555,6 +4555,14 @@ package body Exp_Ch4 is
@@ -42,7 +42,7 @@ index 8e16bd321..6c9cbe77b 100644
        --  enabled, except when it's an object declaration at library level.
  
 diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
-index 8c6eccbe1..845778e58 100644
+index 8c6eccbe13..845778e585 100644
 --- a/gcc/ada/optional_objects.adb
 +++ b/gcc/ada/optional_objects.adb
 @@ -1856,11 +1856,23 @@ package body Optional_Objects is
@@ -456,7 +456,7 @@ index 8c6eccbe1..845778e58 100644
     -- Source_May_Be_Owned --
     -------------------------
 diff --git a/gcc/ada/optional_objects.ads b/gcc/ada/optional_objects.ads
-index 141a11aaa..6a07fd9da 100644
+index 141a11aaa7..6a07fd9dab 100644
 --- a/gcc/ada/optional_objects.ads
 +++ b/gcc/ada/optional_objects.ads
 @@ -283,6 +283,17 @@ package Optional_Objects is
@@ -494,7 +494,7 @@ index 141a11aaa..6a07fd9da 100644
     --  N is an assignment statement whose target is of a type with optional
     --  subcomponents. Return True if its source may lie in storage owned by
 diff --git a/gcc/ada/sem_ch4.adb b/gcc/ada/sem_ch4.adb
-index e81123b57..7267b992a 100644
+index e81123b57f..7267b992a3 100644
 --- a/gcc/ada/sem_ch4.adb
 +++ b/gcc/ada/sem_ch4.adb
 @@ -3536,6 +3536,15 @@ package body Sem_Ch4 is

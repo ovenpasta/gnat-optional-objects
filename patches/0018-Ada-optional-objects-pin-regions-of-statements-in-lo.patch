@@ -1,4 +1,4 @@
-From 611bfb4782586d7843bae6baa0efea497b68d51f Mon Sep 17 00:00:00 2001
+From 6c5f4e04cf99d59bbd2ba1fbcac2c6d2b098bb49 Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Fri, 4 Dec 2026 19:57:25 +0100
 Subject: [PATCH 18/58] Ada: optional objects, pin regions of statements in
@@ -17,7 +17,7 @@ or loop statement whose identifier denotes the scope.
  1 file changed, 28 insertions(+), 17 deletions(-)
 
 diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
-index 5981985ae..744dd0bad 100644
+index 5981985aea..744dd0bada 100644
 --- a/gcc/ada/optional_objects.adb
 +++ b/gcc/ada/optional_objects.adb
 @@ -2417,36 +2417,47 @@ package body Optional_Objects is

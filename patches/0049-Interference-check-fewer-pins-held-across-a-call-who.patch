@@ -1,4 +1,4 @@
-From d5afdd0c41bee9a0633870fdfcaaa3ea94451794 Mon Sep 17 00:00:00 2001
+From 2df18d77577ce5006d90abbfe4a152ba95bc716c Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Mon, 7 Dec 2026 20:59:39 +0100
 Subject: [PATCH 49/58] Interference check: fewer pins held across a call whose
@@ -28,7 +28,7 @@ Test: opt_pin_fp_alloc_result.
  1 file changed, 147 insertions(+), 1 deletion(-)
 
 diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
-index a1aadd739..1d784892d 100644
+index a1aadd739d..1d784892d9 100644
 --- a/gcc/ada/optional_objects.adb
 +++ b/gcc/ada/optional_objects.adb
 @@ -1048,6 +1048,13 @@ package body Optional_Objects is

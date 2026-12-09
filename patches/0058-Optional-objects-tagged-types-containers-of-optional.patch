@@ -1,4 +1,4 @@
-From 6af1c799c3cc26be9d9ccc3b8b3a28dbdb2b8cb2 Mon Sep 17 00:00:00 2001
+From 7609cafedd18e5060424474c1e28bed496729be3 Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Tue, 8 Dec 2026 19:08:01 +0100
 Subject: [PATCH 58/58] Optional objects: tagged types, containers of optionals
@@ -30,7 +30,7 @@ the processing of null inclusions in generic units.
  3 files changed, 47 insertions(+), 13 deletions(-)
 
 diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
-index 701014b98..d38beaa64 100644
+index 701014b988..d38beaa64e 100644
 --- a/gcc/ada/optional_objects.adb
 +++ b/gcc/ada/optional_objects.adb
 @@ -2976,8 +2976,16 @@ package body Optional_Objects is
@@ -62,7 +62,7 @@ index 701014b98..d38beaa64 100644
                 Ent : Entity_Id;
                 P   : Node_Id := Parent (Decl);
 diff --git a/gcc/ada/optional_objects.ads b/gcc/ada/optional_objects.ads
-index e1b736ec9..0af4db907 100644
+index e1b736ec9b..0af4db907b 100644
 --- a/gcc/ada/optional_objects.ads
 +++ b/gcc/ada/optional_objects.ads
 @@ -73,9 +73,20 @@
@@ -119,7 +119,7 @@ index e1b736ec9..0af4db907 100644
     procedure Make_Null_Inclusion
       (Ind      : Node_Id;
 diff --git a/gcc/ada/sem_ch4.adb b/gcc/ada/sem_ch4.adb
-index f69e3bf2b..984dac853 100644
+index f69e3bf2b6..984dac8537 100644
 --- a/gcc/ada/sem_ch4.adb
 +++ b/gcc/ada/sem_ch4.adb
 @@ -5452,7 +5452,19 @@ package body Sem_Ch4 is

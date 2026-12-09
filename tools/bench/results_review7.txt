@@ -1,4 +1,4 @@
-review7 batch (HEAD 964a84267), before = 64954189e, -O2, median of 3, load average about 9 on 16 CPUs (wall times are indicative)
+review7 batch (HEAD 964a84267), before = 28aede6a4, -O2, median of 3, load average about 9 on 16 CPUs (wall times are indicative)
 tree, N=1000000, median of 3, sequential
 head   tree         insert 0.415 sum x10 0.314 copy 0.094 release 0.077 | peak 62.8 MB | checksum 5371298062311360 
 before tree         insert 0.930 sum x10 0.974 copy 0.094 release 0.094 | peak 62.8 MB | checksum 5371298062311360 

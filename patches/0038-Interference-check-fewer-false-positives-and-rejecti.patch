@@ -1,4 +1,4 @@
-From 3a3f6878bf44cb25d99303a1201423da60580a81 Mon Sep 17 00:00:00 2001
+From 4bdaaa475989947c4199a4d898ebaca4d7f0f37d Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Sun, 6 Dec 2026 00:02:59 +0100
 Subject: [PATCH 38/58] Interference check: fewer false positives and
@@ -35,7 +35,7 @@ Verifier (Verify_Pins):
  3 files changed, 866 insertions(+), 158 deletions(-)
 
 diff --git a/gcc/ada/exp_ch4.adb b/gcc/ada/exp_ch4.adb
-index e4c22a6ea..8e16bd321 100644
+index e4c22a6ea2..8e16bd3214 100644
 --- a/gcc/ada/exp_ch4.adb
 +++ b/gcc/ada/exp_ch4.adb
 @@ -5785,6 +5785,13 @@ package body Exp_Ch4 is
@@ -53,7 +53,7 @@ index e4c22a6ea..8e16bd321 100644
        --  rewrite the node with its expression since we don't need the actions
        --  and the specification of this node does not allow a null action list.
 diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
-index e538d0355..8c6eccbe1 100644
+index e538d03555..8c6eccbe13 100644
 --- a/gcc/ada/optional_objects.adb
 +++ b/gcc/ada/optional_objects.adb
 @@ -299,8 +299,8 @@ package body Optional_Objects is
@@ -1339,7 +1339,7 @@ index e538d0355..8c6eccbe1 100644
                          when V_E5               => "elided E5 (sequenced)",
                          when V_Null_Check       => "elided null check",
 diff --git a/gcc/ada/optional_objects.ads b/gcc/ada/optional_objects.ads
-index 56a770d2d..141a11aaa 100644
+index 56a770d2d1..141a11aaa7 100644
 --- a/gcc/ada/optional_objects.ads
 +++ b/gcc/ada/optional_objects.ads
 @@ -272,6 +272,17 @@ package Optional_Objects is

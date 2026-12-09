@@ -1,4 +1,4 @@
-From bf086054cbd34273fbbf8ac3a37d3d553f4c3c12 Mon Sep 17 00:00:00 2001
+From 58b4b55414a3f6d196d9fe6e585005306fd0a84f Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Fri, 4 Dec 2026 18:51:04 +0100
 Subject: [PATCH 16/58] Ada: optional objects, interference check, elisions and
@@ -25,7 +25,7 @@ GNAT extension, AI22-0152-1 (optional objects).
  2 files changed, 269 insertions(+), 40 deletions(-)
 
 diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
-index bc0148e26..4b836f1a9 100644
+index bc0148e263..4b836f1a92 100644
 --- a/gcc/ada/optional_objects.adb
 +++ b/gcc/ada/optional_objects.adb
 @@ -247,6 +247,11 @@ package body Optional_Objects is
@@ -452,7 +452,7 @@ index bc0148e26..4b836f1a9 100644
     -- Source_May_Be_Owned --
     -------------------------
 diff --git a/gcc/ada/optional_objects.ads b/gcc/ada/optional_objects.ads
-index cf3ae606b..9ba2f7354 100644
+index cf3ae606b5..9ba2f73541 100644
 --- a/gcc/ada/optional_objects.ads
 +++ b/gcc/ada/optional_objects.ads
 @@ -393,8 +393,9 @@ package Optional_Objects is

@@ -1,4 +1,4 @@
-From f52eaca3b483268d5ce0797468d3897b347d3ecd Mon Sep 17 00:00:00 2001
+From 0e59161f317b713d8bc8397fddf81caa4366ca67 Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Tue, 8 Dec 2026 00:59:38 +0100
 Subject: [PATCH 50/58] Interference check: pins of a copy into the temporary
@@ -26,7 +26,7 @@ Tests: opt_pin_fp_aggregate_copy, opt_pin_fp_alloc_rename (case 3).
  1 file changed, 166 insertions(+), 12 deletions(-)
 
 diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
-index 1d784892d..efb05d15a 100644
+index 1d784892d9..efb05d15aa 100644
 --- a/gcc/ada/optional_objects.adb
 +++ b/gcc/ada/optional_objects.adb
 @@ -11544,6 +11544,21 @@ package body Optional_Objects is

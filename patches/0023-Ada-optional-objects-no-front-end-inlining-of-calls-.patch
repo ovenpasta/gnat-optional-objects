@@ -1,4 +1,4 @@
-From 915331f3cd34d0696be0f2897de74bd4c30452da Mon Sep 17 00:00:00 2001
+From 78eeadc973a7c4796f152120414ef78936e666c2 Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Fri, 4 Dec 2026 20:46:37 +0100
 Subject: [PATCH 23/58] Ada: optional objects, no front-end inlining of calls
@@ -20,7 +20,7 @@ Exp_Ch6.Expand_Call); back-end inlining is not affected.
  3 files changed, 69 insertions(+)
 
 diff --git a/gcc/ada/exp_ch6.adb b/gcc/ada/exp_ch6.adb
-index f206484f8..d6dec6605 100644
+index f206484f85..d6dec6605a 100644
 --- a/gcc/ada/exp_ch6.adb
 +++ b/gcc/ada/exp_ch6.adb
 @@ -5634,6 +5634,16 @@ package body Exp_Ch6 is
@@ -50,7 +50,7 @@ index f206484f8..d6dec6605 100644
              Expand_Inlined_Call (Call_Node, Subp, Orig_Subp);
  
 diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
-index d24d55cef..5f5732255 100644
+index d24d55cef9..5f57322557 100644
 --- a/gcc/ada/optional_objects.adb
 +++ b/gcc/ada/optional_objects.adb
 @@ -3538,6 +3538,52 @@ package body Optional_Objects is
@@ -107,7 +107,7 @@ index d24d55cef..5f5732255 100644
     -- Insert_Owned_Release_Checks --
     ---------------------------------
 diff --git a/gcc/ada/optional_objects.ads b/gcc/ada/optional_objects.ads
-index 910c23ca9..066de78d8 100644
+index 910c23ca9b..066de78d8d 100644
 --- a/gcc/ada/optional_objects.ads
 +++ b/gcc/ada/optional_objects.ads
 @@ -332,6 +332,17 @@ package Optional_Objects is

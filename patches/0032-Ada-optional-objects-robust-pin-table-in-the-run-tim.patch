@@ -1,4 +1,4 @@
-From 415643e21b9ebb96999c6275eb73a7ec52f8a445 Mon Sep 17 00:00:00 2001
+From 7603a13ce041add0b0799931cbd29388f314da9b Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Sat, 5 Dec 2026 18:18:46 +0100
 Subject: [PATCH 32/58] Ada: optional objects, robust pin table in the run time
@@ -24,7 +24,7 @@ Pins_In_Use (B5).
  3 files changed, 671 insertions(+), 138 deletions(-)
 
 diff --git a/gcc/ada/libgnarl/s-tasini.adb b/gcc/ada/libgnarl/s-tasini.adb
-index 19fefc410..4cc9b8dd7 100644
+index 19fefc4102..4cc9b8dd7f 100644
 --- a/gcc/ada/libgnarl/s-tasini.adb
 +++ b/gcc/ada/libgnarl/s-tasini.adb
 @@ -123,6 +123,16 @@ package body System.Tasking.Initialization is
@@ -56,7 +56,7 @@ index 19fefc410..4cc9b8dd7 100644
  
     ---------------------------
 diff --git a/gcc/ada/libgnat/s-optpin.adb b/gcc/ada/libgnat/s-optpin.adb
-index e226f6c7d..8fceb26d6 100644
+index e226f6c7d6..8fceb26d68 100644
 --- a/gcc/ada/libgnat/s-optpin.adb
 +++ b/gcc/ada/libgnat/s-optpin.adb
 @@ -147,28 +147,135 @@ package body System.Optional_Pins is
@@ -1061,7 +1061,7 @@ index e226f6c7d..8fceb26d6 100644
           end;
        end if;
 diff --git a/gcc/ada/libgnat/s-optpin.ads b/gcc/ada/libgnat/s-optpin.ads
-index 36541a03c..2344abd4d 100644
+index 36541a03c2..2344abd4d8 100644
 --- a/gcc/ada/libgnat/s-optpin.ads
 +++ b/gcc/ada/libgnat/s-optpin.ads
 @@ -49,7 +49,13 @@

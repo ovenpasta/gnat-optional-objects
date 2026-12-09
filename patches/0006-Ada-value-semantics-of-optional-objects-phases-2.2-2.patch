@@ -1,4 +1,4 @@
-From 7ddd1ce334e408cdf9f91b8d75fab0894d8b8a6f Mon Sep 17 00:00:00 2001
+From 175ce4cb7e39d0a0ab2bd87faaac50b0f2a85153 Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Fri, 4 Dec 2026 14:08:25 +0100
 Subject: [PATCH 06/58] Ada: value semantics of optional objects (phases 2.2,
@@ -79,7 +79,7 @@ without access types or unchecked conversions.
  19 files changed, 1342 insertions(+), 86 deletions(-)
 
 diff --git a/gcc/ada/einfo.ads b/gcc/ada/einfo.ads
-index bd4ec488a..315e5a21b 100644
+index bd4ec488a9..315e5a21bc 100644
 --- a/gcc/ada/einfo.ads
 +++ b/gcc/ada/einfo.ads
 @@ -3142,12 +3142,13 @@ package Einfo is
@@ -127,7 +127,7 @@ index bd4ec488a..315e5a21b 100644
     --    Partial_View_Has_Unknown_Discr
     --    Size_Depends_On_Discriminant
 diff --git a/gcc/ada/errout.adb b/gcc/ada/errout.adb
-index cce0e8952..92342bdeb 100644
+index cce0e89524..92342bdeb1 100644
 --- a/gcc/ada/errout.adb
 +++ b/gcc/ada/errout.adb
 @@ -4442,11 +4442,21 @@ package body Errout is
@@ -154,7 +154,7 @@ index cce0e8952..92342bdeb 100644
                or else Ekind (Ent) = E_Anonymous_Access_Subprogram_Type
                or else Is_Access_Protected_Subprogram_Type (Ent)
 diff --git a/gcc/ada/exp_aggr.adb b/gcc/ada/exp_aggr.adb
-index 82afcaaa0..d83ffa5d4 100644
+index 82afcaaa0e..d83ffa5d4f 100644
 --- a/gcc/ada/exp_aggr.adb
 +++ b/gcc/ada/exp_aggr.adb
 @@ -33,6 +33,7 @@ with Elists;         use Elists;
@@ -214,7 +214,7 @@ index 82afcaaa0..d83ffa5d4 100644
     end Convert_Aggr_In_Allocator;
  
 diff --git a/gcc/ada/exp_ch4.adb b/gcc/ada/exp_ch4.adb
-index c3d996a97..8080a5480 100644
+index c3d996a97d..8080a5480e 100644
 --- a/gcc/ada/exp_ch4.adb
 +++ b/gcc/ada/exp_ch4.adb
 @@ -51,6 +51,7 @@ with Namet;          use Namet;
@@ -257,7 +257,7 @@ index c3d996a97..8080a5480 100644
        --  that has conditional tests of the discriminant value(s), and hence
        --  violates the No_Implicit_Conditionals restriction.
 diff --git a/gcc/ada/exp_ch5.adb b/gcc/ada/exp_ch5.adb
-index d08c8c4a5..ba68756e3 100644
+index d08c8c4a59..ba68756e3d 100644
 --- a/gcc/ada/exp_ch5.adb
 +++ b/gcc/ada/exp_ch5.adb
 @@ -45,6 +45,7 @@ with Namet;          use Namet;
@@ -291,7 +291,7 @@ index d08c8c4a5..ba68756e3 100644
  
        --  Rewrite an assignment to X'Priority into a run-time call
 diff --git a/gcc/ada/gen_il-fields.ads b/gcc/ada/gen_il-fields.ads
-index 614e8568a..13dddf385 100644
+index 614e8568ad..13dddf3858 100644
 --- a/gcc/ada/gen_il-fields.ads
 +++ b/gcc/ada/gen_il-fields.ads
 @@ -860,6 +860,7 @@ package Gen_IL.Fields is
@@ -303,7 +303,7 @@ index 614e8568a..13dddf385 100644
        Original_Access_Type,
        Original_Array_Type,
 diff --git a/gcc/ada/gen_il-gen-gen_entities.adb b/gcc/ada/gen_il-gen-gen_entities.adb
-index ce3a409a1..2f2efd9ec 100644
+index ce3a409a14..2f2efd9ec5 100644
 --- a/gcc/ada/gen_il-gen-gen_entities.adb
 +++ b/gcc/ada/gen_il-gen-gen_entities.adb
 @@ -529,6 +529,7 @@ begin -- Gen_IL.Gen.Gen_Entities
@@ -315,7 +315,7 @@ index ce3a409a1..2f2efd9ec 100644
          Sm (Partial_View_Has_Unknown_Discr, Flag),
          Sm (Related_Expression, Node_Id),
 diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
-index 334e2e013..6011b1080 100644
+index 334e2e0132..6011b10809 100644
 --- a/gcc/ada/optional_objects.adb
 +++ b/gcc/ada/optional_objects.adb
 @@ -27,6 +27,7 @@ with Atree;          use Atree;
@@ -1516,7 +1516,7 @@ index 334e2e013..6011b1080 100644
 +
  end Optional_Objects;
 diff --git a/gcc/ada/optional_objects.ads b/gcc/ada/optional_objects.ads
-index 6ac91ea5d..39d668199 100644
+index 6ac91ea5db..39d6681999 100644
 --- a/gcc/ada/optional_objects.ads
 +++ b/gcc/ada/optional_objects.ads
 @@ -41,6 +41,7 @@
@@ -1720,7 +1720,7 @@ index 6ac91ea5d..39d668199 100644
 +
  end Optional_Objects;
 diff --git a/gcc/ada/sem_attr.adb b/gcc/ada/sem_attr.adb
-index e4fc782fc..092491b1f 100644
+index e4fc782fcd..092491b1fb 100644
 --- a/gcc/ada/sem_attr.adb
 +++ b/gcc/ada/sem_attr.adb
 @@ -49,6 +49,7 @@ with Mutably_Tagged; use Mutably_Tagged;
@@ -1753,7 +1753,7 @@ index e4fc782fc..092491b1f 100644
           end if;
        end Check_Dereference;
 diff --git a/gcc/ada/sem_ch12.adb b/gcc/ada/sem_ch12.adb
-index 258a834db..1c3d1bec7 100644
+index 258a834db6..1c3d1bec7f 100644
 --- a/gcc/ada/sem_ch12.adb
 +++ b/gcc/ada/sem_ch12.adb
 @@ -4724,11 +4724,11 @@ package body Sem_Ch12 is
@@ -1771,7 +1771,7 @@ index 258a834db..1c3d1bec7 100644
           end if;
  
 diff --git a/gcc/ada/sem_ch3.adb b/gcc/ada/sem_ch3.adb
-index 3c1620274..ca95d0a58 100644
+index 3c16202748..ca95d0a58f 100644
 --- a/gcc/ada/sem_ch3.adb
 +++ b/gcc/ada/sem_ch3.adb
 @@ -1152,13 +1152,11 @@ package body Sem_Ch3 is
@@ -1792,7 +1792,7 @@ index 3c1620274..ca95d0a58 100644
  
              Analyze (Result_Definition (T_Def));
 diff --git a/gcc/ada/sem_ch4.adb b/gcc/ada/sem_ch4.adb
-index 81b9458d5..81f59b5ce 100644
+index 81b9458d55..81f59b5ce7 100644
 --- a/gcc/ada/sem_ch4.adb
 +++ b/gcc/ada/sem_ch4.adb
 @@ -41,6 +41,7 @@ with Namet.Sp;       use Namet.Sp;
@@ -1886,7 +1886,7 @@ index 81b9458d5..81f59b5ce 100644
           end if;
  
 diff --git a/gcc/ada/sem_ch5.adb b/gcc/ada/sem_ch5.adb
-index 30cdaeb4a..56c376724 100644
+index 30cdaeb4a7..56c3767245 100644
 --- a/gcc/ada/sem_ch5.adb
 +++ b/gcc/ada/sem_ch5.adb
 @@ -43,6 +43,7 @@ with Namet;          use Namet;
@@ -1912,7 +1912,7 @@ index 30cdaeb4a..56c376724 100644
           --  want to recurse for cases where the prefix is a pointer, since we
           --  may get a message confusing the pointer and what it references.
 diff --git a/gcc/ada/sem_ch6.adb b/gcc/ada/sem_ch6.adb
-index 1ab9a611c..b967d692f 100644
+index 1ab9a611c2..b967d692f1 100644
 --- a/gcc/ada/sem_ch6.adb
 +++ b/gcc/ada/sem_ch6.adb
 @@ -53,6 +53,7 @@ with Lib;            use Lib;
@@ -1979,7 +1979,7 @@ index 1ab9a611c..b967d692f 100644
  
           Set_Formal_Mode (Formal, Param_Spec, Current_Scope);
 diff --git a/gcc/ada/sem_res.adb b/gcc/ada/sem_res.adb
-index 270affe5c..278c52d91 100644
+index 270affe5cc..278c52d911 100644
 --- a/gcc/ada/sem_res.adb
 +++ b/gcc/ada/sem_res.adb
 @@ -51,6 +51,7 @@ with Namet;          use Namet;
@@ -2046,7 +2046,7 @@ index 270affe5c..278c52d91 100644
        --  restriction can be turned off using -gnatdj.
  
 diff --git a/gcc/ada/sem_type.adb b/gcc/ada/sem_type.adb
-index 0f8e7cb66..d519e8e54 100644
+index 0f8e7cb66c..d519e8e54d 100644
 --- a/gcc/ada/sem_type.adb
 +++ b/gcc/ada/sem_type.adb
 @@ -35,6 +35,7 @@ with Errout;         use Errout;
@@ -2091,7 +2091,7 @@ index 0f8e7cb66..d519e8e54 100644
           return B1;
  
 diff --git a/gcc/ada/sem_util.adb b/gcc/ada/sem_util.adb
-index 426e6948c..921a15ebf 100644
+index 426e6948c5..921a15ebf2 100644
 --- a/gcc/ada/sem_util.adb
 +++ b/gcc/ada/sem_util.adb
 @@ -43,6 +43,7 @@ with Mutably_Tagged; use Mutably_Tagged;
@@ -2133,7 +2133,7 @@ index 426e6948c..921a15ebf 100644
                 --             in Record_Field_Kind
                   and then Present (Entry_Formal (Entity (Selector_Name (P))))
 diff --git a/gcc/ada/sprint.adb b/gcc/ada/sprint.adb
-index 4ed306eca..c7d178ace 100644
+index 4ed306ecaf..c7d178ace5 100644
 --- a/gcc/ada/sprint.adb
 +++ b/gcc/ada/sprint.adb
 @@ -1089,10 +1089,15 @@ package body Sprint is

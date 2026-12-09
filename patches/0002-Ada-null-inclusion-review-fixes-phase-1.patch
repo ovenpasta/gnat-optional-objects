@@ -1,4 +1,4 @@
-From 77749e0041981b0f030d4ed2f12f3f114a2ab446 Mon Sep 17 00:00:00 2001
+From 6c993dccb987e8a5c2fc19de2787e06fbcf42360 Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Fri, 4 Dec 2026 12:00:37 +0100
 Subject: [PATCH 02/58] Ada: null inclusion review fixes (phase 1)
@@ -26,7 +26,7 @@ Subject: [PATCH 02/58] Ada: null inclusion review fixes (phase 1)
  7 files changed, 55 insertions(+), 9 deletions(-)
 
 diff --git a/gcc/ada/gen_il-fields.ads b/gcc/ada/gen_il-fields.ads
-index 41fce1a49..9e1d71ef9 100644
+index 41fce1a492..9e1d71ef9a 100644
 --- a/gcc/ada/gen_il-fields.ads
 +++ b/gcc/ada/gen_il-fields.ads
 @@ -330,6 +330,7 @@ package Gen_IL.Fields is
@@ -38,7 +38,7 @@ index 41fce1a49..9e1d71ef9 100644
        Null_Record_Present,
        Null_Statement,
 diff --git a/gcc/ada/gen_il-gen-gen_nodes.adb b/gcc/ada/gen_il-gen-gen_nodes.adb
-index 17cbac2e9..880273b9c 100644
+index 17cbac2e96..880273b9c9 100644
 --- a/gcc/ada/gen_il-gen-gen_nodes.adb
 +++ b/gcc/ada/gen_il-gen-gen_nodes.adb
 @@ -650,6 +650,7 @@ begin -- Gen_IL.Gen.Gen_Nodes
@@ -50,7 +50,7 @@ index 17cbac2e9..880273b9c 100644
  
     Cc (N_Access_Procedure_Definition, N_Access_To_Subprogram_Definition,
 diff --git a/gcc/ada/par-ch3.adb b/gcc/ada/par-ch3.adb
-index d51d5b7e7..9227fa86b 100644
+index d51d5b7e7a..9227fa86b0 100644
 --- a/gcc/ada/par-ch3.adb
 +++ b/gcc/ada/par-ch3.adb
 @@ -1034,6 +1034,10 @@ package body Ch3 is
@@ -115,7 +115,7 @@ index d51d5b7e7..9227fa86b 100644
           --  Ada 2005 (AI-318-02)
  
 diff --git a/gcc/ada/par.adb b/gcc/ada/par.adb
-index ed53c1143..45b037863 100644
+index ed53c1143f..45b0378630 100644
 --- a/gcc/ada/par.adb
 +++ b/gcc/ada/par.adb
 @@ -783,7 +783,8 @@ function Par (Configuration_Pragmas : Boolean) return List_Id is
@@ -129,7 +129,7 @@ index ed53c1143..45b037863 100644
        --  NULL are left to the caller.
  
 diff --git a/gcc/ada/sem_ch3.adb b/gcc/ada/sem_ch3.adb
-index 3739b4e17..c3b34f765 100644
+index 3739b4e176..c3b34f7655 100644
 --- a/gcc/ada/sem_ch3.adb
 +++ b/gcc/ada/sem_ch3.adb
 @@ -1151,6 +1151,15 @@ package body Sem_Ch3 is
@@ -149,7 +149,7 @@ index 3739b4e17..c3b34f765 100644
  
              declare
 diff --git a/gcc/ada/sinfo.ads b/gcc/ada/sinfo.ads
-index 30418ebfd..8613d450d 100644
+index 30418ebfde..8613d450dd 100644
 --- a/gcc/ada/sinfo.ads
 +++ b/gcc/ada/sinfo.ads
 @@ -2107,6 +2107,13 @@ package Sinfo is
@@ -185,7 +185,7 @@ index 30418ebfd..8613d450d 100644
        --  Parameter_Specifications (set to No_List if no formal part)
        --  Result_Definition result subtype (subtype mark or access def)
 diff --git a/gcc/ada/sprint.adb b/gcc/ada/sprint.adb
-index 48d9c83ed..6d77c4a75 100644
+index 48d9c83edc..6d77c4a75b 100644
 --- a/gcc/ada/sprint.adb
 +++ b/gcc/ada/sprint.adb
 @@ -1041,6 +1041,13 @@ package body Sprint is

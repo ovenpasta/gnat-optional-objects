@@ -13,7 +13,7 @@
 --  Build: gnatmake -gnatX0 graph.adb (also -O2, -gnatp: same output;
 --  valgrind-clean). No access types, no unchecked features.
 --
---  Friction met while writing it (compiler at 3c180e53c):
+--  Friction met while writing it (compiler at 02fdb01b4):
 --
 --  1. "N : Node renames G.Nodes (From);" to shorten the paths
 --     -> error: cannot rename part of optional object

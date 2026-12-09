@@ -1,4 +1,4 @@
-From 55a07327f24af966b0c49e59ac316dec2c09866b Mon Sep 17 00:00:00 2001
+From 0ccf7ec6d8b5edb4449ceab09c7c5899df7affb2 Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Fri, 4 Dec 2026 15:42:17 +0100
 Subject: [PATCH 09/58] Ada: optional objects, stream and image attributes in
@@ -15,7 +15,7 @@ for Ada.Containers.Indefinite_Holders of an optional type).
  1 file changed, 6 insertions(+), 2 deletions(-)
 
 diff --git a/gcc/ada/exp_attr.adb b/gcc/ada/exp_attr.adb
-index 3a61edbaa..022b29fbe 100644
+index 3a61edbaa3..022b29fbeb 100644
 --- a/gcc/ada/exp_attr.adb
 +++ b/gcc/ada/exp_attr.adb
 @@ -2505,8 +2505,12 @@ package body Exp_Attr is

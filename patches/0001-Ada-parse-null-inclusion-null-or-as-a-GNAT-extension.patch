@@ -1,4 +1,4 @@
-From 9ad7281f2d58b84e066833f0d5e6a192b5d7e035 Mon Sep 17 00:00:00 2001
+From cf9d45f3e9705807b41b488a4bcb478e48404cfc Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Fri, 4 Dec 2026 11:36:36 +0100
 Subject: [PATCH 01/58] Ada: parse null inclusion ("null or") as a GNAT
@@ -33,7 +33,7 @@ formal objects, allocators, ...) gives "`NULL OR` not allowed here".
  10 files changed, 277 insertions(+), 1 deletion(-)
 
 diff --git a/gcc/ada/gen_il-fields.ads b/gcc/ada/gen_il-fields.ads
-index 56e6b90f8..41fce1a49 100644
+index 56e6b90f8a..41fce1a492 100644
 --- a/gcc/ada/gen_il-fields.ads
 +++ b/gcc/ada/gen_il-fields.ads
 @@ -329,6 +329,7 @@ package Gen_IL.Fields is
@@ -45,7 +45,7 @@ index 56e6b90f8..41fce1a49 100644
        Null_Record_Present,
        Null_Statement,
 diff --git a/gcc/ada/gen_il-gen-gen_nodes.adb b/gcc/ada/gen_il-gen-gen_nodes.adb
-index efa510a93..17cbac2e9 100644
+index efa510a936..17cbac2e96 100644
 --- a/gcc/ada/gen_il-gen-gen_nodes.adb
 +++ b/gcc/ada/gen_il-gen-gen_nodes.adb
 @@ -572,6 +572,7 @@ begin -- Gen_IL.Gen.Gen_Nodes
@@ -89,7 +89,7 @@ index efa510a93..17cbac2e9 100644
          Sy (Expression, Node_Id, Default_Empty),
          Sy (Aspect_Specifications, List_Id, Default_No_List),
 diff --git a/gcc/ada/par-ch3.adb b/gcc/ada/par-ch3.adb
-index 77c6f1269..d51d5b7e7 100644
+index 77c6f12691..d51d5b7e7a 100644
 --- a/gcc/ada/par-ch3.adb
 +++ b/gcc/ada/par-ch3.adb
 @@ -59,6 +59,15 @@ package body Ch3 is
@@ -352,7 +352,7 @@ index 77c6f1269..d51d5b7e7 100644
              --  Ada 2005 (AI-230): Access Definition case
  
 diff --git a/gcc/ada/par-ch6.adb b/gcc/ada/par-ch6.adb
-index 063e528aa..84d2a7be4 100644
+index 063e528aa1..84d2a7be4c 100644
 --- a/gcc/ada/par-ch6.adb
 +++ b/gcc/ada/par-ch6.adb
 @@ -150,6 +150,9 @@ package body Ch6 is
@@ -417,7 +417,7 @@ index 063e528aa..84d2a7be4 100644
                    if Token = Tok_Procedure
                         or else
 diff --git a/gcc/ada/par.adb b/gcc/ada/par.adb
-index c0fada1f5..ed53c1143 100644
+index c0fada1f5d..ed53c1143f 100644
 --- a/gcc/ada/par.adb
 +++ b/gcc/ada/par.adb
 @@ -780,6 +780,13 @@ function Par (Configuration_Pragmas : Boolean) return List_Id is
@@ -435,7 +435,7 @@ index c0fada1f5..ed53c1143 100644
          (Not_Null_Present : Boolean := False) return Node_Id;
        --  Ada 2005 (AI-231): The flag Not_Null_Present indicates that the
 diff --git a/gcc/ada/sem_ch12.adb b/gcc/ada/sem_ch12.adb
-index c0835cb39..258a834db 100644
+index c0835cb395..258a834db6 100644
 --- a/gcc/ada/sem_ch12.adb
 +++ b/gcc/ada/sem_ch12.adb
 @@ -4722,6 +4722,16 @@ package body Sem_Ch12 is
@@ -456,7 +456,7 @@ index c0835cb39..258a834db 100644
              Result_Type := Access_Definition (Spec, Result_Definition (Spec));
              Set_Etype (Id, Result_Type);
 diff --git a/gcc/ada/sem_ch3.adb b/gcc/ada/sem_ch3.adb
-index 6bf7e308f..3739b4e17 100644
+index 6bf7e308f1..3739b4e176 100644
 --- a/gcc/ada/sem_ch3.adb
 +++ b/gcc/ada/sem_ch3.adb
 @@ -2064,6 +2064,15 @@ package body Sem_Ch3 is
@@ -524,7 +524,7 @@ index 6bf7e308f..3739b4e17 100644
             Process_Subtype
               (Component_Typ,
 diff --git a/gcc/ada/sem_ch6.adb b/gcc/ada/sem_ch6.adb
-index 022590444..1ab9a611c 100644
+index 0225904445..1ab9a611c2 100644
 --- a/gcc/ada/sem_ch6.adb
 +++ b/gcc/ada/sem_ch6.adb
 @@ -5442,6 +5442,19 @@ package body Sem_Ch6 is
@@ -565,7 +565,7 @@ index 022590444..1ab9a611c 100644
           Set_Never_Set_In_Source (Formal, True);
           Enter_Name (Formal);
 diff --git a/gcc/ada/sinfo.ads b/gcc/ada/sinfo.ads
-index 3d15d3e31..30418ebfd 100644
+index 3d15d3e311..30418ebfde 100644
 --- a/gcc/ada/sinfo.ads
 +++ b/gcc/ada/sinfo.ads
 @@ -2107,6 +2107,16 @@ package Sinfo is
@@ -642,7 +642,7 @@ index 3d15d3e31..30418ebfd 100644
        --  Expression (set to Empty if no default expression)
        --  More_Ids (set to False if no more identifiers in list)
 diff --git a/gcc/ada/sprint.adb b/gcc/ada/sprint.adb
-index 0ccea82c1..48d9c83ed 100644
+index 0ccea82c1b..48d9c83edc 100644
 --- a/gcc/ada/sprint.adb
 +++ b/gcc/ada/sprint.adb
 @@ -1418,6 +1418,12 @@ package body Sprint is

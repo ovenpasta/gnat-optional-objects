@@ -1,4 +1,4 @@
-From c595fea02d54e72660a761249d4377cbae763e3c Mon Sep 17 00:00:00 2001
+From 25cc7084f41d6c64810290a4c952483af1d99a3a Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Sun, 6 Dec 2026 11:58:39 +0100
 Subject: [PATCH 43/58] Interference check: checks made again where the pointer
@@ -56,7 +56,7 @@ opt_pin_contract_decl.
  3 files changed, 935 insertions(+), 45 deletions(-)
 
 diff --git a/gcc/ada/exp_ch4.adb b/gcc/ada/exp_ch4.adb
-index 6c9cbe77b..c2df24c37 100644
+index 6c9cbe77bf..c2df24c377 100644
 --- a/gcc/ada/exp_ch4.adb
 +++ b/gcc/ada/exp_ch4.adb
 @@ -11176,7 +11176,12 @@ package body Exp_Ch4 is
@@ -74,7 +74,7 @@ index 6c9cbe77b..c2df24c37 100644
           --  In the case of Unchecked_Union, no discriminant checking is
           --  actually performed.
 diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
-index 8d22aa934..470bd3f15 100644
+index 8d22aa934a..470bd3f159 100644
 --- a/gcc/ada/optional_objects.adb
 +++ b/gcc/ada/optional_objects.adb
 @@ -215,6 +215,57 @@ package body Optional_Objects is
@@ -1262,7 +1262,7 @@ index 8d22aa934..470bd3f15 100644
              Reasons      := No_Elist;
              Reject_Calls := No_Elist;
 diff --git a/gcc/ada/optional_objects.ads b/gcc/ada/optional_objects.ads
-index 6a07fd9da..e018e737c 100644
+index 6a07fd9dab..e018e737c4 100644
 --- a/gcc/ada/optional_objects.ads
 +++ b/gcc/ada/optional_objects.ads
 @@ -373,6 +373,26 @@ package Optional_Objects is

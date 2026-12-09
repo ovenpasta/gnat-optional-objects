@@ -1,4 +1,4 @@
-From cb42a8eb96026bb42f2fbad5f8a8f5dbb97adeb4 Mon Sep 17 00:00:00 2001
+From 9366685e430357f9f5ca6d4edafa41022f5a726c Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Fri, 4 Dec 2026 15:47:34 +0100
 Subject: [PATCH 11/58] Ada: optional objects, target names
@@ -13,7 +13,7 @@ not apply to them, they are analyzed without expansion).
  1 file changed, 34 insertions(+), 4 deletions(-)
 
 diff --git a/gcc/ada/exp_ch5.adb b/gcc/ada/exp_ch5.adb
-index 467eddb7d..e072345d4 100644
+index 467eddb7d5..e072345d49 100644
 --- a/gcc/ada/exp_ch5.adb
 +++ b/gcc/ada/exp_ch5.adb
 @@ -2321,13 +2321,43 @@ package body Exp_Ch5 is

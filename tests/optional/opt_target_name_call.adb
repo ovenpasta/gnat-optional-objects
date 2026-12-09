@@ -1,5 +1,5 @@
 --  Target names with a call in the source (review 11, item 2; 191 of the
---  253 verifier rejections of the gate at a5a342772 were
+--  253 verifier rejections of the gate at e5103daf8 were
 --  X.R.Ov.K := (@ + F (Y)) mod 9 with R a variant component). The target,
 --  of an elementary type, goes through optional objects: its target names
 --  are replaced by copies of the target (Replace_Optional_Target_Names),

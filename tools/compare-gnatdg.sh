@@ -12,7 +12,7 @@
 #   pristine  (default) the driver from gcc/install with the pristine gnat1
 #             in $PRISTINE_GNAT1_DIR (default gcc/pristine), passed with -B.
 #             gcc/pristine/gnat1 is "strip -o" of the gnat1 that gcc/build.sh
-#             built and installed from commit 063f8c6dd ("GCC 16.1.0
+#             built and installed from GCC 16.1.0 (upstream tag releases/gcc-16.1.0, 6afcc4f6d; "GCC 16.1.0
 #             pristine"), taken before any source change; its SHA-256 is in
 #             gcc/pristine/gnat1.sha256.
 #   host      the Alire GNAT 16.1.0 used to build the compiler. Expect

@@ -1,4 +1,4 @@
-From c429e34bc14167bcc838ca26067e27d04e06cce4 Mon Sep 17 00:00:00 2001
+From a861f87965378107c0b8be8a8694580589910350 Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Sun, 6 Dec 2026 00:40:11 +0100
 Subject: [PATCH 41/58] System.Optional_Pins: inline the common case of
@@ -14,7 +14,7 @@ benchmark (callgrind, N = 100_000: 881 -> 790 million).
  1 file changed, 33 insertions(+), 1 deletion(-)
 
 diff --git a/gcc/ada/libgnat/s-optpin.adb b/gcc/ada/libgnat/s-optpin.adb
-index 436200d29..c4ed66b4a 100644
+index 436200d29c..c4ed66b4ae 100644
 --- a/gcc/ada/libgnat/s-optpin.adb
 +++ b/gcc/ada/libgnat/s-optpin.adb
 @@ -877,6 +877,12 @@ package body System.Optional_Pins is

@@ -1,4 +1,4 @@
-From 01282634f2996ba592518fe6fce915da8d9f8e27 Mon Sep 17 00:00:00 2001
+From 86a46793201c2296b6c732b709359f78467e0c84 Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Mon, 7 Dec 2026 20:25:45 +0100
 Subject: [PATCH 47/58] Interference check: review 11 gate findings, target
@@ -49,7 +49,7 @@ opt_pin_mutable_discr_reject.
  3 files changed, 1026 insertions(+), 23 deletions(-)
 
 diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
-index 1b520c812..a1aadd739 100644
+index 1b520c812d..a1aadd739d 100644
 --- a/gcc/ada/optional_objects.adb
 +++ b/gcc/ada/optional_objects.adb
 @@ -3798,7 +3798,6 @@ package body Optional_Objects is
@@ -1114,7 +1114,7 @@ index 1b520c812..a1aadd739 100644
        -- Hoisted_Slot --
        ------------------
 diff --git a/gcc/ada/optional_objects.ads b/gcc/ada/optional_objects.ads
-index e018e737c..9ca9a0f71 100644
+index e018e737c4..9ca9a0f716 100644
 --- a/gcc/ada/optional_objects.ads
 +++ b/gcc/ada/optional_objects.ads
 @@ -275,13 +275,17 @@ package Optional_Objects is
@@ -1204,7 +1204,7 @@ index e018e737c..9ca9a0f71 100644
     --    * elided, with a recorded reason whose argument is local to the
     --      dereference (an actual passed by copy for the only call of its
 diff --git a/gcc/ada/sem_ch5.adb b/gcc/ada/sem_ch5.adb
-index 2cc557bc8..e97426552 100644
+index 2cc557bc8a..e97426552b 100644
 --- a/gcc/ada/sem_ch5.adb
 +++ b/gcc/ada/sem_ch5.adb
 @@ -417,6 +417,14 @@ package body Sem_Ch5 is

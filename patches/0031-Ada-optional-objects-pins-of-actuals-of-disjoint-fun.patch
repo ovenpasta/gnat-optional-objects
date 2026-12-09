@@ -1,4 +1,4 @@
-From 9584c877c9318658a49f08bee58e407b84b223b0 Mon Sep 17 00:00:00 2001
+From fae09d5a48ebf3aeee4ab4d80fbcd0d9551fbd6e Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Sat, 5 Dec 2026 18:16:11 +0100
 Subject: [PATCH 31/58] Ada: optional objects, pins of actuals of disjoint
@@ -17,7 +17,7 @@ of its expression, not for those of the actions of its region.
  1 file changed, 156 insertions(+), 29 deletions(-)
 
 diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
-index 9648065ba..8dca48e9f 100644
+index 9648065ba1..8dca48e9f0 100644
 --- a/gcc/ada/optional_objects.adb
 +++ b/gcc/ada/optional_objects.adb
 @@ -8079,9 +8079,14 @@ package body Optional_Objects is

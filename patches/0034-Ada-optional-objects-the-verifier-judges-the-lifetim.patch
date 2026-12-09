@@ -1,4 +1,4 @@
-From 0c0111d7fc841f379bf56346e456f52e49935432 Mon Sep 17 00:00:00 2001
+From 17b4ae2bc4c2f39d7ea53c87094bf9eb754b1dd1 Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Sat, 5 Dec 2026 22:13:10 +0100
 Subject: [PATCH 34/58] Ada: optional objects, the verifier judges the lifetime
@@ -57,7 +57,7 @@ parameter block of an entry call (opt_cov_atc_trigger).
  1 file changed, 3653 insertions(+), 471 deletions(-)
 
 diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
-index 55940e3db..f26fdc442 100644
+index 55940e3db5..f26fdc4420 100644
 --- a/gcc/ada/optional_objects.adb
 +++ b/gcc/ada/optional_objects.adb
 @@ -60,6 +60,7 @@ with Sinfo.Utils;    use Sinfo.Utils;

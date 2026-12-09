@@ -1,4 +1,4 @@
-From a1ee6c6e827f08d0aade2e548f3356885bfb1dc7 Mon Sep 17 00:00:00 2001
+From 1f3acc052d235083122c34b8bea5e2a404d0ac1c Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Fri, 4 Dec 2026 20:57:21 +0100
 Subject: [PATCH 24/58] Ada: optional objects, pins of dereferences shared by
@@ -23,7 +23,7 @@ and are pinned separately, sharing a slot.
  1 file changed, 153 insertions(+), 7 deletions(-)
 
 diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
-index 5f5732255..80c642615 100644
+index 5f57322557..80c6426152 100644
 --- a/gcc/ada/optional_objects.adb
 +++ b/gcc/ada/optional_objects.adb
 @@ -6878,6 +6878,16 @@ package body Optional_Objects is

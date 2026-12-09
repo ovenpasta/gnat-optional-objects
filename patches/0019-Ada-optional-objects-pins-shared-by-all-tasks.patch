@@ -1,4 +1,4 @@
-From d03d0f2d54cfce48358fd76ee8c0528f7797683e Mon Sep 17 00:00:00 2001
+From c4578e989a48ae666759c384dedb964dad59544e Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Fri, 4 Dec 2026 20:09:07 +0100
 Subject: [PATCH 19/58] Ada: optional objects, pins shared by all tasks
@@ -37,7 +37,7 @@ table).
  5 files changed, 688 insertions(+), 234 deletions(-)
 
 diff --git a/gcc/ada/libgnat/s-optpin.adb b/gcc/ada/libgnat/s-optpin.adb
-index 0b8c735ff..7295dabe5 100644
+index 0b8c735ffe..7295dabe5d 100644
 --- a/gcc/ada/libgnat/s-optpin.adb
 +++ b/gcc/ada/libgnat/s-optpin.adb
 @@ -30,11 +30,22 @@
@@ -1017,7 +1017,7 @@ index 0b8c735ff..7295dabe5 100644
  
  end System.Optional_Pins;
 diff --git a/gcc/ada/libgnat/s-optpin.ads b/gcc/ada/libgnat/s-optpin.ads
-index ff538c0fc..283d996bc 100644
+index ff538c0fc7..283d996bc1 100644
 --- a/gcc/ada/libgnat/s-optpin.ads
 +++ b/gcc/ada/libgnat/s-optpin.ads
 @@ -38,33 +38,67 @@
@@ -1137,7 +1137,7 @@ index ff538c0fc..283d996bc 100644
     procedure Unpin_Group (Mark : Natural);
     --  Unpin the blocks recorded on the group stack after position Mark (a
 diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
-index 744dd0bad..3f4e7a2c3 100644
+index 744dd0bada..3f4e7a2c3a 100644
 --- a/gcc/ada/optional_objects.adb
 +++ b/gcc/ada/optional_objects.adb
 @@ -224,7 +224,7 @@ package body Optional_Objects is
@@ -1207,7 +1207,7 @@ index 744dd0bad..3f4e7a2c3 100644
                   Right_Opnd =>
                     Make_Function_Call (Loc,
 diff --git a/gcc/ada/optional_objects.ads b/gcc/ada/optional_objects.ads
-index 9ba2f7354..2c718a036 100644
+index 9ba2f73541..2c718a0369 100644
 --- a/gcc/ada/optional_objects.ads
 +++ b/gcc/ada/optional_objects.ads
 @@ -326,7 +326,7 @@ package Optional_Objects is
@@ -1220,7 +1220,7 @@ index 9ba2f7354..2c718a036 100644
     --       ...
     --    end if;
 diff --git a/gcc/ada/rtsfind.ads b/gcc/ada/rtsfind.ads
-index 971143c6d..bf9d4e9fc 100644
+index 971143c6d0..bf9d4e9fc1 100644
 --- a/gcc/ada/rtsfind.ads
 +++ b/gcc/ada/rtsfind.ads
 @@ -1035,8 +1035,8 @@ package Rtsfind is

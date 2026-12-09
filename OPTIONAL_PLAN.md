@@ -317,16 +317,16 @@ Decision: **pins as a suppressible check; `Program_Error` on violation.**
 - 3.4 Cross-unit wrappers.
 - 3.5 (optional) Iterative release and copy for long chains.
 
-### Phase 3b: interference check (pins) — done at f52eaca3b
+### Phase 3b: interference check (pins) — done at 0e59161f3
 
 - Pins in a side table (`System.Optional_Pins`), suppressible
   `Interference_Check`, fail-closed verifier (`-gnatd_O` prints its
   counts), cross-task detection.
-- Acceptance state at f52eaca3b: suite 1282/1282 (ASan, ASan+valgrind,
+- Acceptance state at 0e59161f3: suite 1282/1282 (ASan, ASan+valgrind,
   `-gnatVa`); 0 differences against the unpatched compiler in diagnostics
   (1771 files) and object code (1418 objects); fuzz full profile 7000
-  programs with 0 failures at d5afdd0c4, then short runs (2500 quick, 400
-  full) with 0 failures at f52eaca3b.
+  programs with 0 failures at 2df18d775, then short runs (2500 quick, 400
+  full) with 0 failures at 0e59161f3.
 - Verification policy from here: short runs only (minutes). Fuzz with
   `tools/fuzz/run.sh --quick 2500 SEED 10` and `tools/fuzz/run.sh 400
   SEED 10`; suite with `tools/run-tests-fast.sh`; comparisons with the two
@@ -339,7 +339,7 @@ Decision: **pins as a suppressible check; `Program_Error` on violation.**
   message naming the remedy (for example parts of mutable-discriminant
   components used across a call).
 
-### Phase 4: `'Move` — done at 3c180e53c
+### Phase 4: `'Move` — done at 02fdb01b4
 
 - `X'Move` for variables of an optional subtype (AI22-0164-3): yields the
   value and leaves X null, transferring the block with no copy. Works in
@@ -352,7 +352,7 @@ Decision: **pins as a suppressible check; `Program_Error` on violation.**
 - Examples: `examples/list_move.adb` (prepend and in-place reversal: 8
   allocations for 8 nodes).
 
-### Phase 5: cyclic structures — done at ad34a956d
+### Phase 5: cyclic structures — done at 6bd58d731
 
 - Indexed sets need no new language feature. Examples, all without access
   types and leak-free: `examples/graph.adb` (array of optional nodes,
@@ -369,7 +369,7 @@ Decision: **pins as a suppressible check; `Program_Error` on violation.**
 - Also fixed here: the leak when an allocator aggregate raises after an
   optional component was built.
 
-### Step 3.4 and rough edges — done at 0f12aa1d2
+### Step 3.4 and rough edges — done at 28f0e9f1d
 
 - `null or T` for record and array types declared in other units
   (library packages, child units, instances, `Standard`: `null or
@@ -386,11 +386,11 @@ Decision: **pins as a suppressible check; `Program_Error` on violation.**
   false rejection of a conditional expression removed; every verifier
   rejection now prints a "possible fix" line.
 - `X'Move` of a pinned block was briefly allowed, then reverted by the
-  owner's decision (449f4de5e): it raises `Program_Error` before any
+  owner's decision (a8bf4c41b): it raises `Program_Error` before any
   change, like any release of a referenced value.
 - Examples: `examples/words.adb` (`null or String` in a recursive list).
 
-### Generics and private types — done at 6af1c799c
+### Generics and private types — done at 7609cafed
 
 - `null or Formal` inside generic units (formal private types, definite
   and indefinite; recursive record types declared in the generic). The

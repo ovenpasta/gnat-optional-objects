@@ -1,7 +1,7 @@
 # Design note: phases 2 and 3 of `null or T` (composite types)
 
 Status: design spike. No file under `gcc/src` was changed. Line numbers refer
-to the pristine GCC 16.1.0 tree (`gcc/src`, commit `063f8c6dd`), path prefix
+to the pristine GCC 16.1.0 tree (`gcc/src`, commit `6afcc4f6d`, upstream tag releases/gcc-16.1.0), path prefix
 `gcc/ada/`. Experiments live in `tools/spike/` and are rerun by
 `sh tools/spike/run_all.sh` (stock compiler in `gcc/install/bin`, valgrind).
 

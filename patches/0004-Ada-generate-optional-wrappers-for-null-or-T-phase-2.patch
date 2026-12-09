@@ -1,4 +1,4 @@
-From 3bc2e27ae52010867f887938c265653c0ca7642f Mon Sep 17 00:00:00 2001
+From b4c0aa5f5ea5285bb6f90d648e303b6078e96a8a Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Fri, 4 Dec 2026 12:38:31 +0100
 Subject: [PATCH 04/58] Ada: generate optional wrappers for "null or T" (phase
@@ -55,7 +55,7 @@ replaced by the wrapper (except with -gnatdo).
  create mode 100644 gcc/ada/optional_objects.ads
 
 diff --git a/gcc/ada/exp_ch3.adb b/gcc/ada/exp_ch3.adb
-index 521dbf11c..9ac24cb68 100644
+index 521dbf11ca..9ac24cb682 100644
 --- a/gcc/ada/exp_ch3.adb
 +++ b/gcc/ada/exp_ch3.adb
 @@ -51,6 +51,7 @@ with Namet;          use Namet;
@@ -86,7 +86,7 @@ index 521dbf11c..9ac24cb68 100644
  
        --  Generate the [spec and] body of the invariant procedure tasked with
 diff --git a/gcc/ada/exp_util.adb b/gcc/ada/exp_util.adb
-index c2346844d..69b964aee 100644
+index c2346844d0..69b964aeee 100644
 --- a/gcc/ada/exp_util.adb
 +++ b/gcc/ada/exp_util.adb
 @@ -6259,9 +6259,22 @@ package body Exp_Util is
@@ -114,7 +114,7 @@ index c2346844d..69b964aee 100644
           return Empty;
        end if;
 diff --git a/gcc/ada/gcc-interface/Make-lang.in b/gcc/ada/gcc-interface/Make-lang.in
-index c0c1a0640..1f701ee6f 100644
+index c0c1a0640f..1f701ee6f7 100644
 --- a/gcc/ada/gcc-interface/Make-lang.in
 +++ b/gcc/ada/gcc-interface/Make-lang.in
 @@ -400,6 +400,7 @@ GNAT_ADA_OBJS =	\
@@ -127,7 +127,7 @@ index c0c1a0640..1f701ee6f 100644
   ada/output.o	\
 diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
 new file mode 100644
-index 000000000..de846d3c9
+index 0000000000..de846d3c9d
 --- /dev/null
 +++ b/gcc/ada/optional_objects.adb
 @@ -0,0 +1,878 @@
@@ -1011,7 +1011,7 @@ index 000000000..de846d3c9
 +end Optional_Objects;
 diff --git a/gcc/ada/optional_objects.ads b/gcc/ada/optional_objects.ads
 new file mode 100644
-index 000000000..c2c575a6c
+index 0000000000..c2c575a6cc
 --- /dev/null
 +++ b/gcc/ada/optional_objects.ads
 @@ -0,0 +1,122 @@
@@ -1138,7 +1138,7 @@ index 000000000..c2c575a6c
 +
 +end Optional_Objects;
 diff --git a/gcc/ada/sem_ch3.adb b/gcc/ada/sem_ch3.adb
-index c3b34f765..1bf9dd54a 100644
+index c3b34f7655..1bf9dd54ab 100644
 --- a/gcc/ada/sem_ch3.adb
 +++ b/gcc/ada/sem_ch3.adb
 @@ -53,6 +53,7 @@ with Namet;          use Namet;
@@ -1286,7 +1286,7 @@ index c3b34f765..1bf9dd54a 100644
           Acc_Def := Access_To_Subprogram_Definition (Access_Def);
  
 diff --git a/gcc/ada/sem_util.adb b/gcc/ada/sem_util.adb
-index 05e7844d3..426e6948c 100644
+index 05e7844d36..426e6948c5 100644
 --- a/gcc/ada/sem_util.adb
 +++ b/gcc/ada/sem_util.adb
 @@ -25796,7 +25796,14 @@ package body Sem_Util is
@@ -1306,7 +1306,7 @@ index 05e7844d3..426e6948c 100644
        then
           --  A global No_Heap_Finalization pragma applies to all library-level
 diff --git a/gcc/ada/sprint.adb b/gcc/ada/sprint.adb
-index 6d77c4a75..eaccb95ed 100644
+index 6d77c4a75b..eaccb95eda 100644
 --- a/gcc/ada/sprint.adb
 +++ b/gcc/ada/sprint.adb
 @@ -174,6 +174,14 @@ package body Sprint is

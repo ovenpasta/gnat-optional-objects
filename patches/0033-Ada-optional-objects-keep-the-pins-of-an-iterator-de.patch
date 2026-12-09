@@ -1,4 +1,4 @@
-From b4510247986f2e909529bdb41dd231ef0ba3d204 Mon Sep 17 00:00:00 2001
+From 3c14751d667ad9250e793f9f8ee4c53a7a8b2c43 Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Sat, 5 Dec 2026 18:26:16 +0100
 Subject: [PATCH 33/58] Ada: optional objects, keep the pins of an iterator
@@ -13,7 +13,7 @@ are kept until the end of the scope, as for the declaration itself.
  1 file changed, 18 insertions(+), 1 deletion(-)
 
 diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
-index 8dca48e9f..55940e3db 100644
+index 8dca48e9f0..55940e3db5 100644
 --- a/gcc/ada/optional_objects.adb
 +++ b/gcc/ada/optional_objects.adb
 @@ -8599,12 +8599,29 @@ package body Optional_Objects is

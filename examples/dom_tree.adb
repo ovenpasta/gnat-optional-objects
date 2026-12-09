@@ -10,7 +10,7 @@
 --  Build: gnatmake -gnatX0 dom_tree.adb (also -O2, -gnatp: same output;
 --  valgrind-clean). No access types, no unchecked features.
 --
---  Friction met while writing it (compiler at 3c180e53c):
+--  Friction met while writing it (compiler at 02fdb01b4):
 --
 --  1. "Parent : null or Node_Id;" for "no parent"
 --     -> error: null inclusion is not yet supported for elementary types

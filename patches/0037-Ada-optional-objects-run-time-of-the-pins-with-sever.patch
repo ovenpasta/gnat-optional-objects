@@ -1,4 +1,4 @@
-From 679bc5feb8dacfc5ee807ef5e88175a230e297f8 Mon Sep 17 00:00:00 2001
+From 409a8a0f6deca46a8870297130c7fdbc3f280adc Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Sat, 5 Dec 2026 23:04:13 +0100
 Subject: [PATCH 37/58] Ada: optional objects, run time of the pins with
@@ -39,7 +39,7 @@ of the hook in System.Tasking.Initialization on weak symbols, is stated.
  3 files changed, 463 insertions(+), 237 deletions(-)
 
 diff --git a/gcc/ada/libgnarl/s-tasini.adb b/gcc/ada/libgnarl/s-tasini.adb
-index 4cc9b8dd7..94013cbb9 100644
+index 4cc9b8dd7f..94013cbb99 100644
 --- a/gcc/ada/libgnarl/s-tasini.adb
 +++ b/gcc/ada/libgnarl/s-tasini.adb
 @@ -128,10 +128,14 @@ package body System.Tasking.Initialization is
@@ -62,7 +62,7 @@ index 4cc9b8dd7..94013cbb9 100644
     --------------------------
     -- Change_Base_Priority --
 diff --git a/gcc/ada/libgnat/s-optpin.adb b/gcc/ada/libgnat/s-optpin.adb
-index 8fceb26d6..436200d29 100644
+index 8fceb26d68..436200d29c 100644
 --- a/gcc/ada/libgnat/s-optpin.adb
 +++ b/gcc/ada/libgnat/s-optpin.adb
 @@ -33,15 +33,60 @@ with Ada.Unchecked_Conversion;
@@ -976,7 +976,7 @@ index 8fceb26d6..436200d29 100644
              end if;
  
 diff --git a/gcc/ada/libgnat/s-optpin.ads b/gcc/ada/libgnat/s-optpin.ads
-index 2344abd4d..2a18180da 100644
+index 2344abd4d8..2a18180da0 100644
 --- a/gcc/ada/libgnat/s-optpin.ads
 +++ b/gcc/ada/libgnat/s-optpin.ads
 @@ -44,60 +44,61 @@

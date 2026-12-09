@@ -1,4 +1,4 @@
-From 9ac87a0edddfdd5b9e7660c3efdc204a6530627e Mon Sep 17 00:00:00 2001
+From 4e983df617cf63f74bf58f13dec51690c177b54d Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Tue, 8 Dec 2026 13:24:17 +0100
 Subject: [PATCH 54/58] Optional objects: optional operands, conversions, moves
@@ -38,7 +38,7 @@ of the wrappers no longer has the parameter that enabled the check.
  5 files changed, 476 insertions(+), 46 deletions(-)
 
 diff --git a/gcc/ada/exp_ch4.adb b/gcc/ada/exp_ch4.adb
-index c2df24c37..25e3f174d 100644
+index c2df24c377..25e3f174d5 100644
 --- a/gcc/ada/exp_ch4.adb
 +++ b/gcc/ada/exp_ch4.adb
 @@ -8609,6 +8609,13 @@ package body Exp_Ch4 is
@@ -70,7 +70,7 @@ index c2df24c37..25e3f174d 100644
        --  handle elementary types whose Equivalent_Types are records because
        --  there may be padding or undefined fields.
 diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
-index 1be59c80d..704cd7566 100644
+index 1be59c80d9..704cd75661 100644
 --- a/gcc/ada/optional_objects.adb
 +++ b/gcc/ada/optional_objects.adb
 @@ -84,6 +84,20 @@ package body Optional_Objects is
@@ -628,7 +628,7 @@ index 1be59c80d..704cd7566 100644
  
                 if No (W) then
 diff --git a/gcc/ada/optional_objects.ads b/gcc/ada/optional_objects.ads
-index 19083d8a0..40d76e895 100644
+index 19083d8a0b..40d76e895a 100644
 --- a/gcc/ada/optional_objects.ads
 +++ b/gcc/ada/optional_objects.ads
 @@ -322,19 +322,24 @@ package Optional_Objects is
@@ -738,7 +738,7 @@ index 19083d8a0..40d76e895 100644
     --  N is a membership test whose left operand has been analyzed and whose
     --  right operand is a subtype mark. If the left operand is of an optional
 diff --git a/gcc/ada/sem_ch4.adb b/gcc/ada/sem_ch4.adb
-index 7267b992a..f69e3bf2b 100644
+index 7267b992a3..f69e3bf2b6 100644
 --- a/gcc/ada/sem_ch4.adb
 +++ b/gcc/ada/sem_ch4.adb
 @@ -6499,6 +6499,13 @@ package body Sem_Ch4 is
@@ -773,7 +773,7 @@ index 7267b992a..f69e3bf2b 100644
  
        if Etype (N) = Any_Type then
 diff --git a/gcc/ada/sem_res.adb b/gcc/ada/sem_res.adb
-index cc32928f1..2a82e331b 100644
+index cc32928f13..2a82e331bf 100644
 --- a/gcc/ada/sem_res.adb
 +++ b/gcc/ada/sem_res.adb
 @@ -3485,7 +3485,14 @@ package body Sem_Res is

@@ -1,4 +1,4 @@
-From 579377a8f2fc1e8713d9bc56d74fc9473efbd333 Mon Sep 17 00:00:00 2001
+From cc53cacdc6da7d62dbc3c9075d88814f83a2eba8 Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Fri, 4 Dec 2026 12:38:31 +0100
 Subject: [PATCH 03/58] Ada: entity fields for optional wrappers (phase 2.0)
@@ -29,7 +29,7 @@ The designated type and access type are derived from the component
  3 files changed, 59 insertions(+)
 
 diff --git a/gcc/ada/einfo.ads b/gcc/ada/einfo.ads
-index 9e716c427..bd4ec488a 100644
+index 9e716c427a..bd4ec488a9 100644
 --- a/gcc/ada/einfo.ads
 +++ b/gcc/ada/einfo.ads
 @@ -3136,6 +3136,28 @@ package Einfo is
@@ -110,7 +110,7 @@ index 9e716c427..bd4ec488a 100644
     --    Size_Depends_On_Discriminant
     --    Size_Known_At_Compile_Time
 diff --git a/gcc/ada/gen_il-fields.ads b/gcc/ada/gen_il-fields.ads
-index 9e1d71ef9..614e8568a 100644
+index 9e1d71ef9a..614e8568ad 100644
 --- a/gcc/ada/gen_il-fields.ads
 +++ b/gcc/ada/gen_il-fields.ads
 @@ -768,6 +768,8 @@ package Gen_IL.Fields is
@@ -133,7 +133,7 @@ index 9e1d71ef9..614e8568a 100644
        Original_Array_Type,
        Original_Protected_Subprogram,
 diff --git a/gcc/ada/gen_il-gen-gen_entities.adb b/gcc/ada/gen_il-gen-gen_entities.adb
-index 94a1f04a6..ce3a409a1 100644
+index 94a1f04a61..ce3a409a14 100644
 --- a/gcc/ada/gen_il-gen-gen_entities.adb
 +++ b/gcc/ada/gen_il-gen-gen_entities.adb
 @@ -510,6 +510,8 @@ begin -- Gen_IL.Gen.Gen_Entities

@@ -1,4 +1,4 @@
-From 32d9fe06d5931f9de0d8296846339fb39d09cba7 Mon Sep 17 00:00:00 2001
+From 3fd55c65103531cd0868b7c69ba8d12f95b693be Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Fri, 4 Dec 2026 15:34:29 +0100
 Subject: [PATCH 08/58] Ada: optional objects, owner aliasing and safety rules
@@ -81,7 +81,7 @@ I. Error messages locate null or T at the declaration of T; an
  20 files changed, 2089 insertions(+), 5 deletions(-)
 
 diff --git a/gcc/ada/einfo.ads b/gcc/ada/einfo.ads
-index 315e5a21b..5af7fa545 100644
+index 315e5a21bc..5af7fa5452 100644
 --- a/gcc/ada/einfo.ads
 +++ b/gcc/ada/einfo.ads
 @@ -1869,6 +1869,16 @@ package Einfo is
@@ -110,7 +110,7 @@ index 315e5a21b..5af7fa545 100644
     --    Has_Own_Invariants                   (base type only)
     --    Has_Pragma_Preelab_Init
 diff --git a/gcc/ada/errout.adb b/gcc/ada/errout.adb
-index 92342bdeb..6b7e758e2 100644
+index 92342bdeb1..6b7e758e2d 100644
 --- a/gcc/ada/errout.adb
 +++ b/gcc/ada/errout.adb
 @@ -3794,7 +3794,18 @@ package body Errout is
@@ -134,7 +134,7 @@ index 92342bdeb..6b7e758e2 100644
        --  If it did come from a predefined file, deal with the case where
        --  this was a file with a generic instantiation from elsewhere.
 diff --git a/gcc/ada/exp_attr.adb b/gcc/ada/exp_attr.adb
-index 24f618c71..3a61edbaa 100644
+index 24f618c718..3a61edbaa3 100644
 --- a/gcc/ada/exp_attr.adb
 +++ b/gcc/ada/exp_attr.adb
 @@ -51,6 +51,7 @@ with Namet;          use Namet;
@@ -175,7 +175,7 @@ index 24f618c71..3a61edbaa 100644
        --
        --  Skip check for output parameters of an Asm instruction (since their
 diff --git a/gcc/ada/exp_ch4.adb b/gcc/ada/exp_ch4.adb
-index 8080a5480..44a72fc64 100644
+index 8080a5480e..44a72fc645 100644
 --- a/gcc/ada/exp_ch4.adb
 +++ b/gcc/ada/exp_ch4.adb
 @@ -5457,6 +5457,29 @@ package body Exp_Ch4 is
@@ -233,7 +233,7 @@ index 8080a5480..44a72fc64 100644
                       Alt_Expr :=
                         Make_Attribute_Reference (Alt_Loc,
 diff --git a/gcc/ada/exp_ch5.adb b/gcc/ada/exp_ch5.adb
-index ba68756e3..467eddb7d 100644
+index ba68756e3d..467eddb7d5 100644
 --- a/gcc/ada/exp_ch5.adb
 +++ b/gcc/ada/exp_ch5.adb
 @@ -2450,6 +2450,21 @@ package body Exp_Ch5 is
@@ -259,7 +259,7 @@ index ba68756e3..467eddb7d 100644
  
        --  Ada 2005 (AI-327): Handle assignment to priority of protected object
 diff --git a/gcc/ada/exp_ch6.adb b/gcc/ada/exp_ch6.adb
-index eb552ea26..2c25238f8 100644
+index eb552ea263..2c25238f83 100644
 --- a/gcc/ada/exp_ch6.adb
 +++ b/gcc/ada/exp_ch6.adb
 @@ -54,6 +54,7 @@ with Namet;          use Namet;
@@ -309,7 +309,7 @@ index eb552ea26..2c25238f8 100644
              --  when it is not known at compile time that the subtype of the
              --  formal is a subrange of the subtype of the actual (or vice
 diff --git a/gcc/ada/freeze.adb b/gcc/ada/freeze.adb
-index 4bc34ec97..20b7a7d7e 100644
+index 4bc34ec978..20b7a7d7e3 100644
 --- a/gcc/ada/freeze.adb
 +++ b/gcc/ada/freeze.adb
 @@ -5954,6 +5954,15 @@ package body Freeze is
@@ -329,7 +329,7 @@ index 4bc34ec97..20b7a7d7e 100644
                    Set_Has_Unchecked_Union (Rec);
                 end if;
 diff --git a/gcc/ada/gen_il-fields.ads b/gcc/ada/gen_il-fields.ads
-index 13dddf385..ff492ac5c 100644
+index 13dddf3858..ff492ac5c4 100644
 --- a/gcc/ada/gen_il-fields.ads
 +++ b/gcc/ada/gen_il-fields.ads
 @@ -605,6 +605,7 @@ package Gen_IL.Fields is
@@ -341,7 +341,7 @@ index 13dddf385..ff492ac5c 100644
        Has_Own_DIC,
        Has_Own_Invariants,
 diff --git a/gcc/ada/gen_il-gen-gen_entities.adb b/gcc/ada/gen_il-gen-gen_entities.adb
-index 2f2efd9ec..dea4832da 100644
+index 2f2efd9ec5..dea4832da6 100644
 --- a/gcc/ada/gen_il-gen-gen_entities.adb
 +++ b/gcc/ada/gen_il-gen-gen_entities.adb
 @@ -482,6 +482,7 @@ begin -- Gen_IL.Gen.Gen_Entities
@@ -353,7 +353,7 @@ index 2f2efd9ec..dea4832da 100644
          Sm (Has_Own_Invariants, Flag, Base_Type_Only),
          Sm (Has_Pragma_Unreferenced_Objects, Flag),
 diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
-index f1837c61f..e96fa6a99 100644
+index f1837c61f9..e96fa6a995 100644
 --- a/gcc/ada/optional_objects.adb
 +++ b/gcc/ada/optional_objects.adb
 @@ -24,15 +24,17 @@
@@ -2228,7 +2228,7 @@ index f1837c61f..e96fa6a99 100644
     -- Wrapper_Scope --
     -------------------
 diff --git a/gcc/ada/optional_objects.ads b/gcc/ada/optional_objects.ads
-index 39d668199..a0d894571 100644
+index 39d6681999..a0d894571e 100644
 --- a/gcc/ada/optional_objects.ads
 +++ b/gcc/ada/optional_objects.ads
 @@ -108,6 +108,52 @@ package Optional_Objects is
@@ -2439,7 +2439,7 @@ index 39d668199..a0d894571 100644
     --  Return the name of the component of optional wrappers ("_p"), which
     --  cannot be written in the source.
 diff --git a/gcc/ada/sem_attr.adb b/gcc/ada/sem_attr.adb
-index 092491b1f..d8e455366 100644
+index 092491b1fb..d8e455366a 100644
 --- a/gcc/ada/sem_attr.adb
 +++ b/gcc/ada/sem_attr.adb
 @@ -3445,6 +3445,13 @@ package body Sem_Attr is
@@ -2457,7 +2457,7 @@ index 092491b1f..d8e455366 100644
  
        case Attr_Id is
 diff --git a/gcc/ada/sem_ch3.adb b/gcc/ada/sem_ch3.adb
-index ca95d0a58..19ec72b44 100644
+index ca95d0a58f..19ec72b443 100644
 --- a/gcc/ada/sem_ch3.adb
 +++ b/gcc/ada/sem_ch3.adb
 @@ -23605,6 +23605,16 @@ package body Sem_Ch3 is
@@ -2478,7 +2478,7 @@ index ca95d0a58..19ec72b44 100644
        end loop;
  
 diff --git a/gcc/ada/sem_ch4.adb b/gcc/ada/sem_ch4.adb
-index 337b79889..de92535d8 100644
+index 337b798890..de92535d84 100644
 --- a/gcc/ada/sem_ch4.adb
 +++ b/gcc/ada/sem_ch4.adb
 @@ -8369,6 +8369,12 @@ package body Sem_Ch4 is
@@ -2495,7 +2495,7 @@ index 337b79889..de92535d8 100644
  
        else
 diff --git a/gcc/ada/sem_ch5.adb b/gcc/ada/sem_ch5.adb
-index 12b71d1f3..caaec412f 100644
+index 12b71d1f33..caaec412f5 100644
 --- a/gcc/ada/sem_ch5.adb
 +++ b/gcc/ada/sem_ch5.adb
 @@ -425,6 +425,15 @@ package body Sem_Ch5 is
@@ -2515,7 +2515,7 @@ index 12b71d1f3..caaec412f 100644
  
        --  Ensure that we never do an assignment on a variable marked as
 diff --git a/gcc/ada/sem_ch6.adb b/gcc/ada/sem_ch6.adb
-index b967d692f..9ae2ddf7b 100644
+index b967d692f1..9ae2ddf7b4 100644
 --- a/gcc/ada/sem_ch6.adb
 +++ b/gcc/ada/sem_ch6.adb
 @@ -5591,6 +5591,11 @@ package body Sem_Ch6 is
@@ -2531,7 +2531,7 @@ index b967d692f..9ae2ddf7b 100644
  
           May_Need_Actuals (Designator);
 diff --git a/gcc/ada/sem_ch8.adb b/gcc/ada/sem_ch8.adb
-index 2aa3021cf..c46f3f417 100644
+index 2aa3021cfa..c46f3f4170 100644
 --- a/gcc/ada/sem_ch8.adb
 +++ b/gcc/ada/sem_ch8.adb
 @@ -44,6 +44,7 @@ with Namet.Sp;       use Namet.Sp;
@@ -2555,7 +2555,7 @@ index 2aa3021cf..c46f3f417 100644
  
        Set_Renamed_Object (Id, Nam);
 diff --git a/gcc/ada/sem_res.adb b/gcc/ada/sem_res.adb
-index 278c52d91..c50e4e0f3 100644
+index 278c52d911..c50e4e0f3b 100644
 --- a/gcc/ada/sem_res.adb
 +++ b/gcc/ada/sem_res.adb
 @@ -4225,6 +4225,12 @@ package body Sem_Res is
@@ -2608,7 +2608,7 @@ index 278c52d91..c50e4e0f3 100644
  
        --  If the prefix's type is an access type, get to the real array type.
 diff --git a/gcc/ada/sem_type.adb b/gcc/ada/sem_type.adb
-index d519e8e54..9f2a153e5 100644
+index d519e8e54d..9f2a153e51 100644
 --- a/gcc/ada/sem_type.adb
 +++ b/gcc/ada/sem_type.adb
 @@ -1919,6 +1919,25 @@ package body Sem_Type is
@@ -2638,7 +2638,7 @@ index d519e8e54..9f2a153e5 100644
        --  This includes bounds in numeric type declarations, and expressions
        --  in type conversions. If no interpretation yields a universal type,
 diff --git a/gcc/ada/sem_util.adb b/gcc/ada/sem_util.adb
-index 921a15ebf..bab93904f 100644
+index 921a15ebf2..bab93904f8 100644
 --- a/gcc/ada/sem_util.adb
 +++ b/gcc/ada/sem_util.adb
 @@ -27614,6 +27614,14 @@ package body Sem_Util is

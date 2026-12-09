@@ -1,4 +1,4 @@
-From 6fa5d6be5cb62275dcfc61bd3263a7fed6d81994 Mon Sep 17 00:00:00 2001
+From 331178a3ecd296185e64839d35d9ac131d4ff39f Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Sat, 5 Dec 2026 18:06:03 +0100
 Subject: [PATCH 30/58] Ada: optional objects, verifier refinements and
@@ -16,7 +16,7 @@ rewritings made for the interference check (review 7, A9).
  2 files changed, 51 insertions(+), 6 deletions(-)
 
 diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
-index 13b2bf233..9648065ba 100644
+index 13b2bf2331..9648065ba1 100644
 --- a/gcc/ada/optional_objects.adb
 +++ b/gcc/ada/optional_objects.adb
 @@ -9924,7 +9924,16 @@ package body Optional_Objects is
@@ -162,7 +162,7 @@ index 13b2bf233..9648065ba 100644
                    end;
                 end if;
 diff --git a/gcc/ada/sem_ch5.adb b/gcc/ada/sem_ch5.adb
-index 4043fd9fe..3045327d6 100644
+index 4043fd9fe4..3045327d68 100644
 --- a/gcc/ada/sem_ch5.adb
 +++ b/gcc/ada/sem_ch5.adb
 @@ -2165,7 +2165,9 @@ package body Sem_Ch5 is

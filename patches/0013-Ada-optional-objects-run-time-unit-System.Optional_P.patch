@@ -1,4 +1,4 @@
-From 914f0d75fd125ef04c8799a2fad115784431e574 Mon Sep 17 00:00:00 2001
+From b95bed58bcaf0192cb25979c38f322d31cdc86ae Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Fri, 4 Dec 2026 17:36:19 +0100
 Subject: [PATCH 13/58] Ada: optional objects, run-time unit
@@ -22,7 +22,7 @@ the release checks. Not used by the compiler yet (rtsfind entries only).
  create mode 100644 gcc/ada/libgnat/s-optpin.ads
 
 diff --git a/gcc/ada/Makefile.rtl b/gcc/ada/Makefile.rtl
-index fbb0a0b2e..37fbb0a91 100644
+index fbb0a0b2ee..37fbb0a912 100644
 --- a/gcc/ada/Makefile.rtl
 +++ b/gcc/ada/Makefile.rtl
 @@ -660,6 +660,7 @@ GNATRTL_NONTASKING_OBJS= \
@@ -35,7 +35,7 @@ index fbb0a0b2e..37fbb0a91 100644
    s-oslock$(objext) \
 diff --git a/gcc/ada/libgnat/s-optpin.adb b/gcc/ada/libgnat/s-optpin.adb
 new file mode 100644
-index 000000000..289ed38d5
+index 0000000000..289ed38d5b
 --- /dev/null
 +++ b/gcc/ada/libgnat/s-optpin.adb
 @@ -0,0 +1,357 @@
@@ -398,7 +398,7 @@ index 000000000..289ed38d5
 +end System.Optional_Pins;
 diff --git a/gcc/ada/libgnat/s-optpin.ads b/gcc/ada/libgnat/s-optpin.ads
 new file mode 100644
-index 000000000..3f01e16a7
+index 0000000000..3f01e16a7f
 --- /dev/null
 +++ b/gcc/ada/libgnat/s-optpin.ads
 @@ -0,0 +1,92 @@
@@ -495,7 +495,7 @@ index 000000000..3f01e16a7
 +
 +end System.Optional_Pins;
 diff --git a/gcc/ada/rtsfind.ads b/gcc/ada/rtsfind.ads
-index 92a9bba80..29f74e513 100644
+index 92a9bba80e..29f74e513b 100644
 --- a/gcc/ada/rtsfind.ads
 +++ b/gcc/ada/rtsfind.ads
 @@ -298,6 +298,7 @@ package Rtsfind is

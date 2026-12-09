@@ -1,4 +1,4 @@
-From 449f4de5e220aa4cf8fe87bfbc02edc989cc7982 Mon Sep 17 00:00:00 2001
+From a8bf4c41bf576d7306dca8782bbec8257374d244 Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Tue, 8 Dec 2026 18:38:06 +0100
 Subject: [PATCH 56/58] Optional objects: X'Move of a pinned block raises
@@ -21,7 +21,7 @@ are kept.
  2 files changed, 42 insertions(+), 36 deletions(-)
 
 diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
-index a7c123c70..4690940a3 100644
+index a7c123c701..4690940a32 100644
 --- a/gcc/ada/optional_objects.adb
 +++ b/gcc/ada/optional_objects.adb
 @@ -1346,7 +1346,7 @@ package body Optional_Objects is
@@ -159,7 +159,7 @@ index a7c123c70..4690940a3 100644
                   Return_Object_Declarations => New_List (
                     Make_Object_Declaration (Loc,
 diff --git a/gcc/ada/optional_objects.ads b/gcc/ada/optional_objects.ads
-index d652b0865..e1b736ec9 100644
+index d652b0865c..e1b736ec9b 100644
 --- a/gcc/ada/optional_objects.ads
 +++ b/gcc/ada/optional_objects.ads
 @@ -336,10 +336,13 @@ package Optional_Objects is

@@ -1,4 +1,4 @@
-From 8573baf87c715a0537255cc410dc68ead89bcf68 Mon Sep 17 00:00:00 2001
+From d106ab3f2bb391d4561517c77d17a906fcf82707 Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Fri, 4 Dec 2026 18:32:30 +0100
 Subject: [PATCH 14/58] Ada: optional objects, interference check (pins)
@@ -81,7 +81,7 @@ objects does not depend on the check).
  18 files changed, 3456 insertions(+), 215 deletions(-)
 
 diff --git a/gcc/ada/checks.adb b/gcc/ada/checks.adb
-index 3a0f86fc7..63bd0d113 100644
+index 3a0f86fc7f..63bd0d113a 100644
 --- a/gcc/ada/checks.adb
 +++ b/gcc/ada/checks.adb
 @@ -8093,6 +8093,19 @@ package body Checks is
@@ -105,7 +105,7 @@ index 3a0f86fc7..63bd0d113 100644
     -- Initialize --
     ----------------
 diff --git a/gcc/ada/checks.ads b/gcc/ada/checks.ads
-index 5c0069774..13da89dbd 100644
+index 5c00697742..13da89dbd2 100644
 --- a/gcc/ada/checks.ads
 +++ b/gcc/ada/checks.ads
 @@ -66,6 +66,7 @@ package Checks is
@@ -117,7 +117,7 @@ index 5c0069774..13da89dbd 100644
     function Overflow_Checks_Suppressed       (E : Entity_Id) return Boolean;
     function Predicate_Checks_Suppressed      (E : Entity_Id) return Boolean;
 diff --git a/gcc/ada/einfo.ads b/gcc/ada/einfo.ads
-index 5af7fa545..efa4ac90d 100644
+index 5af7fa5452..efa4ac90d7 100644
 --- a/gcc/ada/einfo.ads
 +++ b/gcc/ada/einfo.ads
 @@ -4046,6 +4046,14 @@ package Einfo is
@@ -144,7 +144,7 @@ index 5af7fa545..efa4ac90d 100644
     --    Size_Depends_On_Discriminant
     --    Size_Known_At_Compile_Time
 diff --git a/gcc/ada/exp_ch4.adb b/gcc/ada/exp_ch4.adb
-index 44a72fc64..524f78efd 100644
+index 44a72fc645..524f78efd4 100644
 --- a/gcc/ada/exp_ch4.adb
 +++ b/gcc/ada/exp_ch4.adb
 @@ -5649,6 +5649,13 @@ package body Exp_Ch4 is
@@ -162,7 +162,7 @@ index 44a72fc64..524f78efd 100644
  
        Insert_Dereference_Action (Prefix (N));
 diff --git a/gcc/ada/exp_ch5.adb b/gcc/ada/exp_ch5.adb
-index e072345d4..64d3ab084 100644
+index e072345d49..64d3ab0847 100644
 --- a/gcc/ada/exp_ch5.adb
 +++ b/gcc/ada/exp_ch5.adb
 @@ -2497,6 +2497,17 @@ package body Exp_Ch5 is
@@ -223,7 +223,7 @@ index e072345d4..64d3ab084 100644
  
     --------------------------------
 diff --git a/gcc/ada/exp_ch6.adb b/gcc/ada/exp_ch6.adb
-index 2c25238f8..f206484f8 100644
+index 2c25238f83..f206484f85 100644
 --- a/gcc/ada/exp_ch6.adb
 +++ b/gcc/ada/exp_ch6.adb
 @@ -2191,6 +2191,7 @@ package body Exp_Ch6 is
@@ -235,7 +235,7 @@ index 2c25238f8..f206484f8 100644
                 else
                    Lhs := New_Occurrence_Of (Var, Loc);
 diff --git a/gcc/ada/exp_ch7.adb b/gcc/ada/exp_ch7.adb
-index c62529c49..cd716c223 100644
+index c62529c490..cd716c223c 100644
 --- a/gcc/ada/exp_ch7.adb
 +++ b/gcc/ada/exp_ch7.adb
 @@ -49,6 +49,7 @@ with Lib;            use Lib;
@@ -286,7 +286,7 @@ index c62529c49..cd716c223 100644
           Set_Declarations (N, New_List);
        end if;
 diff --git a/gcc/ada/exp_util.adb b/gcc/ada/exp_util.adb
-index 69b964aee..48797f26e 100644
+index 69b964aeee..48797f26e2 100644
 --- a/gcc/ada/exp_util.adb
 +++ b/gcc/ada/exp_util.adb
 @@ -8771,7 +8771,12 @@ package body Exp_Util is
@@ -318,7 +318,7 @@ index 69b964aee..48797f26e 100644
        --  If this is a side-effect-free attribute reference whose expressions
        --  are also side-effect-free and whose prefix is not a name, remove the
 diff --git a/gcc/ada/expander.adb b/gcc/ada/expander.adb
-index e5ecd2c70..39ce9d79a 100644
+index e5ecd2c705..39ce9d79a9 100644
 --- a/gcc/ada/expander.adb
 +++ b/gcc/ada/expander.adb
 @@ -43,6 +43,7 @@ with Exp_Ch13;       use Exp_Ch13;
@@ -344,7 +344,7 @@ index e5ecd2c70..39ce9d79a 100644
                 when N_Procedure_Call_Statement
                    | N_Statement_Other_Than_Procedure_Call
 diff --git a/gcc/ada/gen_il-fields.ads b/gcc/ada/gen_il-fields.ads
-index ff492ac5c..9371a42f4 100644
+index ff492ac5c4..9371a42f48 100644
 --- a/gcc/ada/gen_il-fields.ads
 +++ b/gcc/ada/gen_il-fields.ads
 @@ -863,6 +863,7 @@ package Gen_IL.Fields is
@@ -356,7 +356,7 @@ index ff492ac5c..9371a42f4 100644
        Original_Array_Type,
        Original_Protected_Subprogram,
 diff --git a/gcc/ada/gen_il-gen-gen_entities.adb b/gcc/ada/gen_il-gen-gen_entities.adb
-index dea4832da..9a87dbac9 100644
+index dea4832da6..9a87dbac9f 100644
 --- a/gcc/ada/gen_il-gen-gen_entities.adb
 +++ b/gcc/ada/gen_il-gen-gen_entities.adb
 @@ -532,6 +532,7 @@ begin -- Gen_IL.Gen.Gen_Entities
@@ -368,7 +368,7 @@ index dea4832da..9a87dbac9 100644
          Sm (Related_Expression, Node_Id),
          Sm (RM_Size, Uint),
 diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
-index 8c86e6b10..8d94f2f46 100644
+index 8c86e6b102..8d94f2f466 100644
 --- a/gcc/ada/optional_objects.adb
 +++ b/gcc/ada/optional_objects.adb
 @@ -23,6 +23,7 @@
@@ -4159,7 +4159,7 @@ index 8c86e6b10..8d94f2f46 100644
     -- Wrapper_Component_Name --
     ----------------------------
 diff --git a/gcc/ada/optional_objects.ads b/gcc/ada/optional_objects.ads
-index d80aa552b..8068d5df0 100644
+index d80aa552b2..8068d5df0d 100644
 --- a/gcc/ada/optional_objects.ads
 +++ b/gcc/ada/optional_objects.ads
 @@ -150,6 +150,21 @@ package Optional_Objects is
@@ -4311,7 +4311,7 @@ index d80aa552b..8068d5df0 100644
     --  N is an expression and Typ the type expected for it. If Typ is an
     --  optional wrapper type, rewrite N as the aggregate (_p => new T'(N)),
 diff --git a/gcc/ada/sem.adb b/gcc/ada/sem.adb
-index e3dde6216..cd83e8f62 100644
+index e3dde62166..cd83e8f624 100644
 --- a/gcc/ada/sem.adb
 +++ b/gcc/ada/sem.adb
 @@ -850,7 +850,12 @@ package body Sem is
@@ -4371,7 +4371,7 @@ index e3dde6216..cd83e8f62 100644
              Scope_Suppress.Suppress := Svs;
           end;
 diff --git a/gcc/ada/sem_ch5.adb b/gcc/ada/sem_ch5.adb
-index 45276120e..f944ad71e 100644
+index 45276120e8..f944ad71e5 100644
 --- a/gcc/ada/sem_ch5.adb
 +++ b/gcc/ada/sem_ch5.adb
 @@ -2458,6 +2458,27 @@ package body Sem_Ch5 is
@@ -4418,7 +4418,7 @@ index 45276120e..f944ad71e 100644
              Analyze (Name (N));
              Set_Etype (Id, Typ);
 diff --git a/gcc/ada/sem_res.adb b/gcc/ada/sem_res.adb
-index 2a3d9ce09..cc32928f1 100644
+index 2a3d9ce09e..cc32928f13 100644
 --- a/gcc/ada/sem_res.adb
 +++ b/gcc/ada/sem_res.adb
 @@ -406,7 +406,12 @@ package body Sem_Res is
@@ -4464,7 +4464,7 @@ index 2a3d9ce09..cc32928f1 100644
              Scope_Suppress.Suppress := Sva;
           end;
 diff --git a/gcc/ada/snames.ads-tmpl b/gcc/ada/snames.ads-tmpl
-index 510fac92e..a690b799a 100644
+index 510fac92ec..a690b799a5 100644
 --- a/gcc/ada/snames.ads-tmpl
 +++ b/gcc/ada/snames.ads-tmpl
 @@ -1279,6 +1279,7 @@ package Snames is
@@ -4476,7 +4476,7 @@ index 510fac92e..a690b799a 100644
     Last_Check_Name                     : constant Name_Id := N + $;
  
 diff --git a/gcc/ada/types.ads b/gcc/ada/types.ads
-index 6070130ac..0177e4ec4 100644
+index 6070130ac9..0177e4ec42 100644
 --- a/gcc/ada/types.ads
 +++ b/gcc/ada/types.ads
 @@ -701,10 +701,11 @@ package Types is

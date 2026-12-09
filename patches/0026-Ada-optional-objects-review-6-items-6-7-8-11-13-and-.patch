@@ -1,4 +1,4 @@
-From 3aef9b597d201306ef40a9c77783a5b1e5b33a7e Mon Sep 17 00:00:00 2001
+From 352a9e88a8589a3bd8b78af7b8a16f86ebcd0426 Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Fri, 4 Dec 2026 21:28:29 +0100
 Subject: [PATCH 26/58] Ada: optional objects, review 6 items 6, 7, 8, 11, 13
@@ -42,7 +42,7 @@ a detached block still referenced).
  1 file changed, 469 insertions(+), 104 deletions(-)
 
 diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
-index 80c642615..3cf10a7b3 100644
+index 80c6426152..3cf10a7b3d 100644
 --- a/gcc/ada/optional_objects.adb
 +++ b/gcc/ada/optional_objects.adb
 @@ -258,14 +258,23 @@ package body Optional_Objects is

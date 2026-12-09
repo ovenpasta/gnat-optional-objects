@@ -1,4 +1,4 @@
---  Fuzz seed 3003887 (review 11, full gate at a5a342772: rc1_na,
+--  Fuzz seed 3003887 (review 11, full gate at e5103daf8: rc1_na,
 --  mismatch_a0_na; again seed 6000105 in the first gate run of review 11:
 --  storage_error_a2), reduced with reduce.py (predicate: Storage_Error at
 --  -O2, none at -O0). FIXED in gigi (decl.cc, see below).

@@ -1,4 +1,4 @@
-From 81a0f61fd23ae15b8b8d0618581b39bba0592de3 Mon Sep 17 00:00:00 2001
+From 3a9d86db443cdddc18e3e8d4be3f639afe52be9a Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Sat, 5 Dec 2026 17:56:11 +0100
 Subject: [PATCH 29/58] Ada: optional objects, capture the source of an
@@ -13,7 +13,7 @@ closed before the target is replaced (review 7, FP2 and FP3).
  1 file changed, 17 insertions(+)
 
 diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
-index 8ae694905..13b2bf233 100644
+index 8ae6949058..13b2bf2331 100644
 --- a/gcc/ada/optional_objects.adb
 +++ b/gcc/ada/optional_objects.adb
 @@ -1212,6 +1212,23 @@ package body Optional_Objects is

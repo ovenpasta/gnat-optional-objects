@@ -1,4 +1,4 @@
-From 042362cce5ad6f3667ad69d53e0781a0312b8647 Mon Sep 17 00:00:00 2001
+From 786ef97491f51b51cfb96045f5e348cacb37b92e Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Fri, 4 Dec 2026 20:44:37 +0100
 Subject: [PATCH 22/58] Ada: optional objects, elementary actuals passed by
@@ -21,7 +21,7 @@ not known to be at most two words.
  2 files changed, 51 insertions(+), 11 deletions(-)
 
 diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
-index 80ae156f3..d24d55cef 100644
+index 80ae156f3d..d24d55cef9 100644
 --- a/gcc/ada/optional_objects.adb
 +++ b/gcc/ada/optional_objects.adb
 @@ -47,6 +47,7 @@ with Sem_Aux;        use Sem_Aux;
@@ -138,7 +138,7 @@ index 80ae156f3..d24d55cef 100644
  
     -----------------------------
 diff --git a/gcc/ada/optional_objects.ads b/gcc/ada/optional_objects.ads
-index 2c718a036..910c23ca9 100644
+index 2c718a0369..910c23ca9b 100644
 --- a/gcc/ada/optional_objects.ads
 +++ b/gcc/ada/optional_objects.ads
 @@ -147,8 +147,9 @@ package Optional_Objects is

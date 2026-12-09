@@ -1,4 +1,4 @@
-From bd0a847f3daac8a94eaefef946f8b2ccdec3fb41 Mon Sep 17 00:00:00 2001
+From 7b42e689298f88ecc2a999d28a97002a622a999d Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Fri, 4 Dec 2026 13:18:25 +0100
 Subject: [PATCH 05/58] Ada: optional wrappers, review fixes (phase 2.1)
@@ -40,7 +40,7 @@ GNAT extension, AI22-0152-1 (optional objects). Fixes after review:
  6 files changed, 344 insertions(+), 73 deletions(-)
 
 diff --git a/gcc/ada/freeze.adb b/gcc/ada/freeze.adb
-index 19f365117..4bc34ec97 100644
+index 19f365117c..4bc34ec978 100644
 --- a/gcc/ada/freeze.adb
 +++ b/gcc/ada/freeze.adb
 @@ -7745,10 +7745,15 @@ package body Freeze is
@@ -60,7 +60,7 @@ index 19f365117..4bc34ec97 100644
                 --  Case of pragma Default_Storage_Pool (null)
  
 diff --git a/gcc/ada/inline.adb b/gcc/ada/inline.adb
-index 05675723e..873720d44 100644
+index 05675723ee..873720d449 100644
 --- a/gcc/ada/inline.adb
 +++ b/gcc/ada/inline.adb
 @@ -4309,6 +4309,41 @@ package body Inline is
@@ -124,7 +124,7 @@ index 05675723e..873720d44 100644
             and then not Is_Unchecked_Conversion (Decl)
           then
 diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
-index de846d3c9..334e2e013 100644
+index de846d3c9d..334e2e0132 100644
 --- a/gcc/ada/optional_objects.adb
 +++ b/gcc/ada/optional_objects.adb
 @@ -29,6 +29,7 @@ with Einfo.Utils;    use Einfo.Utils;
@@ -570,7 +570,7 @@ index de846d3c9..334e2e013 100644
  
  end Optional_Objects;
 diff --git a/gcc/ada/optional_objects.ads b/gcc/ada/optional_objects.ads
-index c2c575a6c..6ac91ea5d 100644
+index c2c575a6cc..6ac91ea5db 100644
 --- a/gcc/ada/optional_objects.ads
 +++ b/gcc/ada/optional_objects.ads
 @@ -42,7 +42,7 @@
@@ -616,7 +616,7 @@ index c2c575a6c..6ac91ea5d 100644
     function Is_Optional_Wrapper_Reference (N : Node_Id) return Boolean;
     --  True if N is a reference to an optional wrapper type, as produced by
 diff --git a/gcc/ada/sem_ch3.adb b/gcc/ada/sem_ch3.adb
-index 1bf9dd54a..3c1620274 100644
+index 1bf9dd54ab..3c16202748 100644
 --- a/gcc/ada/sem_ch3.adb
 +++ b/gcc/ada/sem_ch3.adb
 @@ -3505,14 +3505,6 @@ package body Sem_Ch3 is
@@ -669,7 +669,7 @@ index 1bf9dd54a..3c1620274 100644
              --  created already. Use it for the private type as well, in order
              --  to prevent multiple incompatible class-wide types that may be
 diff --git a/gcc/ada/sprint.adb b/gcc/ada/sprint.adb
-index eaccb95ed..4ed306eca 100644
+index eaccb95eda..4ed306ecaf 100644
 --- a/gcc/ada/sprint.adb
 +++ b/gcc/ada/sprint.adb
 @@ -174,6 +174,13 @@ package body Sprint is

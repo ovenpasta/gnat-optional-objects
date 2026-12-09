@@ -1,4 +1,4 @@
-From 2d461a0512688a4702e27ecc1a78b172fab590ad Mon Sep 17 00:00:00 2001
+From 4ead34feea96e6a786f4c6575beedd241cabf4e2 Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Fri, 4 Dec 2026 16:44:09 +0100
 Subject: [PATCH 12/58] Ada: optional objects, review 4 fixes
@@ -41,7 +41,7 @@ GNAT extension, AI22-0152-1 (optional objects).
  6 files changed, 681 insertions(+), 74 deletions(-)
 
 diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
-index e16bfaa8d..8c86e6b10 100644
+index e16bfaa8d6..8c86e6b102 100644
 --- a/gcc/ada/optional_objects.adb
 +++ b/gcc/ada/optional_objects.adb
 @@ -91,6 +91,17 @@ package body Optional_Objects is
@@ -858,7 +858,7 @@ index e16bfaa8d..8c86e6b10 100644
     -- Process_Null_Inclusion --
     ----------------------------
 diff --git a/gcc/ada/optional_objects.ads b/gcc/ada/optional_objects.ads
-index a0d894571..d80aa552b 100644
+index a0d894571e..d80aa552b2 100644
 --- a/gcc/ada/optional_objects.ads
 +++ b/gcc/ada/optional_objects.ads
 @@ -132,27 +132,50 @@ package Optional_Objects is
@@ -1008,7 +1008,7 @@ index a0d894571..d80aa552b 100644
     procedure Process_Null_Inclusion (Ind : Node_Id; Context : Node_Id);
     --  Process subtype indication Ind, preceded by "null or", in Context (see
 diff --git a/gcc/ada/sem_ch12.adb b/gcc/ada/sem_ch12.adb
-index 1c3d1bec7..d74678cc9 100644
+index 1c3d1bec7f..d74678cc98 100644
 --- a/gcc/ada/sem_ch12.adb
 +++ b/gcc/ada/sem_ch12.adb
 @@ -45,6 +45,7 @@ with Nlists;         use Nlists;
@@ -1053,7 +1053,7 @@ index 1c3d1bec7..d74678cc9 100644
  
              if Nkind (N) = Nkind (Get_Associated_Node (N)) then
 diff --git a/gcc/ada/sem_ch5.adb b/gcc/ada/sem_ch5.adb
-index caaec412f..45276120e 100644
+index caaec412f5..45276120e8 100644
 --- a/gcc/ada/sem_ch5.adb
 +++ b/gcc/ada/sem_ch5.adb
 @@ -1102,6 +1102,12 @@ package body Sem_Ch5 is
@@ -1070,7 +1070,7 @@ index caaec412f..45276120e 100644
           if Nkind (Lhs) in N_Has_Entity then
              Error_Msg_NE -- CODEFIX
 diff --git a/gcc/ada/sem_ch8.adb b/gcc/ada/sem_ch8.adb
-index c46f3f417..8378a5343 100644
+index c46f3f4170..8378a5343d 100644
 --- a/gcc/ada/sem_ch8.adb
 +++ b/gcc/ada/sem_ch8.adb
 @@ -8294,7 +8294,19 @@ package body Sem_Ch8 is
@@ -1095,7 +1095,7 @@ index c46f3f417..8378a5343 100644
              declare
                 Sel_Name : constant Node_Id   := Selector_Name (N);
 diff --git a/gcc/ada/sem_res.adb b/gcc/ada/sem_res.adb
-index c50e4e0f3..2a3d9ce09 100644
+index c50e4e0f3b..2a3d9ce09e 100644
 --- a/gcc/ada/sem_res.adb
 +++ b/gcc/ada/sem_res.adb
 @@ -3695,6 +3695,11 @@ package body Sem_Res is

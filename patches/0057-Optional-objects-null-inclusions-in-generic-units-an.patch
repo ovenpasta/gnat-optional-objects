@@ -1,4 +1,4 @@
-From 41d39249171c891ca309b2403eb0d298425afa49 Mon Sep 17 00:00:00 2001
+From 694fbf89ea89e39d1d31ab65eb26dd65857a1d67 Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Tue, 8 Dec 2026 18:59:20 +0100
 Subject: [PATCH 57/58] Optional objects: null inclusions in generic units and
@@ -47,7 +47,7 @@ where its full view is visible and elementary, it is rejected.
  3 files changed, 283 insertions(+), 31 deletions(-)
 
 diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
-index 4690940a3..701014b98 100644
+index 4690940a32..701014b988 100644
 --- a/gcc/ada/optional_objects.adb
 +++ b/gcc/ada/optional_objects.adb
 @@ -183,6 +183,17 @@ package body Optional_Objects is
@@ -517,7 +517,7 @@ index 4690940a3..701014b98 100644
     -- Wrapper_Scope --
     -------------------
 diff --git a/gcc/ada/sem_ch12.adb b/gcc/ada/sem_ch12.adb
-index c9f5341c0..a34a17722 100644
+index c9f5341c04..a34a17722b 100644
 --- a/gcc/ada/sem_ch12.adb
 +++ b/gcc/ada/sem_ch12.adb
 @@ -4725,12 +4725,13 @@ package body Sem_Ch12 is
@@ -538,7 +538,7 @@ index c9f5341c0..a34a17722 100644
  
           if Nkind (Result_Definition (Spec)) = N_Access_Definition then
 diff --git a/gcc/ada/sem_ch3.adb b/gcc/ada/sem_ch3.adb
-index 19ec72b44..59150bc7c 100644
+index 19ec72b443..59150bc7c3 100644
 --- a/gcc/ada/sem_ch3.adb
 +++ b/gcc/ada/sem_ch3.adb
 @@ -3522,6 +3522,14 @@ package body Sem_Ch3 is

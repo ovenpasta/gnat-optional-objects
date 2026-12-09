@@ -1,4 +1,4 @@
-From 9b94052944885bc97bd157bcb0462107726a24aa Mon Sep 17 00:00:00 2001
+From f74f0f44c193ffb696554a84dc972eef21eb1f34 Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Sat, 5 Dec 2026 14:23:04 +0100
 Subject: [PATCH 28/58] Ada: optional objects, verifier of the interference
@@ -41,7 +41,7 @@ rejected cleanly instead of bug boxes.
  9 files changed, 4401 insertions(+), 367 deletions(-)
 
 diff --git a/gcc/ada/debug.adb b/gcc/ada/debug.adb
-index 7370d37a3..84cc3f75f 100644
+index 7370d37a36..84cc3f75f0 100644
 --- a/gcc/ada/debug.adb
 +++ b/gcc/ada/debug.adb
 @@ -179,7 +179,7 @@ package body Debug is
@@ -69,7 +69,7 @@ index 7370d37a3..84cc3f75f 100644
     --       the generation of a null-excluding runtime check on the prefix,
     --       even when the called subprogram has a first access parameter that
 diff --git a/gcc/ada/exp_ch4.adb b/gcc/ada/exp_ch4.adb
-index 524f78efd..e4c22a6ea 100644
+index 524f78efd4..e4c22a6ea2 100644
 --- a/gcc/ada/exp_ch4.adb
 +++ b/gcc/ada/exp_ch4.adb
 @@ -5715,6 +5715,15 @@ package body Exp_Ch4 is
@@ -89,7 +89,7 @@ index 524f78efd..e4c22a6ea 100644
        --  expression_with_actions node will be replaced by the reference.
  
 diff --git a/gcc/ada/exp_ch7.adb b/gcc/ada/exp_ch7.adb
-index cd716c223..54bf539e3 100644
+index cd716c223c..54bf539e3f 100644
 --- a/gcc/ada/exp_ch7.adb
 +++ b/gcc/ada/exp_ch7.adb
 @@ -6465,6 +6465,9 @@ package body Exp_Ch7 is
@@ -116,7 +116,7 @@ index cd716c223..54bf539e3 100644
        --  If there are no calls to component initialization, indicate that
        --  the procedure is trivial, so prevent calls to it.
 diff --git a/gcc/ada/expander.adb b/gcc/ada/expander.adb
-index 39ce9d79a..4c8b478f4 100644
+index 39ce9d79a9..4c8b478f43 100644
 --- a/gcc/ada/expander.adb
 +++ b/gcc/ada/expander.adb
 @@ -178,6 +178,13 @@ package body Expander is
@@ -134,7 +134,7 @@ index 39ce9d79a..4c8b478f4 100644
              --  expansion activity required in each case, see bodies of
              --  corresponding expand routines.
 diff --git a/gcc/ada/frontend.adb b/gcc/ada/frontend.adb
-index 0ab416a7d..146c1a728 100644
+index 0ab416a7d3..146c1a728f 100644
 --- a/gcc/ada/frontend.adb
 +++ b/gcc/ada/frontend.adb
 @@ -42,6 +42,7 @@ with Live;           use Live;
@@ -160,7 +160,7 @@ index 0ab416a7d..146c1a728 100644
  
              if Total_Errors_Detected = 0 then
 diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
-index 3cf10a7b3..8ae694905 100644
+index 3cf10a7b3d..8ae6949058 100644
 --- a/gcc/ada/optional_objects.adb
 +++ b/gcc/ada/optional_objects.adb
 @@ -24,21 +24,25 @@
@@ -5345,7 +5345,7 @@ index 3cf10a7b3..8ae694905 100644
     -- Wrap_Pinned_Loop --
     ----------------------
 diff --git a/gcc/ada/optional_objects.ads b/gcc/ada/optional_objects.ads
-index 066de78d8..56a770d2d 100644
+index 066de78d8d..56a770d2d1 100644
 --- a/gcc/ada/optional_objects.ads
 +++ b/gcc/ada/optional_objects.ads
 @@ -251,6 +251,14 @@ package Optional_Objects is
@@ -5475,7 +5475,7 @@ index 066de78d8..56a770d2d 100644
     --  Return the name of the component of optional wrappers ("_p"), which
     --  cannot be written in the source.
 diff --git a/gcc/ada/sem_ch4.adb b/gcc/ada/sem_ch4.adb
-index de92535d8..e81123b57 100644
+index de92535d84..e81123b57f 100644
 --- a/gcc/ada/sem_ch4.adb
 +++ b/gcc/ada/sem_ch4.adb
 @@ -3577,6 +3577,15 @@ package body Sem_Ch4 is
@@ -5495,7 +5495,7 @@ index de92535d8..e81123b57 100644
                 Error_Msg_NE
                   ("subtype& has ghost predicate, "
 diff --git a/gcc/ada/sem_ch5.adb b/gcc/ada/sem_ch5.adb
-index f944ad71e..4043fd9fe 100644
+index f944ad71e5..4043fd9fe4 100644
 --- a/gcc/ada/sem_ch5.adb
 +++ b/gcc/ada/sem_ch5.adb
 @@ -2161,6 +2161,12 @@ package body Sem_Ch5 is

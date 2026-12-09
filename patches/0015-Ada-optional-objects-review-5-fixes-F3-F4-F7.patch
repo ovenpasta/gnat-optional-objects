@@ -1,4 +1,4 @@
-From 8b1e0082c56b4db6f6d9903a5841447ef20c661b Mon Sep 17 00:00:00 2001
+From cf3fdbe79c2d426cc751df58b5500369a20a3857 Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Fri, 4 Dec 2026 18:35:42 +0100
 Subject: [PATCH 15/58] Ada: optional objects, review 5 fixes (F3, F4, F7)
@@ -23,7 +23,7 @@ GNAT extension, AI22-0152-1 (optional objects).
  2 files changed, 96 insertions(+), 54 deletions(-)
 
 diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
-index 8d94f2f46..bc0148e26 100644
+index 8d94f2f466..bc0148e263 100644
 --- a/gcc/ada/optional_objects.adb
 +++ b/gcc/ada/optional_objects.adb
 @@ -55,6 +55,7 @@ with Sinfo.Utils;    use Sinfo.Utils;
@@ -234,7 +234,7 @@ index 8d94f2f46..bc0148e26 100644
                and then Present (Entity (Act))
                and then Is_Type (Entity (Act))
 diff --git a/gcc/ada/optional_objects.ads b/gcc/ada/optional_objects.ads
-index 8068d5df0..cf3ae606b 100644
+index 8068d5df0d..cf3ae606b5 100644
 --- a/gcc/ada/optional_objects.ads
 +++ b/gcc/ada/optional_objects.ads
 @@ -181,7 +181,9 @@ package Optional_Objects is

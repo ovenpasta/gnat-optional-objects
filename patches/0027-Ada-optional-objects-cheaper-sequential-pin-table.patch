@@ -1,4 +1,4 @@
-From 64954189e48510ce981f2725d0d9d22f599e71c8 Mon Sep 17 00:00:00 2001
+From 28aede6a4edaaebe99ac13c6bc2f115b80e353f4 Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Fri, 4 Dec 2026 21:52:14 +0100
 Subject: [PATCH 27/58] Ada: optional objects, cheaper sequential pin table
@@ -15,7 +15,7 @@ a stack overflow there leaves no inconsistent state, without a probe.
  2 files changed, 67 insertions(+), 45 deletions(-)
 
 diff --git a/gcc/ada/libgnat/s-optpin.adb b/gcc/ada/libgnat/s-optpin.adb
-index 017a84ff0..e226f6c7d 100644
+index 017a84ff0f..e226f6c7d6 100644
 --- a/gcc/ada/libgnat/s-optpin.adb
 +++ b/gcc/ada/libgnat/s-optpin.adb
 @@ -151,9 +151,11 @@ package body System.Optional_Pins is
@@ -254,7 +254,7 @@ index 017a84ff0..e226f6c7d 100644
              Find (T.Desc'Access, Block, Pos, Found);
  
 diff --git a/gcc/ada/libgnat/s-optpin.ads b/gcc/ada/libgnat/s-optpin.ads
-index 6419f3ed2..36541a03c 100644
+index 6419f3ed2b..36541a03c2 100644
 --- a/gcc/ada/libgnat/s-optpin.ads
 +++ b/gcc/ada/libgnat/s-optpin.ads
 @@ -82,8 +82,8 @@

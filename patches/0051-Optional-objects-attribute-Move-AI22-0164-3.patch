@@ -1,4 +1,4 @@
-From 3c180e53cdbaeff5dbfa7ba33082087e281cf734 Mon Sep 17 00:00:00 2001
+From 02fdb01b46187b95cd8f032d8e406f8a1faa6499 Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Tue, 8 Dec 2026 11:33:31 +0100
 Subject: [PATCH 51/58] Optional objects: attribute Move (AI22-0164-3)
@@ -40,7 +40,7 @@ null inclusions only).
  11 files changed, 617 insertions(+), 1 deletion(-)
 
 diff --git a/gcc/ada/einfo.ads b/gcc/ada/einfo.ads
-index efa4ac90d..1eee20f1e 100644
+index efa4ac90d7..1eee20f1e9 100644
 --- a/gcc/ada/einfo.ads
 +++ b/gcc/ada/einfo.ads
 @@ -4046,6 +4046,13 @@ package Einfo is
@@ -66,7 +66,7 @@ index efa4ac90d..1eee20f1e 100644
     --    Partial_View_Has_Unknown_Discr
     --    Size_Depends_On_Discriminant
 diff --git a/gcc/ada/exp_aggr.adb b/gcc/ada/exp_aggr.adb
-index d83ffa5d4..58410a675 100644
+index d83ffa5d4f..58410a6756 100644
 --- a/gcc/ada/exp_aggr.adb
 +++ b/gcc/ada/exp_aggr.adb
 @@ -47,6 +47,7 @@ with Namet;          use Namet;
@@ -92,7 +92,7 @@ index d83ffa5d4..58410a675 100644
  
        if Is_Record_Type (T)
 diff --git a/gcc/ada/exp_attr.adb b/gcc/ada/exp_attr.adb
-index 022b29fbe..8e214a459 100644
+index 022b29fbeb..8e214a4591 100644
 --- a/gcc/ada/exp_attr.adb
 +++ b/gcc/ada/exp_attr.adb
 @@ -5738,6 +5738,15 @@ package body Exp_Attr is
@@ -112,7 +112,7 @@ index 022b29fbe..8e214a459 100644
        -- Object_Size --
        -----------------
 diff --git a/gcc/ada/exp_ch7.adb b/gcc/ada/exp_ch7.adb
-index 54bf539e3..cba1c49c8 100644
+index 54bf539e3f..cba1c49c8f 100644
 --- a/gcc/ada/exp_ch7.adb
 +++ b/gcc/ada/exp_ch7.adb
 @@ -5298,6 +5298,26 @@ package body Exp_Ch7 is
@@ -143,7 +143,7 @@ index 54bf539e3..cba1c49c8 100644
  
           Insert_List_After_And_Analyze (Insert_Nod, Act_Cleanup);
 diff --git a/gcc/ada/gen_il-fields.ads b/gcc/ada/gen_il-fields.ads
-index 9371a42f4..a866fac43 100644
+index 9371a42f48..a866fac430 100644
 --- a/gcc/ada/gen_il-fields.ads
 +++ b/gcc/ada/gen_il-fields.ads
 @@ -863,6 +863,7 @@ package Gen_IL.Fields is
@@ -155,7 +155,7 @@ index 9371a42f4..a866fac43 100644
        Original_Access_Type,
        Original_Array_Type,
 diff --git a/gcc/ada/gen_il-gen-gen_entities.adb b/gcc/ada/gen_il-gen-gen_entities.adb
-index 9a87dbac9..a775ad36b 100644
+index 9a87dbac9f..a775ad36b3 100644
 --- a/gcc/ada/gen_il-gen-gen_entities.adb
 +++ b/gcc/ada/gen_il-gen-gen_entities.adb
 @@ -532,6 +532,7 @@ begin -- Gen_IL.Gen.Gen_Entities
@@ -167,7 +167,7 @@ index 9a87dbac9..a775ad36b 100644
          Sm (Partial_View_Has_Unknown_Discr, Flag),
          Sm (Related_Expression, Node_Id),
 diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
-index efb05d15a..990e564b5 100644
+index efb05d15aa..990e564b51 100644
 --- a/gcc/ada/optional_objects.adb
 +++ b/gcc/ada/optional_objects.adb
 @@ -636,6 +636,150 @@ package body Optional_Objects is
@@ -724,7 +724,7 @@ index efb05d15a..990e564b5 100644
                       return True;
  
 diff --git a/gcc/ada/optional_objects.ads b/gcc/ada/optional_objects.ads
-index 9ca9a0f71..17abf442c 100644
+index 9ca9a0f716..17abf442c3 100644
 --- a/gcc/ada/optional_objects.ads
 +++ b/gcc/ada/optional_objects.ads
 @@ -102,6 +102,23 @@ with Types; use Types;
@@ -811,7 +811,7 @@ index 9ca9a0f71..17abf442c 100644
       (N       : Node_Id;
        Subp    : Entity_Id;
 diff --git a/gcc/ada/sem_attr.adb b/gcc/ada/sem_attr.adb
-index d8e455366..4b9c0c215 100644
+index d8e455366a..4b9c0c215c 100644
 --- a/gcc/ada/sem_attr.adb
 +++ b/gcc/ada/sem_attr.adb
 @@ -5473,6 +5473,25 @@ package body Sem_Attr is
@@ -857,7 +857,7 @@ index d8e455366..4b9c0c215 100644
        -- Null_Parameter --
        --------------------
 diff --git a/gcc/ada/sem_attr.ads b/gcc/ada/sem_attr.ads
-index 7f77e52eb..3f955b270 100644
+index 7f77e52eba..3f955b2702 100644
 --- a/gcc/ada/sem_attr.ads
 +++ b/gcc/ada/sem_attr.ads
 @@ -369,6 +369,16 @@ package Sem_Attr is
@@ -878,7 +878,7 @@ index 7f77e52eb..3f955b270 100644
        -- Null_Parameter --
        --------------------
 diff --git a/gcc/ada/snames.ads-tmpl b/gcc/ada/snames.ads-tmpl
-index a690b799a..f326aa22a 100644
+index a690b799a5..f326aa22a2 100644
 --- a/gcc/ada/snames.ads-tmpl
 +++ b/gcc/ada/snames.ads-tmpl
 @@ -1019,6 +1019,7 @@ package Snames is

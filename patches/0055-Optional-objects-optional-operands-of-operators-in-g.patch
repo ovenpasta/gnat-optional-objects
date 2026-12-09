@@ -1,4 +1,4 @@
-From 0f12aa1d2b96c6ced4ff078efe51ba884720c859 Mon Sep 17 00:00:00 2001
+From 28f0e9f1d5d98389f8f804fc00b6c492c6c7ca4d Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Tue, 8 Dec 2026 13:32:42 +0100
 Subject: [PATCH 55/58] Optional objects: optional operands of operators in
@@ -16,7 +16,7 @@ resolved again in the instance.
  3 files changed, 40 insertions(+), 3 deletions(-)
 
 diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
-index 704cd7566..a7c123c70 100644
+index 704cd75661..a7c123c701 100644
 --- a/gcc/ada/optional_objects.adb
 +++ b/gcc/ada/optional_objects.adb
 @@ -9517,6 +9517,18 @@ package body Optional_Objects is
@@ -39,7 +39,7 @@ index 704cd7566..a7c123c70 100644
  
        elsif Is_Optional_Aggregate (N) then
 diff --git a/gcc/ada/optional_objects.ads b/gcc/ada/optional_objects.ads
-index 40d76e895..d652b0865 100644
+index 40d76e895a..d652b0865c 100644
 --- a/gcc/ada/optional_objects.ads
 +++ b/gcc/ada/optional_objects.ads
 @@ -577,8 +577,9 @@ package Optional_Objects is
@@ -55,7 +55,7 @@ index 40d76e895..d652b0865 100644
     --  are saved in the generic template, the rewriting being done again in
     --  each instance.
 diff --git a/gcc/ada/sem_ch12.adb b/gcc/ada/sem_ch12.adb
-index d74678cc9..c9f5341c0 100644
+index d74678cc98..c9f5341c04 100644
 --- a/gcc/ada/sem_ch12.adb
 +++ b/gcc/ada/sem_ch12.adb
 @@ -18404,7 +18404,31 @@ package body Sem_Ch12 is

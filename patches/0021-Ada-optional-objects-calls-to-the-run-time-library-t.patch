@@ -1,4 +1,4 @@
-From 6e393fa90d784c7ca001c757643f6440afc9f7f3 Mon Sep 17 00:00:00 2001
+From 4e7604fb04f902adcd7f6ae7014f3d821b4f149c Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Fri, 4 Dec 2026 20:40:15 +0100
 Subject: [PATCH 21/58] Ada: optional objects, calls to the run-time library
@@ -26,7 +26,7 @@ the known-safe library types as running no user code.
  1 file changed, 335 insertions(+), 40 deletions(-)
 
 diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
-index 3f4e7a2c3..80ae156f3 100644
+index 3f4e7a2c3a..80ae156f3d 100644
 --- a/gcc/ada/optional_objects.adb
 +++ b/gcc/ada/optional_objects.adb
 @@ -188,15 +188,21 @@ package body Optional_Objects is

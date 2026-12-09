@@ -1,4 +1,4 @@
-From 5b242ddc3f6bff70f4ed6d2fec001cc4be2f645a Mon Sep 17 00:00:00 2001
+From c5dfea3f234dc55063a19df6ad8cee35c8ca7ce4 Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Fri, 4 Dec 2026 14:12:21 +0100
 Subject: [PATCH 07/58] Ada: optional objects, abort deferral and case
@@ -22,7 +22,7 @@ GNAT extension, AI22-0152-1 (optional objects).
  3 files changed, 25 insertions(+), 4 deletions(-)
 
 diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
-index 6011b1080..f1837c61f 100644
+index 6011b10809..f1837c61f9 100644
 --- a/gcc/ada/optional_objects.adb
 +++ b/gcc/ada/optional_objects.adb
 @@ -38,6 +38,7 @@ with Nmake;          use Nmake;
@@ -69,7 +69,7 @@ index 6011b1080..f1837c61f 100644
  
        --  Local variables
 diff --git a/gcc/ada/sem_ch4.adb b/gcc/ada/sem_ch4.adb
-index 81f59b5ce..337b79889 100644
+index 81f59b5ce7..337b798890 100644
 --- a/gcc/ada/sem_ch4.adb
 +++ b/gcc/ada/sem_ch4.adb
 @@ -5438,6 +5438,7 @@ package body Sem_Ch4 is
@@ -81,7 +81,7 @@ index 81f59b5ce..337b79889 100644
           Rewrite_Optional_Prefix (Pref);
           Prefix_Type := Etype (Pref);
 diff --git a/gcc/ada/sem_ch5.adb b/gcc/ada/sem_ch5.adb
-index 56c376724..12b71d1f3 100644
+index 56c3767245..12b71d1f33 100644
 --- a/gcc/ada/sem_ch5.adb
 +++ b/gcc/ada/sem_ch5.adb
 @@ -1615,7 +1615,17 @@ package body Sem_Ch5 is

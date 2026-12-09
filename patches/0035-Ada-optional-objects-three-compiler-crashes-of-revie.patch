@@ -1,4 +1,4 @@
-From e324379a2c19e5378f75730346f47516a24205e7 Mon Sep 17 00:00:00 2001
+From 8c66c5385169f602d68a6429bc7d3ebb1e186a8b Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Sat, 5 Dec 2026 22:20:06 +0100
 Subject: [PATCH 35/58] Ada: optional objects, three compiler crashes of review
@@ -27,7 +27,7 @@ which kept the static flag (Program_Error at sem_eval.adb:4677).
  2 files changed, 70 insertions(+)
 
 diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
-index f26fdc442..272cf2674 100644
+index f26fdc4420..272cf26740 100644
 --- a/gcc/ada/optional_objects.adb
 +++ b/gcc/ada/optional_objects.adb
 @@ -36,6 +36,7 @@ with Exp_Ch4;        use Exp_Ch4;
@@ -121,7 +121,7 @@ index f26fdc442..272cf2674 100644
           --  region that contains Decl.
  
 diff --git a/gcc/ada/sem_ch5.adb b/gcc/ada/sem_ch5.adb
-index 3045327d6..2cc557bc8 100644
+index 3045327d68..2cc557bc8a 100644
 --- a/gcc/ada/sem_ch5.adb
 +++ b/gcc/ada/sem_ch5.adb
 @@ -4877,6 +4877,7 @@ package body Sem_Ch5 is
