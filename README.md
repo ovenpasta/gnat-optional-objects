@@ -104,7 +104,7 @@ design is in `docs/DESIGN_phase2_3.md` and `docs/DESIGN_interference.md`.
 
 Three ways, all GNAT 16.1.0 plus the patches. The Alire crate and the
 prebuilt tarball (release `16.1.0-optional.1`) contain the first 58
-patches; the fixes of patches 59 to 66 are only in the sources for now.
+patches; the fixes of patches 59 to 67 are only in the sources for now.
 Compile with `-gnatX0` (or
 `pragma Extensions_Allowed (All_Extensions)`).
 
@@ -137,7 +137,7 @@ sanitizer run-times (`-fsanitize=address`).
 
 ### From source
 
-The compiler changes are 66 commits on top of the GCC 16.1.0 release:
+The compiler changes are 67 commits on top of the GCC 16.1.0 release:
 
 - browse them on the `optional-objects` branch of
   [ovenpasta/gcc](https://github.com/ovenpasta/gcc/tree/optional-objects),
@@ -147,8 +147,8 @@ The compiler changes are 66 commits on top of the GCC 16.1.0 release:
   disk).
 
 The changes are in the front end (`gcc/ada`), one run-time unit
-(`System.Optional_Pins`) and a small hook in `s-tasini`. Patch 64 is a fix
-of a crash in the GCC optimizer that is not related to optional objects.
+(`System.Optional_Pins`) and a small hook in `s-tasini`. Patches 64 and
+67 fix a crash in the GCC optimizer that is not related to optional objects.
 
 ## Testing
 
