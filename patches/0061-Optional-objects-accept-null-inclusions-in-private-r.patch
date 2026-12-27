@@ -1,0 +1,82 @@
+From e3b5986397df76dca783a8b2be37e343492ad67c Mon Sep 17 00:00:00 2001
+From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
+Date: Sat, 26 Dec 2026 16:53:29 +0100
+Subject: [PATCH 61/66] Optional objects: accept null inclusions in private
+ recursive types
+
+The full view of a private type has no incomplete view, so the wrapper
+designates the type itself. The wrapper that a null inclusion of the private
+type has recorded on the partial view is also that of the full view.
+---
+ gcc/ada/optional_objects.adb |  8 +++++++-
+ gcc/ada/optional_objects.ads |  6 ++++--
+ gcc/ada/sem_ch3.adb          | 10 ++++++++++
+ 3 files changed, 21 insertions(+), 3 deletions(-)
+
+diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
+index 256f277431..5bd9fb913b 100644
+--- a/gcc/ada/optional_objects.adb
++++ b/gcc/ada/optional_objects.adb
+@@ -8168,7 +8168,13 @@ package body Optional_Objects is
+             Push_Scope (Scop);
+          end if;
+ 
+-         if Present (Self_Typ) then
++         --  The full view of a private type has no incomplete view: its entity
++         --  is that of the private type declaration, which already precedes
++         --  the wrapper, and is designated directly, as by an anonymous access
++         --  component (see Sem_Ch3.Check_Anonymous_Access_Component).
++
++         if Present (Self_Typ) and then Present (Incomplete_View (Self_Typ))
++         then
+             W :=
+               Build_Wrapper
+                 (Typ    => Typ,
+diff --git a/gcc/ada/optional_objects.ads b/gcc/ada/optional_objects.ads
+index 6968562127..2794c51847 100644
+--- a/gcc/ada/optional_objects.ads
++++ b/gcc/ada/optional_objects.ads
+@@ -64,7 +64,9 @@
+ --  access type then designates an incomplete view of the record type (see
+ --  Sem_Ch3.Check_Anonymous_Access_Component). The wrapper of an incomplete
+ --  type is also recorded on its full view when the type is completed, and
+---  the full view is checked then.
++--  the full view is checked then. If the record type is the full view of a
++--  private type, there is no incomplete view, and the access type designates
++--  the type itself, whose entity comes from the private type declaration.
+ 
+ --  For a type declared in another unit (a library package, a child unit,
+ --  an instance, or Standard for null or String), the wrapper is declared
+@@ -531,7 +533,7 @@ package Optional_Objects is
+    --  Ind and Context are as for Legal_Null_Inclusion, which must have
+    --  returned True. Find or generate the optional wrapper of the type of Ind
+    --  and rewrite Ind as a reference to the wrapper. If Self_Typ is present,
+-   --  its incomplete view must have been declared already.
++   --  its incomplete or partial view must have been declared already.
+ 
+    function Make_Optional_Equality_Call
+      (W   : Entity_Id;
+diff --git a/gcc/ada/sem_ch3.adb b/gcc/ada/sem_ch3.adb
+index 59150bc7c3..d18254a8af 100644
+--- a/gcc/ada/sem_ch3.adb
++++ b/gcc/ada/sem_ch3.adb
+@@ -19083,6 +19083,16 @@ package body Sem_Ch3 is
+ 
+             Set_Full_View (Id, Prev);
+             New_Id := Prev;
++
++            --  GNAT extension (AI22-0152-1): the optional wrapper that a null
++            --  inclusion of the private type has recorded on the partial view,
++            --  now Id, is also that of the full view. It must be known before
++            --  the full declaration is analyzed, since a component may contain
++            --  a null inclusion of the type itself.
++
++            if Present (Optional_Wrapper (Id)) then
++               Set_Optional_Wrapper (Prev, Optional_Wrapper (Id));
++            end if;
+          end if;
+ 
+          --  Verify that full declaration conforms to partial one
+-- 
+2.47.3
+

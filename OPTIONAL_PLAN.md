@@ -412,6 +412,20 @@ Decision: **pins as a suppressible check; `Program_Error` on violation.**
 - Stock GNAT 16.1 defect seen, not fixed: an untagged derived type of a
   record with a controlled component finalizes that component twice.
 
+### Fixes after the first release — done at 28af2619c
+
+- Type invariants of `null or T` parameters and results are checked after
+  calls; invariant functions may have `null or T` parameters.
+- Null inclusions in private recursive types.
+- Crashes: checks of predicates and invariants after calls on parts of
+  optional objects, library-level generic units and instances, a component
+  of type `T` before one of type `null or T`, and an unrelated crash of
+  the GCC optimizer (`tree-ssa-sccvn.cc`).
+- Undefined symbols at link time for some private types.
+- Known defects: a type derived from an optional type is accepted but its
+  values share blocks (see the README); the invariants of `null or T`
+  components are not checked.
+
 ### Phase 6: storage pools on objects
 
 - `Storage_Pool` aspect on objects, per-scope bulk release, bounded pools,

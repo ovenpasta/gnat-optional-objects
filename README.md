@@ -82,6 +82,14 @@ several times the instructions of suppressed code.
   interface, limited, task and protected types, `null or` in generic
   subprogram profiles and formal parts, storage pools on objects,
   `'Swap`.
+- **Do not derive a type from an optional type** (`type D is new Opt`,
+  where `Opt` is a subtype of `null or T`), also through a generic that
+  derives from a formal type instantiated with an optional one. The
+  compiler accepts it, but copying a value of `D` does not copy the block
+  that holds it, so that freed memory can be read, and values can leak.
+  Use a subtype (`subtype D is Opt`) instead.
+- With `-gnata`, the invariant of `T` is checked for parameters and
+  results of type `null or T`, but not for components of that type.
 - Some legal shapes are rejected by the verifier (it prints a possible
   fix, usually "store the value in a constant first").
 - Not covered by the check: unchecked features, tasks sharing optionals
@@ -94,7 +102,10 @@ design is in `docs/DESIGN_phase2_3.md` and `docs/DESIGN_interference.md`.
 
 ## Getting the compiler
 
-Three ways, all GNAT 16.1.0 plus the patches. Compile with `-gnatX0` (or
+Three ways, all GNAT 16.1.0 plus the patches. The Alire crate and the
+prebuilt tarball (release `16.1.0-optional.1`) contain the first 58
+patches; the fixes of patches 59 to 66 are only in the sources for now.
+Compile with `-gnatX0` (or
 `pragma Extensions_Allowed (All_Extensions)`).
 
 ### With Alire (Linux x86-64)
@@ -126,7 +137,7 @@ sanitizer run-times (`-fsanitize=address`).
 
 ### From source
 
-The compiler changes are 58 commits on top of the GCC 16.1.0 release:
+The compiler changes are 66 commits on top of the GCC 16.1.0 release:
 
 - browse them on the `optional-objects` branch of
   [ovenpasta/gcc](https://github.com/ovenpasta/gcc/tree/optional-objects),
@@ -136,7 +147,8 @@ The compiler changes are 58 commits on top of the GCC 16.1.0 release:
   disk).
 
 The changes are in the front end (`gcc/ada`), one run-time unit
-(`System.Optional_Pins`) and a small hook in `s-tasini`.
+(`System.Optional_Pins`) and a small hook in `s-tasini`. Patch 64 is a fix
+of a crash in the GCC optimizer that is not related to optional objects.
 
 ## Testing
 
