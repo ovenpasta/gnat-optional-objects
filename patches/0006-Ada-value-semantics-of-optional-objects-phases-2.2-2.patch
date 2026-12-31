@@ -1,7 +1,7 @@
 From 175ce4cb7e39d0a0ab2bd87faaac50b0f2a85153 Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Fri, 4 Dec 2026 14:08:25 +0100
-Subject: [PATCH 06/58] Ada: value semantics of optional objects (phases 2.2,
+Subject: [PATCH 006/102] Ada: value semantics of optional objects (phases 2.2,
  2.3, 2.4, 3.1)
 
 GNAT extension, AI22-0152-1 (optional objects). After this change,

@@ -1,7 +1,7 @@
 From d084aa544a5ddadd0950c6d49d1175f8c26e525f Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Mon, 7 Dec 2026 20:37:00 +0100
-Subject: [PATCH 48/58] Optional objects: bounds of the fat pointer of an
+Subject: [PATCH 048/102] Optional objects: bounds of the fat pointer of an
  optional array may trap
 
 Fuzz seeds 3003887 and 6000105 (Storage_Error at -O2): in a loop whose

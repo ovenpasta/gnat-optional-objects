@@ -1,8 +1,8 @@
 From b9132ba1a23a7d6d7017c03cbc04716f0d1d6f16 Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Sun, 6 Dec 2026 12:35:19 +0100
-Subject: [PATCH 44/58] Optional objects: no finalization among the actuals of
- a call
+Subject: [PATCH 044/102] Optional objects: no finalization among the actuals
+ of a call
 
 Fuzz seed 530281 crashed gigi (gnat_to_gnu_entity, decl.cc:489): a
 declare expression with a constant of an optional type, as an actual of a

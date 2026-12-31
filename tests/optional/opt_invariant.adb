@@ -2,8 +2,8 @@
 --  set on a node that has an access definition (or array type definition).
 --  Every declaration below is diagnosed by the parser; -gnatq forces
 --  semantic analysis anyway and -gnatdt dumps the tree, which must not
---  contain a set null inclusion flag (opt_object.ads checks that the same
---  dump does show the flag when it is set).
+--  contain a set null inclusion flag (opt_object_class_reject.ads checks
+--  that the same dump does show the flag when it is set).
 
 procedure Opt_Invariant is
    type T is record

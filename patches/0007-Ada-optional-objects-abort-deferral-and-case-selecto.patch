@@ -1,7 +1,7 @@
 From c5dfea3f234dc55063a19df6ad8cee35c8ca7ce4 Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Fri, 4 Dec 2026 14:12:21 +0100
-Subject: [PATCH 07/58] Ada: optional objects, abort deferral and case
+Subject: [PATCH 007/102] Ada: optional objects, abort deferral and case
  selectors (phase 3.1)
 
 GNAT extension, AI22-0152-1 (optional objects).

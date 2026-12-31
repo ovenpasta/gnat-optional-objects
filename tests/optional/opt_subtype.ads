@@ -25,16 +25,16 @@ end Opt_Subtype;
 --  EXPECT: unit must be compiled with -gnatX0
 --  ERRORS: 6
 
---  With -gnatX0 (phase 2.1), S1 is a subtype of the optional wrapper of T;
---  the constrained and elementary forms are rejected
---  TEST: error -gnatX0
---  EXPECT: opt_subtype.ads:9:26: error: null inclusion of a constrained subtype is not yet supported
---  EXPECT: opt_subtype.ads:10:26: error: null inclusion is not yet supported for elementary types
---  ERRORS: 2
+--  With -gnatX0, S1 is a subtype of the optional wrapper of T, and the
+--  constrained forms S2 and S3 are accepted
+--  TEST: compile -gnatc -gnatX0
+--  NOT-EXPECT: error
 
---  -gnatG prints the wrapper type for S1, NULL OR for the rejected ones
---  TEST: error -gnatX0 -gnatG
---  EXPECT: subtype s1 is tNI;
---  EXPECT: subtype s2 is null or string (1 .. 10);
---  EXPECT: subtype s3 is null or integer range 1 .. 10;
---  ERRORS: 2
+--  -gnatG prints the wrapper type for S1, and the subtypes declared for the
+--  constraints of S2 and S3
+--  TEST: compile -gnatX0 -gnatG
+--  EXPECT: subtype opt_subtype__s1 is opt_subtype__tNI;
+--  EXPECT: subtype opt_subtype__s2NIS is string (1 .. 10);
+--  EXPECT: subtype opt_subtype__s3NIS is integer range 1 .. 10;
+--  NOT-EXPECT: is null or
+--  NOT-EXPECT: error:

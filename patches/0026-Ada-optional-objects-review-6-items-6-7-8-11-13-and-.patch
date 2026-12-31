@@ -1,7 +1,7 @@
 From 352a9e88a8589a3bd8b78af7b8a16f86ebcd0426 Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Fri, 4 Dec 2026 21:28:29 +0100
-Subject: [PATCH 26/58] Ada: optional objects, review 6 items 6, 7, 8, 11, 13
+Subject: [PATCH 026/102] Ada: optional objects, review 6 items 6, 7, 8, 11, 13
  and 14
 
 GNAT extension, AI22-0152-1 (optional objects).

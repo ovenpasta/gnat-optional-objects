@@ -1,8 +1,8 @@
 From 58b4b55414a3f6d196d9fe6e585005306fd0a84f Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Fri, 4 Dec 2026 18:51:04 +0100
-Subject: [PATCH 16/58] Ada: optional objects, interference check, elisions and
- shared slots
+Subject: [PATCH 016/102] Ada: optional objects, interference check, elisions
+ and shared slots
 
 GNAT extension, AI22-0152-1 (optional objects).
 - Elision E2 restricted to what is sound: a dereference read by copy in

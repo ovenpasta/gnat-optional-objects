@@ -1,0 +1,86 @@
+From c0e46c4212c43cf264778488bf65fa5b401231fe Mon Sep 17 00:00:00 2001
+From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
+Date: Sat, 26 Dec 2026 16:53:29 +0100
+Subject: [PATCH 067/102] Optional objects: accept null inclusions in private
+ recursive types
+
+The full view of a private type has no incomplete view, so the wrapper
+designates the type itself. The wrapper that a null inclusion of the private
+type has recorded on the partial view is also that of the full view.
+---
+ gcc/ada/optional_objects.adb |  6 ++++++
+ gcc/ada/optional_objects.ads |  8 +++++---
+ gcc/ada/sem_ch3.adb          | 10 ++++++++++
+ 3 files changed, 21 insertions(+), 3 deletions(-)
+
+diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
+index 4c8a57d272..fd56882e16 100644
+--- a/gcc/ada/optional_objects.adb
++++ b/gcc/ada/optional_objects.adb
+@@ -10146,10 +10146,16 @@ package body Optional_Objects is
+             Push_Scope (Scop);
+          end if;
+ 
++         --  The full view of a private type has no incomplete view: its entity
++         --  is that of the private type declaration, which already precedes
++         --  the wrapper, and is designated directly, as by an anonymous access
++         --  component (see Sem_Ch3.Check_Anonymous_Access_Component).
++
+          W :=
+            Build_Wrapper
+              (Typ    => Typ,
+               Desig  => (if Present (Self_Typ)
++                           and then Present (Incomplete_View (Self_Typ))
+                          then Incomplete_View (Self_Typ) else Typ),
+               Decl   => Decl,
+               Loc    => Loc,
+diff --git a/gcc/ada/optional_objects.ads b/gcc/ada/optional_objects.ads
+index 1e09c9749b..f32d548906 100644
+--- a/gcc/ada/optional_objects.ads
++++ b/gcc/ada/optional_objects.ads
+@@ -64,7 +64,9 @@
+ --  access type then designates an incomplete view of the record type (see
+ --  Sem_Ch3.Check_Anonymous_Access_Component). The wrapper of an incomplete
+ --  type is also recorded on its full view when the type is completed, and
+---  the full view is checked then.
++--  the full view is checked then. If the record type is the full view of a
++--  private type, there is no incomplete view, and the access type designates
++--  the type itself, whose entity comes from the private type declaration.
+ 
+ --  For a type declared neither in the main unit (or its spec) nor in the
+ --  unit of the null inclusion, such as String, the wrapper is declared
+@@ -730,8 +732,8 @@ package Optional_Objects is
+    --  Ind and Context are as for Legal_Null_Inclusion, which must have
+    --  returned True. Find or generate the optional wrapper of the type of Ind
+    --  and rewrite Ind as a reference to the wrapper. If Self_Typ is present,
+-   --  its incomplete view must have been declared already. If Ind has a
+-   --  constraint (scalar types only), a subtype with this constraint is
++   --  its incomplete or partial view must have been declared already. If Ind
++   --  has a constraint (scalar types only), a subtype with this constraint is
+    --  declared before the declaration that contains Ind; Ind is rewritten as
+    --  Any_Type if this subtype is illegal or not supported.
+ 
+diff --git a/gcc/ada/sem_ch3.adb b/gcc/ada/sem_ch3.adb
+index 1dfe31ec74..dee77a8bc1 100644
+--- a/gcc/ada/sem_ch3.adb
++++ b/gcc/ada/sem_ch3.adb
+@@ -19120,6 +19120,16 @@ package body Sem_Ch3 is
+ 
+             Set_Full_View (Id, Prev);
+             New_Id := Prev;
++
++            --  GNAT extension (AI22-0152-1): the optional wrapper that a null
++            --  inclusion of the private type has recorded on the partial view,
++            --  now Id, is also that of the full view. It must be known before
++            --  the full declaration is analyzed, since a component may contain
++            --  a null inclusion of the type itself.
++
++            if Present (Optional_Wrapper (Id)) then
++               Set_Optional_Wrapper (Prev, Optional_Wrapper (Id));
++            end if;
+          end if;
+ 
+          --  Verify that full declaration conforms to partial one
+-- 
+2.47.3
+

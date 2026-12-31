@@ -52,6 +52,15 @@ or the GCC project. Do not use it for anything that matters.
   (`Unbounded_String`), specific tagged and controlled types.
 - Recursive and mutually recursive record types through optional
   components.
+- Scalar optionals: `null or Natural` as a subtype, and types such as
+  `type Score is null or range 0 .. 100`, held in line without heap use.
+  Predefined operators (except `=` and `/=`), conditions and `case`
+  selectors raise `Constraint_Error` for null; `'Image` of null is `NULL`;
+  `X in S` is true for null only if `S` includes null. See
+  `examples/optional_scalars.adb`.
+- Constrained optional subtypes: `null or String (1 .. 3)`.
+- Types derived from optional scalar types, and private types completed by
+  an optional scalar type.
 - `= null`, `/= null`, deep `=`, mixed `=` between `T` and `null or T`,
   implicit dereference (`X.Comp`, `X (I)`, slices, attributes), optional
   arrays as operands of `&` and relational operators, `for E of X`.
@@ -78,16 +87,25 @@ several times the instructions of suppressed code.
 
 ## Known limits
 
-- Not supported yet: scalar optionals (`null or Natural`), class-wide,
-  interface, limited, task and protected types, `null or` in generic
-  subprogram profiles and formal parts, storage pools on objects,
+- Not supported yet: `type T is null or` with a record, array or access
+  definition, or as a generic formal type; class-wide, interface, limited,
+  task and protected types; types derived from optional records and arrays
+  (rejected with an error); optional discriminants; `'Image` and some other
+  attributes of optional records and arrays; storage pools on objects;
   `'Swap`.
-- **Do not derive a type from an optional type** (`type D is new Opt`,
-  where `Opt` is a subtype of `null or T`), also through a generic that
-  derives from a formal type instantiated with an optional one. The
-  compiler accepts it, but copying a value of `D` does not copy the block
-  that holds it, so that freed memory can be read, and values can leak.
-  Use a subtype (`subtype D is Opt`) instead.
+- **Known wrong results**, being fixed:
+  - `O'((if B then F else V))`, with an optional record or array subtype
+    `O` and a function call `F`, can yield null instead of the value of `F`;
+  - after `Z : O renames S'(Y.C)`, where `S` has a predicate or a
+    constraint, `Z` can show an old value of `Y.C`;
+  - in a generic, the range of a constrained actual subtype is not always
+    checked for a formal derived type or an `in out` formal object;
+  - some conditional expressions with optional records or arrays leak
+    memory.
+- **Changed since the first release:** null satisfies every predicate (it
+  is not evaluated for null), as in the proposal. A predicate such as
+  `S /= null` therefore no longer excludes null, and gets a warning; use
+  `not null S` (scalar types only for now) or a subtype without null.
 - With `-gnata`, the invariant of `T` is checked for parameters and
   results of type `null or T`, but not for components of that type.
 - Some legal shapes are rejected by the verifier (it prints a possible
@@ -102,9 +120,10 @@ design is in `docs/DESIGN_phase2_3.md` and `docs/DESIGN_interference.md`.
 
 ## Getting the compiler
 
-Three ways, all GNAT 16.1.0 plus the patches. The Alire crate and the
-prebuilt tarball (release `16.1.0-optional.1`) contain the first 58
-patches; the fixes of patches 59 to 67 are only in the sources for now.
+Three ways, all GNAT 16.1.0 plus patches. The Alire crate and the
+prebuilt tarball (release `16.1.0-optional.1`) contain only the
+first 58 patches, without scalar optionals; for the current version, build
+from source.
 Compile with `-gnatX0` (or
 `pragma Extensions_Allowed (All_Extensions)`).
 
@@ -137,7 +156,7 @@ sanitizer run-times (`-fsanitize=address`).
 
 ### From source
 
-The compiler changes are 67 commits on top of the GCC 16.1.0 release:
+The compiler changes are 102 commits on top of the GCC 16.1.0 release:
 
 - browse them on the `optional-objects` branch of
   [ovenpasta/gcc](https://github.com/ovenpasta/gcc/tree/optional-objects),
@@ -147,12 +166,12 @@ The compiler changes are 67 commits on top of the GCC 16.1.0 release:
   disk).
 
 The changes are in the front end (`gcc/ada`), one run-time unit
-(`System.Optional_Pins`) and a small hook in `s-tasini`. Patches 64 and
-67 fix a crash in the GCC optimizer that is not related to optional objects.
+(`System.Optional_Pins`) and a small hook in `s-tasini`. Patches 68 and
+75 fix a crash in the GCC optimizer that is not related to optional objects.
 
 ## Testing
 
-- `tools/run-tests-fast.sh` runs `tests/optional` (about 1,400 cases) in
+- `tools/run-tests-fast.sh` runs `tests/optional` (about 1,900 cases) in
   parallel under AddressSanitizer; `--mem=both` adds valgrind.
 - `tools/fuzz/run.sh --quick N` generates random programs using optional
   objects and checks that, with the check on, no sanitizer error ever

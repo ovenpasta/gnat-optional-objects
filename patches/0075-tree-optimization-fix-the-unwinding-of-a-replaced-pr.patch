@@ -1,0 +1,89 @@
+From 06c49be59170846c81f6650c3100b57a9df88ba2 Mon Sep 17 00:00:00 2001
+From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
+Date: Sun, 27 Dec 2026 10:16:28 +0100
+Subject: [PATCH 075/102] tree-optimization: fix the unwinding of a replaced
+ predicated expression
+
+The value that vn_nary_build_or_lookup_1 inserts over an entry with only
+predicated values is not in the undo chain, but the entry is.  Unwinding
+the entry put it back into the table just before its memory was freed.
+Leave the inserted value in the table instead.
+
+gcc/ChangeLog:
+
+	* tree-ssa-sccvn.cc (vn_nary_build_or_lookup_1): Do not record the
+	replaced entry in an entry that is not in the undo chain.
+	(do_unwind): Skip an entry that was replaced by such an entry.
+
+gcc/testsuite/ChangeLog:
+
+	* gcc.dg/tree-ssa-sccvn-ice-2.c: New test.
+---
+ gcc/testsuite/gcc.dg/tree-ssa-sccvn-ice-2.c | 28 +++++++++++++++++++++
+ gcc/tree-ssa-sccvn.cc                       |  7 +++++-
+ 2 files changed, 34 insertions(+), 1 deletion(-)
+ create mode 100644 gcc/testsuite/gcc.dg/tree-ssa-sccvn-ice-2.c
+
+diff --git a/gcc/testsuite/gcc.dg/tree-ssa-sccvn-ice-2.c b/gcc/testsuite/gcc.dg/tree-ssa-sccvn-ice-2.c
+new file mode 100644
+index 0000000000..e8d04cb6b1
+--- /dev/null
++++ b/gcc/testsuite/gcc.dg/tree-ssa-sccvn-ice-2.c
+@@ -0,0 +1,28 @@
++/* The value inserted over a predicated expression must survive the
++   unwinding of the predicated entry.  */
++/* { dg-do compile } */
++/* { dg-options "-O2" } */
++
++int g;
++union U { _Bool b; struct { signed s : 1; } f; };
++int
++f (int v, int n)
++{
++  int r = 0;
++  union U u = { 0 };
++  for (int k = 0; k < n; k++)
++    {
++      if (v == 0) g += 5;
++      r += u.b ? 5 : g;
++      u.f.s = v == 0 ? 0 : -1;
++      if (v == 0) g += 5;
++      for (int j = 0; j < n; j++)
++	{
++	  u.f.s = v == 0 ? 0 : -1;
++	  if (v == 0) g += 4;
++	  r += u.b;
++	}
++      r = r * 3 + u.b;
++    }
++  return r;
++}
+diff --git a/gcc/tree-ssa-sccvn.cc b/gcc/tree-ssa-sccvn.cc
+index 6ac7f2c9cc..5e62dd7e67 100644
+--- a/gcc/tree-ssa-sccvn.cc
++++ b/gcc/tree-ssa-sccvn.cc
+@@ -2630,6 +2630,7 @@ vn_nary_build_or_lookup_1 (gimple_match_op *res_op, bool insert,
+ 	  /* Also do not link it into the undo chain.  */
+ 	  last_inserted_nary = vno1->next;
+ 	  vno1->next = (vn_nary_op_t)(void *)-1;
++	  vno1->unwind_to = NULL;
+ 	}
+       if (dump_file && (dump_flags & TDF_DETAILS))
+ 	{
+@@ -8722,8 +8723,12 @@ do_unwind (unwind_state *to, rpo_elim &avail)
+       vn_nary_op_t *slot;
+       slot = valid_info->nary->find_slot_with_hash
+ 	(last_inserted_nary, last_inserted_nary->hashcode, NO_INSERT);
++      /* A value that was inserted by vn_nary_build_or_lookup_1 over this
++	 predicated entry is not in the undo chain and stays.  */
++      if (*slot != last_inserted_nary)
++	;
+       /* Predication causes the need to restore previous state.  */
+-      if ((*slot)->unwind_to)
++      else if ((*slot)->unwind_to)
+ 	*slot = (*slot)->unwind_to;
+       else
+ 	valid_info->nary->clear_slot (slot);
+-- 
+2.47.3
+

@@ -1,0 +1,180 @@
+From 626a7c244d030095046c44206713a1be1cecdac9 Mon Sep 17 00:00:00 2001
+From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
+Date: Sat, 26 Dec 2026 18:50:56 +0100
+Subject: [PATCH 069/102] Optional objects: fix the checks after calls on parts
+ of optional objects
+
+The check of a predicate or invariant after a call shared the nodes of the
+actual with the call, including the declarations of the pin of an optional
+object, and crashed the compiler. It now uses a copy, and the names in the
+actual are evaluated once, before the call, so that the object that was passed
+is the one that is checked.
+---
+ gcc/ada/exp_ch6.adb          | 39 ++++++++++++++++++++++++---
+ gcc/ada/optional_objects.adb | 52 ++++++++++++++++++++++++++++++++++++
+ gcc/ada/optional_objects.ads |  9 +++++++
+ 3 files changed, 96 insertions(+), 4 deletions(-)
+
+diff --git a/gcc/ada/exp_ch6.adb b/gcc/ada/exp_ch6.adb
+index fb478d607b..c36e893243 100644
+--- a/gcc/ada/exp_ch6.adb
++++ b/gcc/ada/exp_ch6.adb
+@@ -1880,6 +1880,12 @@ package body Exp_Ch6 is
+       --  representation as True. We assume that .FALSE. = False = 0.
+       --  What about functions that return a logical type ???
+ 
++      function Make_Checked_Actual (Expr : Node_Id) return Node_Id;
++      --  Expr is an actual (or the operand of a conversion that is one) of
++      --  mode out or in out, to be checked again after the call. Return the
++      --  expression to use in the check: Expr itself or, for a part of the
++      --  value of an optional object (AI22-0152-1), a copy of it.
++
+       function Make_Var (Actual : Node_Id) return Entity_Id;
+       --  Returns an entity that refers to the given actual parameter, Actual
+       --  (not including any type conversion). If Actual is an entity name,
+@@ -2662,6 +2668,28 @@ package body Exp_Ch6 is
+          end if;
+       end Is_Legal_Copy;
+ 
++      -------------------------
++      -- Make_Checked_Actual --
++      -------------------------
++
++      function Make_Checked_Actual (Expr : Node_Id) return Node_Id is
++      begin
++         --  The nodes of the actual would otherwise be shared by the call and
++         --  the check. This is harmless for the usual names, but the pin
++         --  of a dereference of an optional object is an expression with
++         --  actions, and its declarations must not appear twice in the tree.
++
++         --  The callee may change the variables in the name of the actual: the
++         --  check must be made for the object that was passed.
++
++         if Optional_Objects_Used and then Has_Optional_Dereference (Expr) then
++            Evaluate_Optional_Name (Expr);
++            return New_Copy_Tree (Expr);
++         else
++            return Expr;
++         end if;
++      end Make_Checked_Actual;
++
+       --------------
+       -- Make_Var --
+       --------------
+@@ -3082,7 +3110,8 @@ package body Exp_Ch6 is
+                   --  check must precede copy-back. So Prepend.
+ 
+                   Prepend_To (Post_Call,
+-                    Make_Predicate_Check (Atyp, Actual));
++                    Make_Predicate_Check
++                      (Atyp, Make_Checked_Actual (Actual)));
+                end if;
+             end By_Ref_Predicate_Check;
+ 
+@@ -3244,15 +3273,17 @@ package body Exp_Ch6 is
+                       = N_Private_Extension_Declaration
+                then
+                   if Comes_From_Source (N) and then Is_Public_Subp then
+-                     Append_To (Post_Call, Make_Invariant_Call (Actual));
++                     Append_To (Post_Call,
++                       Make_Invariant_Call (Make_Checked_Actual (Actual)));
+                   end if;
+ 
+                elsif Nkind (Actual) = N_Type_Conversion
+                  and then Has_Invariants (Etype (Expression (Actual)))
+                then
+                   if Comes_From_Source (N) and then Is_Public_Subp then
+-                     Append_To
+-                       (Post_Call, Make_Invariant_Call (Expression (Actual)));
++                     Append_To (Post_Call,
++                       Make_Invariant_Call
++                         (Make_Checked_Actual (Expression (Actual))));
+                   end if;
+                end if;
+             end Caller_Side_Invariant_Checks;
+diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
+index fd56882e16..c072b8a10e 100644
+--- a/gcc/ada/optional_objects.adb
++++ b/gcc/ada/optional_objects.adb
+@@ -5447,6 +5447,58 @@ package body Optional_Objects is
+       end loop;
+    end Finalize_Declare_Expression_Objects;
+ 
++   ----------------------------
++   -- Evaluate_Optional_Name --
++   ----------------------------
++
++   procedure Evaluate_Optional_Name (N : Node_Id) is
++      Expr : Node_Id;
++
++   begin
++      case Nkind (N) is
++         when N_Explicit_Dereference =>
++            if Is_Optional_Dereference (N) then
++               Evaluate_Optional_Name (Prefix (N));
++            else
++               Force_Evaluation (Prefix (N));
++            end if;
++
++         when N_Indexed_Component =>
++            Evaluate_Optional_Name (Prefix (N));
++            Expr := First (Expressions (N));
++            while Present (Expr) loop
++               Force_Evaluation (Expr);
++               Next (Expr);
++            end loop;
++
++         when N_Slice =>
++            Evaluate_Optional_Name (Prefix (N));
++            Expr := Discrete_Range (N);
++
++            if Nkind (Expr) = N_Subtype_Indication then
++               Expr := Range_Expression (Constraint (Expr));
++            end if;
++
++            if Nkind (Expr) = N_Range then
++               Force_Evaluation (Low_Bound  (Expr));
++               Force_Evaluation (High_Bound (Expr));
++            end if;
++
++         when N_Selected_Component =>
++            Evaluate_Optional_Name (Prefix (N));
++
++         when N_Expression_With_Actions
++            | N_Qualified_Expression
++            | N_Type_Conversion
++            | N_Unchecked_Type_Conversion
++         =>
++            Evaluate_Optional_Name (Expression (N));
++
++         when others =>
++            null;
++      end case;
++   end Evaluate_Optional_Name;
++
+    ----------------------
+    -- Existing_Wrapper --
+    ----------------------
+diff --git a/gcc/ada/optional_objects.ads b/gcc/ada/optional_objects.ads
+index f32d548906..bd7a1b73d5 100644
+--- a/gcc/ada/optional_objects.ads
++++ b/gcc/ada/optional_objects.ads
+@@ -395,6 +395,15 @@ package Optional_Objects is
+    --  with actions, after its analysis, for the dereferences of its actions
+    --  and expression that could not get a region while its scope was open.
+ 
++   procedure Evaluate_Optional_Name (N : Node_Id);
++   --  N is the name of an object, analyzed, that goes through an optional
++   --  object or denotes one, and is used before and after a call that may
++   --  change the variables that it mentions. Evaluate its index expressions,
++   --  bounds and access values into constants, so that it denotes the same
++   --  object both times. As Exp_Util.Evaluate_Name, except that the access
++   --  value of an optional object is not copied: the interference check must
++   --  find the dereferences.
++
+    procedure Finalize_Declare_Expression_Objects (N : Node_Id);
+    --  Called at the end of the expansion of N, an expression with actions
+    --  (a declare expression), whose value has been captured. Finalize the
+-- 
+2.47.3
+

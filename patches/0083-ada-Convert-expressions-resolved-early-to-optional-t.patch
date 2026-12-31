@@ -1,0 +1,69 @@
+From 77ec77e825c87e11ec3c8051a6ce27b5542df38c Mon Sep 17 00:00:00 2001
+From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
+Date: Mon, 28 Dec 2026 05:23:04 +0100
+Subject: [PATCH 083/102] ada: Convert expressions resolved early to optional
+ types
+
+Some attributes, for example Standard'Compiler_Version, are resolved
+during their analysis.  Resolve then returned without the implicit
+conversion to "null or T", and the value was taken for an optional object.
+---
+ gcc/ada/optional_objects.adb |  7 +++++--
+ gcc/ada/sem_res.adb          | 22 ++++++++++++++++++++++
+ 2 files changed, 27 insertions(+), 2 deletions(-)
+
+diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
+index c27cb31e28..bb4949b006 100644
+--- a/gcc/ada/optional_objects.adb
++++ b/gcc/ada/optional_objects.adb
+@@ -18885,9 +18885,12 @@ package body Optional_Objects is
+       --  individually (they may be null, values of the designated type and
+       --  optional objects): the conditional expression is resolved with the
+       --  expected type, which is applied to each of them. Likewise for the
+-      --  bounds of a range.
++      --  bounds of a range. This does not apply to the result of the expansion
++      --  of an expression that was resolved during its analysis.
+ 
+-      if Nkind (N) in N_Case_Expression | N_If_Expression | N_Range then
++      if Nkind (N) in N_Case_Expression | N_If_Expression | N_Range
++        and then not Analyzed (N)
++      then
+          Set_Is_Overloaded (N, False);
+          Set_Etype (N, Typ);
+          Resolve (N, Typ);
+diff --git a/gcc/ada/sem_res.adb b/gcc/ada/sem_res.adb
+index 293d761ca0..d7d9168794 100644
+--- a/gcc/ada/sem_res.adb
++++ b/gcc/ada/sem_res.adb
+@@ -2611,6 +2611,28 @@ package body Sem_Res is
+       --  Return if already analyzed
+ 
+       if Analyzed (N) then
++
++         --  GNAT extension (AI22-0152-1): some expressions, attributes in
++         --  particular, are resolved during their analysis, with a type that
++         --  does not depend on the context. The implicit conversion to or
++         --  from an optional wrapper type is still to be applied, as below.
++         --  A value of another type is an error here: it would be taken for
++         --  a value of the wrapper type.
++
++         if Optional_Objects_Used then
++            if Optional_Conversion_OK (Typ, N) then
++               Resolve_Optional_Conversion (N, Typ);
++
++            elsif Present (Typ)
++              and then Is_Optional_Type (Typ)
++              and then not Is_Optional_Type (Etype (N))
++              and then Etype (N) not in Any_Type | Universal_Access
++              and then not Is_Actual_Out_Or_In_Out_Parameter (N)
++            then
++               Wrong_Type (N, Typ);
++            end if;
++         end if;
++
+          Debug_A_Exit ("resolving  ", N, "  (done, already analyzed)");
+          Analyze_Dimension (N);
+          return;
+-- 
+2.47.3
+

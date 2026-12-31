@@ -246,15 +246,11 @@ begin
      and then N21 = null
      and then N22 = null
      and then N23 = null
+     and then N24 = null
+     and then Opt_Psl_P.In_Lib = null
+     and then Opt_Psl_P.In_Lib_E = null
    then
-      declare
-         use Opt_Psl_P;
-         use Opt_Psl_P.Inner;
-      begin
-         if N24 = null and then In_Lib = null and then In_Lib_E = null then
-            Put_Line ("all null");
-         end if;
-      end;
+      Put_Line ("all null");
    end if;
    In_Subunit;
 end Opt_Private_Scalar_Link;

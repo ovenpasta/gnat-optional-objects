@@ -1,7 +1,7 @@
 From b95bed58bcaf0192cb25979c38f322d31cdc86ae Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Fri, 4 Dec 2026 17:36:19 +0100
-Subject: [PATCH 13/58] Ada: optional objects, run-time unit
+Subject: [PATCH 013/102] Ada: optional objects, run-time unit
  System.Optional_Pins
 
 GNAT extension, AI22-0152-1 (optional objects). New run-time unit for

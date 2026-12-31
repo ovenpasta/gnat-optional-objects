@@ -1,8 +1,8 @@
 From b4c0aa5f5ea5285bb6f90d648e303b6078e96a8a Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Fri, 4 Dec 2026 12:38:31 +0100
-Subject: [PATCH 04/58] Ada: generate optional wrappers for "null or T" (phase
- 2.1)
+Subject: [PATCH 004/102] Ada: generate optional wrappers for "null or T"
+ (phase 2.1)
 
 GNAT extension, AI22-0152-1 (optional objects). For an untagged,
 nonlimited record or array type T declared in the current unit, a null

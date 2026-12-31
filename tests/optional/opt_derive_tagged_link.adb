@@ -101,15 +101,11 @@ procedure Opt_Derive_Tagged_Link is
       T := null;
       C := null;
 
-      declare
-         use Opt_Dtl_D;
-      begin
-         if Opt_Dtl_U.T = null or Opt_Dtl_U.C = null or Opt_Dtl_U.T2 = null
-           or Opt_Dtl_U.C2 = null
-         then
-            Put_Line ("BAD units");
-         end if;
-      end;
+      if Opt_Dtl_U.T = null or Opt_Dtl_U.C = null or Opt_Dtl_U.T2 = null
+        or Opt_Dtl_U.C2 = null
+      then
+         Put_Line ("BAD units");
+      end if;
 
       Opt_Dtl_U.C := null;
       Opt_Dtl_U.C2 := null;

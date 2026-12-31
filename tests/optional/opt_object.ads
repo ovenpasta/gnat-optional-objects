@@ -34,29 +34,21 @@ end Opt_Object;
 --  EXPECT: unit must be compiled with -gnatX0
 --  ERRORS: 12
 
---  With -gnatX0 (phase 2.1), "null or T" denotes the optional wrapper of T.
---  The constrained X7 is rejected. Since step 2.4, the aggregates of X3 and
+--  With -gnatX0, "null or T" denotes the optional wrapper of T, and X7 is an
+--  object of a constrained subtype of that of String. The aggregates of X3 and
 --  X4 (aggregates of T) are resolved (implicit allocation).
---  TEST: error -gnatX0
---  EXPECT: opt_object.ads:13:17: error: null inclusion of a constrained subtype is not yet supported
---  ERRORS: 1
+--  TEST: compile -gnatc -gnatX0
+--  NOT-EXPECT: error
 
---  -gnatG prints the wrapper type instead of NULL OR T, except for the
---  rejected X7; X3 and X4 are built in place (expansion is done with -gnatc
---  off but the error stops code generation)
---  TEST: error -gnatX0 -gnatG
---  EXPECT: type tNI is record
---  EXPECT: x1 : tNI;
---  EXPECT: x2 : aliased tNI;
---  EXPECT: x3 : constant tNI;
---  EXPECT: x4 : aliased constant tNI;
---  EXPECT: x5 : tNI;
---  EXPECT: x6 : tNI;
---  EXPECT: x7 : null or string (1 .. 3);
---  ERRORS: 1
-
---  Positive control for opt_invariant.adb: the -gnatdt tree dump shows the
---  flag when it is set
---  TEST: error -gnatX0 -gnatdt
---  EXPECT: Null_Inclusion_Present = True
---  ERRORS: 1
+--  -gnatG prints the wrapper type instead of NULL OR T
+--  TEST: compile -gnatX0 -gnatG
+--  EXPECT: type opt_object__tNI is record
+--  EXPECT: opt_object__x1 : opt_object__tNI;
+--  EXPECT: opt_object__x2 : aliased opt_object__tNI;
+--  EXPECT: opt_object__x3 : constant opt_object__tNI;
+--  EXPECT: opt_object__x4 : aliased constant opt_object__tNI;
+--  EXPECT: opt_object__x5 : opt_object__tNI;
+--  EXPECT: opt_object__x6 : opt_object__tNI;
+--  EXPECT: subtype opt_object__x7NIS is string (1 .. 3);
+--  NOT-EXPECT: : null or
+--  NOT-EXPECT: error:

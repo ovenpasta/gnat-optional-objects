@@ -422,9 +422,12 @@ Decision: **pins as a suppressible check; `Program_Error` on violation.**
   of type `T` before one of type `null or T`, and an unrelated crash of
   the GCC optimizer (`tree-ssa-sccvn.cc`).
 - Undefined symbols at link time for some private types.
-- Known defects: a type derived from an optional type is accepted but its
-  values share blocks (see the README); the invariants of `null or T`
-  components are not checked.
+- Known defect: the invariants of `null or T` components are not checked.
+
+### Scalar optionals and constrained optional subtypes — done at 938b5a4fc4
+
+Design in `docs/DESIGN_scalars.md`; supported forms, limits and known
+defects in `README.md`.
 
 ### Phase 6: storage pools on objects
 

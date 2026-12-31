@@ -1,7 +1,7 @@
 From 28f0e9f1d5d98389f8f804fc00b6c492c6c7ca4d Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Tue, 8 Dec 2026 13:32:42 +0100
-Subject: [PATCH 55/58] Optional objects: optional operands of operators in
+Subject: [PATCH 055/102] Optional objects: optional operands of operators in
  generic bodies
 
 The qualification of an optional operand by its designated type (see

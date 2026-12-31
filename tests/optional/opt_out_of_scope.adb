@@ -44,8 +44,8 @@ begin
 end Opt_Out_Of_Scope;
 
 --  TEST: error -gnatX0
---  EXPECT: opt_out_of_scope.adb:12:14: error: "null or" not allowed here
---  EXPECT: opt_out_of_scope.adb:13:15: error: "null or" not allowed here
+--  NOT-EXPECT: opt_out_of_scope.adb:12:
+--  EXPECT: opt_out_of_scope.adb:13:15: error: "null or" is not yet supported before a type definition that is not scalar
 --  EXPECT: opt_out_of_scope.adb:14:22: error: "null or" not allowed here
 --  EXPECT: opt_out_of_scope.adb:15:26: error: "null or" not allowed here
 --  EXPECT: opt_out_of_scope.adb:16:19: error: "null or" not allowed here
@@ -60,12 +60,13 @@ end Opt_Out_Of_Scope;
 --  EXPECT: opt_out_of_scope.adb:36:21: error: "null or" not allowed for anonymous access type
 --  EXPECT: opt_out_of_scope.adb:37:23: error: "null or" not allowed for anonymous access type
 --  EXPECT: opt_out_of_scope.adb:41:12: error: "null or" not allowed here
---  ERRORS: 16
+--  ERRORS: 15
 
---  Without -gnatX0, positions that never accept NULL OR say so directly
+--  Without -gnatX0, positions that never accept NULL OR say so directly;
+--  type definitions accept it as an extension
 --  TEST: error
---  EXPECT: opt_out_of_scope.adb:12:14: error: "null or" not allowed here
---  EXPECT: opt_out_of_scope.adb:13:15: error: "null or" not allowed here
+--  EXPECT: opt_out_of_scope.adb:12:14: error: null inclusion is a GNAT-specific extension
+--  EXPECT: opt_out_of_scope.adb:13:15: error: null inclusion is a GNAT-specific extension
 --  EXPECT: opt_out_of_scope.adb:14:22: error: "null or" not allowed here
 --  EXPECT: opt_out_of_scope.adb:15:26: error: "null or" not allowed here
 --  EXPECT: opt_out_of_scope.adb:16:19: error: "null or" not allowed here
@@ -74,4 +75,4 @@ end Opt_Out_Of_Scope;
 --  EXPECT: opt_out_of_scope.adb:24:14: error: "null or" not allowed here
 --  EXPECT: opt_out_of_scope.adb:32:18: error: "null or" not allowed here
 --  EXPECT: opt_out_of_scope.adb:41:12: error: "null or" not allowed here
---  ERRORS: 22
+--  ERRORS: 24

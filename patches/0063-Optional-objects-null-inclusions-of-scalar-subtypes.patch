@@ -1,0 +1,2336 @@
+From 50367d69641167f9b26a929356b71b39d51e92a2 Mon Sep 17 00:00:00 2001
+From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
+Date: Sat, 26 Dec 2026 11:51:18 +0100
+Subject: [PATCH 063/102] Optional objects: null inclusions of scalar subtypes
+
+null or S, for a constrained or predicated scalar subtype S, is a subtype of
+the wrapper of the first subtype. A value that is not null is checked against
+S wherever it takes the subtype. An equality that needs no conversion of its
+operands is preferred, so that a use clause does not change its meaning.
+---
+ gcc/ada/checks.adb                  |   6 +
+ gcc/ada/einfo.ads                   |  13 +-
+ gcc/ada/errout.adb                  |   7 +-
+ gcc/ada/exp_attr.adb                |   6 +
+ gcc/ada/exp_ch3.adb                 |   7 +
+ gcc/ada/exp_ch4.adb                 |  12 +
+ gcc/ada/exp_ch5.adb                 |  29 +
+ gcc/ada/exp_ch6.adb                 | 124 +++-
+ gcc/ada/exp_ch9.adb                 |  43 +-
+ gcc/ada/exp_disp.adb                |  14 +-
+ gcc/ada/freeze.adb                  |   6 +
+ gcc/ada/gcc-interface/decl.cc       |   6 +-
+ gcc/ada/gen_il-fields.ads           |   1 +
+ gcc/ada/gen_il-gen-gen_entities.adb |   1 +
+ gcc/ada/optional_objects.adb        | 962 +++++++++++++++++++++++++++-
+ gcc/ada/optional_objects.ads        |  83 ++-
+ gcc/ada/sem_cat.adb                 |   7 +
+ gcc/ada/sem_ch3.adb                 |  18 +
+ gcc/ada/sem_ch4.adb                 |  89 ++-
+ gcc/ada/sem_eval.adb                |  21 +
+ gcc/ada/sem_res.adb                 |   6 +
+ gcc/ada/sem_type.adb                |  17 +-
+ gcc/ada/sem_util.adb                |  13 +-
+ 23 files changed, 1422 insertions(+), 69 deletions(-)
+
+diff --git a/gcc/ada/checks.adb b/gcc/ada/checks.adb
+index 63bd0d113a..eac49702ec 100644
+--- a/gcc/ada/checks.adb
++++ b/gcc/ada/checks.adb
+@@ -39,6 +39,7 @@ with Lib;            use Lib;
+ with Nlists;         use Nlists;
+ with Nmake;          use Nmake;
+ with Opt;            use Opt;
++with Optional_Objects; use Optional_Objects;
+ with Output;         use Output;
+ with Restrict;       use Restrict;
+ with Rident;         use Rident;
+@@ -1334,6 +1335,11 @@ package body Checks is
+       if Is_Scalar_Type (Typ) then
+          Apply_Scalar_Range_Check (N, Typ);
+ 
++      --  GNAT extension (AI22-0152-1): null or S, where S is a scalar subtype
++
++      elsif Present (Optional_Scalar_Subtype (Typ)) then
++         Apply_Optional_Subtype_Check (N, Typ);
++
+       elsif Is_Array_Type (Typ) then
+ 
+          --  A useful optimization: an aggregate with only an others clause
+diff --git a/gcc/ada/einfo.ads b/gcc/ada/einfo.ads
+index a4dbc98f06..3fef21cd35 100644
+--- a/gcc/ada/einfo.ads
++++ b/gcc/ada/einfo.ads
+@@ -4023,6 +4023,14 @@ package Einfo is
+ --       Optimize_Alignment (Off) mode applies to the type/object, then neither
+ --       of the flags Optimize_Alignment_Space/Optimize_Alignment_Time is set.
+ 
++--    Optional_Scalar_Subtype
++--       Defined in all type entities. GNAT extension (AI22-0152-1). Set for
++--       the subtype of an optional wrapper flagged Is_Inline_Optional that
++--       represents "null or S", where S is a scalar subtype other than the
++--       first subtype of its type: denotes S (see package Optional_Objects).
++--       Also set for the subtypes declared as that subtype. Empty for the
++--       wrapper itself, whose values are not restricted further.
++
+ --    Optional_Wrapper
+ --       Defined in all type entities. GNAT extension (AI22-0152-1). Set for a
+ --       record or array type T (its first subtype), or for the incomplete view
+@@ -4030,7 +4038,9 @@ package Einfo is
+ --       denotes the optional wrapper type generated for T (see flag
+ --       Is_Optional_Wrapper), which is reused by the null inclusions that
+ --       follow when its scope is still active. When an incomplete view is
+---       completed, the field is copied to the full view.
++--       completed, the field is copied to the full view. For a scalar subtype
++--       S other than a first subtype, denotes the subtype of the wrapper of
++--       the first subtype that represents "null or S".
+ 
+ --    Optional_Wrapper_Adjust [base type only]
+ --       Defined in all type entities. Set for an optional wrapper type (see
+@@ -5263,6 +5273,7 @@ package Einfo is
+    --    Needs_Construction
+    --    Optimize_Alignment_Space
+    --    Optimize_Alignment_Time
++   --    Optional_Scalar_Subtype
+    --    Optional_Wrapper
+    --    Optional_Wrapper_Adjust              (base type only)
+    --    Optional_Wrapper_Equality            (base type only)
+diff --git a/gcc/ada/errout.adb b/gcc/ada/errout.adb
+index 01330bae72..6ac560984c 100644
+--- a/gcc/ada/errout.adb
++++ b/gcc/ada/errout.adb
+@@ -4465,7 +4465,12 @@ package body Errout is
+             Buffer_Remove ("subtype of ");
+             Set_Msg_Str ("null or ");
+ 
+-            if Is_Inline_Optional (Ent) then
++            --  The subtype S of null or S, if it is not a first subtype
++
++            if Present (Optional_Scalar_Subtype (Ent)) then
++               Ent := Optional_Scalar_Subtype (Ent);
++
++            elsif Is_Inline_Optional (Ent) then
+                Ent :=
+                  Etype (Next_Component (First_Component (Base_Type (Ent))));
+             else
+diff --git a/gcc/ada/exp_attr.adb b/gcc/ada/exp_attr.adb
+index 1c1284a054..9c4bc465c2 100644
+--- a/gcc/ada/exp_attr.adb
++++ b/gcc/ada/exp_attr.adb
+@@ -8545,6 +8545,12 @@ package body Exp_Attr is
+                     Loc),
+                 Parameter_Associations => New_List (Pref));
+ 
++         --  GNAT extension (AI22-0152-1): null or S. The function built below
++         --  is that of the base type, null or T.
++
++         elsif Present (Optional_Scalar_Subtype (Val_Typ)) then
++            Expr := Make_Optional_Subtype_Valid (Pref, Val_Typ);
++
+          --  Validate the scalar components, discriminants of a record type by
+          --  examining the structure of a record type.
+ 
+diff --git a/gcc/ada/exp_ch3.adb b/gcc/ada/exp_ch3.adb
+index 9ac24cb682..4496ebdf64 100644
+--- a/gcc/ada/exp_ch3.adb
++++ b/gcc/ada/exp_ch3.adb
+@@ -8626,6 +8626,13 @@ package body Exp_Ch3 is
+                 and then not (Is_Constr_Array_Subt_With_Bounds (Typ)
+                                and then Is_Constrained (Etype (Expr_Q)))
+ 
++                --  GNAT extension (AI22-0152-1): X would lose its subtype if
++                --  it is null or S and the expression null or another scalar
++                --  subtype.
++
++                and then not (Is_Inline_Optional (Typ)
++                               and then Etype (Expr_Q) /= Typ)
++
+                 --  We may use a renaming if the initialization expression is a
+                 --  captured function call that meets a few conditions.
+ 
+diff --git a/gcc/ada/exp_ch4.adb b/gcc/ada/exp_ch4.adb
+index 0220a50eb0..40ad9c971a 100644
+--- a/gcc/ada/exp_ch4.adb
++++ b/gcc/ada/exp_ch4.adb
+@@ -12800,6 +12800,18 @@ package body Exp_Ch4 is
+ 
+       elsif Is_Record_Type (Target_Type) then
+ 
++         --  GNAT extension (AI22-0152-1): conversion to null or S, where S
++         --  is a scalar subtype, except for a view conversion that is the
++         --  target of an assignment or an actual of mode out or in out, where
++         --  the value is checked when it is copied (see Exp_Ch6.Expand_
++         --  Actuals).
++
++         if Present (Optional_Scalar_Subtype (Target_Type))
++           and then not Known_To_Be_Assigned (N)
++         then
++            Apply_Optional_Subtype_Check (Operand, Target_Type);
++         end if;
++
+          --  Ada 2005 (AI-216): Program_Error is raised when converting from
+          --  a derived Unchecked_Union type to an unconstrained type that is
+          --  not Unchecked_Union if the operand lacks inferable discriminants.
+diff --git a/gcc/ada/exp_ch5.adb b/gcc/ada/exp_ch5.adb
+index 0a282c260b..799674a1a1 100644
+--- a/gcc/ada/exp_ch5.adb
++++ b/gcc/ada/exp_ch5.adb
+@@ -2619,6 +2619,35 @@ package body Exp_Ch5 is
+ 
+             Apply_Predicate_Check (Rhs, Typ);
+ 
++            --  GNAT extension (AI22-0152-1): null or S, where S is a scalar
++            --  subtype
++
++            if Is_Inline_Optional (Typ) then
++               Apply_Optional_Subtype_Check (Rhs, Typ);
++
++               --  The value is also converted to the subtype of the operand of
++               --  a view conversion.
++
++               declare
++                  View : Node_Id := Lhs;
++               begin
++                  loop
++                     if Is_Entity_Name (View)
++                       and then Is_Object (Entity (View))
++                       and then Present (Renamed_Object (Entity (View)))
++                     then
++                        View := Renamed_Object (Entity (View));
++                     elsif Nkind (View) = N_Type_Conversion then
++                        View := Expression (View);
++                     else
++                        exit;
++                     end if;
++
++                     Apply_Optional_Subtype_Check (Rhs, Etype (View));
++                  end loop;
++               end;
++            end if;
++
+             --  If the generation of the check required capturing a function
+             --  call to remove its side effects, and the assignment initially
+             --  was to be done without controlled actions, then change it to
+diff --git a/gcc/ada/exp_ch6.adb b/gcc/ada/exp_ch6.adb
+index d6dec6605a..d9e01574c9 100644
+--- a/gcc/ada/exp_ch6.adb
++++ b/gcc/ada/exp_ch6.adb
+@@ -1830,6 +1830,23 @@ package body Exp_Ch6 is
+       E_Actual : Entity_Id;
+       E_Formal : Entity_Id;
+ 
++      Opt_Copy : Boolean;
++      --  GNAT extension (AI22-0152-1): the actual, of type null or S1, is
++      --  passed for an out or in out formal of type null or S2, S1 and S2
++      --  being scalar subtypes, and values must be checked in one direction
++      --  or in the other. See Optional_Objects.Optional_Copy_Needed.
++
++      Opt_Late : Boolean;
++      --  Likewise, but the actual cannot be passed by copy
++
++      function Is_Legal_Copy return Boolean;
++      --  Check that an actual can be copied before generating the temporary
++      --  to be used in the call. If the formal is of a by_reference type or
++      --  is aliased, then the program is illegal (this can only happen in
++      --  the presence of representation clauses that force a misalignment)
++      --  If the formal is a by_reference parameter imposed by a DEC pragma,
++      --  emit a warning that this might lead to unaligned arguments.
++
+       procedure Add_Call_By_Copy_Code;
+       --  For cases where the parameter must be passed by copy, this routine
+       --  generates a temporary variable into which the actual is copied and
+@@ -1859,14 +1876,6 @@ package body Exp_Ch6 is
+       --  representation as True. We assume that .FALSE. = False = 0.
+       --  What about functions that return a logical type ???
+ 
+-      function Is_Legal_Copy return Boolean;
+-      --  Check that an actual can be copied before generating the temporary
+-      --  to be used in the call. If the formal is of a by_reference type or
+-      --  is aliased, then the program is illegal (this can only happen in
+-      --  the presence of representation clauses that force a misalignment)
+-      --  If the formal is a by_reference parameter imposed by a DEC pragma,
+-      --  emit a warning that this might lead to unaligned arguments.
+-
+       function Make_Var (Actual : Node_Id) return Entity_Id;
+       --  Returns an entity that refers to the given actual parameter, Actual
+       --  (not including any type conversion). If Actual is an entity name,
+@@ -1985,8 +1994,27 @@ package body Exp_Ch6 is
+          if Ekind (Formal) = E_In_Out_Parameter
+            or else (Is_Array_Type (F_Typ) and then not Is_Constrained (F_Typ))
+            or else Has_Discriminants (F_Typ)
++
++           or else Opt_Copy
+          then
+-            if Nkind (Actual) = N_Type_Conversion then
++            --  GNAT extension (AI22-0152-1): for mode out, the formal is
++            --  initialized from the value of the actual without a check, as
++            --  for an access type (RM 6.4.1(12)): the copy is of type null or
++            --  T, and the value is not converted to the subtype of a view.
++
++            if Opt_Copy and then Ekind (Formal) = E_Out_Parameter then
++               Indic := New_Occurrence_Of (Base_Type (F_Typ), Loc);
++               Init  := New_Occurrence_Of (Var, Loc);
++
++            --  For mode in out, the value is also converted to the subtype of
++            --  the view.
++
++            elsif Opt_Copy and then Nkind (Actual) = N_Type_Conversion then
++               Init :=
++                 Convert_To (F_Typ,
++                   Convert_To (Etype (Actual), New_Occurrence_Of (Var, Loc)));
++
++            elsif Nkind (Actual) = N_Type_Conversion then
+                if Conversion_OK (Actual) then
+                   Init := OK_Convert_To (F_Typ, New_Occurrence_Of (Var, Loc));
+                else
+@@ -2137,7 +2165,13 @@ package body Exp_Ch6 is
+ 
+             --  If type conversion, use reverse conversion on exit
+ 
+-            if Nkind (Actual) = N_Type_Conversion then
++            if Opt_Copy and then Nkind (Actual) = N_Type_Conversion then
++               Expr :=
++                 Convert_To (V_Typ,
++                   Convert_To
++                     (Etype (Actual), New_Occurrence_Of (Temp, Loc)));
++
++            elsif Nkind (Actual) = N_Type_Conversion then
+                if Conversion_OK (Actual) then
+                   Expr := OK_Convert_To (V_Typ, New_Occurrence_Of (Temp, Loc));
+                else
+@@ -2183,7 +2217,17 @@ package body Exp_Ch6 is
+                --  released or replaced: evaluate its name again, with its
+                --  checks, instead of using the renaming made before the call.
+ 
+-               elsif Is_Object (Var)
++               --  This is not done for a scalar optional: the renaming then
++               --  pins the enclosing optional object during the call, exactly
++               --  as if the actual were passed without copy. The other
++               --  elementary types are always passed by copy, so that no
++               --  reference lives during the call: the callee may release the
++               --  object (Constraint_Error for the copy back) or replace it
++               --  (the copy back goes to the new one), whereas for a scalar
++               --  optional this would depend on whether a copy is needed.
++
++               elsif not Is_Inline_Optional (E_Formal)
++                 and then Is_Object (Var)
+                  and then Present (Renamed_Object (Var))
+                  and then Nkind (Renamed_Object (Var)) in N_Subexpr
+                  and then Has_Optional_Dereference (Renamed_Object (Var))
+@@ -2315,11 +2359,19 @@ package body Exp_Ch6 is
+          Incod  := Relocate_Node (Actual);
+          Outcod := New_Copy_Tree (Incod);
+ 
++         --  GNAT extension (AI22-0152-1): no check before the call for mode
++         --  out, as in Add_Call_By_Copy_Code.
++
++         if Opt_Copy and then Ekind (Formal) = E_Out_Parameter then
++            Indic := New_Occurrence_Of (Base_Type (F_Typ), Loc);
++            Incod := Optional_Initial_Value (Incod, Formal);
++         end if;
++
+          --  Generate declaration of temporary variable, initializing it
+          --  with the input parameter unless we have an OUT formal or
+          --  this is an initialization call.
+ 
+-         if Ekind (Formal) = E_Out_Parameter then
++         if Ekind (Formal) = E_Out_Parameter and then not Opt_Copy then
+             Incod := Empty;
+ 
+          elsif Inside_Init_Proc then
+@@ -2427,7 +2479,11 @@ package body Exp_Ch6 is
+               Make_Assignment_Statement (Loc,
+                 Name       => Lhs,
+                 Expression => Rhs));
+-            Set_Suppress_Assignment_Checks (Last (Post_Call));
++
++            if not Opt_Copy then
++               Set_Suppress_Assignment_Checks (Last (Post_Call));
++            end if;
++
+             Set_Assignment_OK (Name (Last (Post_Call)));
+          end if;
+       end Add_Simple_Call_By_Copy_Code;
+@@ -2707,7 +2763,29 @@ package body Exp_Ch6 is
+             E_Formal := Non_Limited_View (E_Formal);
+          end if;
+ 
+-         if Is_Scalar_Type (E_Formal)
++         --  GNAT extension (AI22-0152-1): the actual is of type null or S1,
++         --  passed for an out or in out formal of type null or S2. The checks
++         --  are made by the declaration of the copy, for mode in out, and by
++         --  the assignment that copies it back.
++
++         Opt_Copy := Ekind (Formal) /= E_In_Parameter
++           and then Optional_Copy_Needed (Actual, Formal);
++
++         --  For an entry, the parameter block does it: see Exp_Ch9
++
++         if Opt_Copy and then Is_Entry (Scope (Formal)) then
++            Opt_Copy := False;
++            Opt_Late := False;
++            goto Continue;
++         end if;
++
++         Opt_Late := Opt_Copy and then not Is_Legal_Copy;
++         Opt_Copy := Opt_Copy and then not Opt_Late;
++
++         if Opt_Copy then
++            null;
++
++         elsif Is_Scalar_Type (E_Formal)
+            or else Nkind (Actual) = N_Slice
+          then
+             Check_Fortran_Logical;
+@@ -2761,7 +2839,12 @@ package body Exp_Ch6 is
+          --  RM 6.4.1 (13), but on return a null-excluding check may be
+          --  required (see below).
+ 
+-         elsif Is_Access_Type (E_Formal) then
++         --  GNAT extension (AI22-0152-1): likewise for null or S, where S is a
++         --  scalar subtype.
++
++         elsif Is_Access_Type (E_Formal)
++           or else Is_Inline_Optional (E_Formal)
++         then
+             null;
+ 
+          --  RM 6.4.1 (14)
+@@ -2818,6 +2901,16 @@ package body Exp_Ch6 is
+             elsif Is_Ref_To_Bit_Packed_Array (Actual) then
+                Add_Simple_Call_By_Copy_Code (Force => True);
+ 
++            elsif Opt_Copy then
++               Add_Call_By_Copy_Code;
++
++            --  GNAT extension (AI22-0152-1): the call may have stored in the
++            --  actual a value that its subtype does not allow.
++
++            elsif Opt_Late then
++               Append_List_To (Post_Call,
++                 Make_Optional_Subtype_Checks (Actual, E_Actual));
++
+             --  If the actual has a nonnative storage model, we need a copy
+ 
+             elsif Nkind (Actual) = N_Explicit_Dereference
+@@ -3135,6 +3228,7 @@ package body Exp_Ch6 is
+             end Caller_Side_Invariant_Checks;
+          end if;
+ 
++         <<Continue>>
+          Next_Formal (Formal);
+          Next_Actual (Actual);
+       end loop;
+diff --git a/gcc/ada/exp_ch9.adb b/gcc/ada/exp_ch9.adb
+index 2f5446e79f..cff1c77553 100644
+--- a/gcc/ada/exp_ch9.adb
++++ b/gcc/ada/exp_ch9.adb
+@@ -46,6 +46,7 @@ with Namet;          use Namet;
+ with Nlists;         use Nlists;
+ with Nmake;          use Nmake;
+ with Opt;            use Opt;
++with Optional_Objects; use Optional_Objects;
+ with Restrict;       use Restrict;
+ with Rident;         use Rident;
+ with Rtsfind;        use Rtsfind;
+@@ -4103,7 +4104,9 @@ package body Exp_Ch9 is
+                --  If it is a by-copy type, copy it to a new variable. The
+                --  packaged record has a field that points to this variable.
+ 
+-               if Is_By_Copy_Type (Etype (Actual)) then
++               if Is_By_Copy_Type (Etype (Actual))
++                 or else Optional_Copy_Needed (Actual, Formal)
++               then
+                   N_Node :=
+                     Make_Object_Declaration (Loc,
+                       Defining_Identifier => Make_Temporary (Loc, 'J'),
+@@ -4125,8 +4128,14 @@ package body Exp_Ch9 is
+                   --  but no constraint, predicate, or null-exclusion check is
+                   --  applied before the call.
+ 
++                  --  GNAT extension (AI22-0152-1): null or S, where S is a
++                  --  scalar subtype, is passed by copy if checks are needed,
++                  --  which are made by the assignments. The initial value of an
++                  --  out formal is not checked, as for an access type.
++
+                   if Ekind (Formal) /= E_Out_Parameter
+                     or else Is_Access_Type (Etype (Formal))
++                    or else Optional_Copy_Needed (Actual, Formal)
+                     or else
+                       (Is_Scalar_Type (Etype (Formal))
+                         and then
+@@ -4138,7 +4147,9 @@ package body Exp_Ch9 is
+                      Append_To (Stats,
+                        Make_Assignment_Statement (Loc,
+                          Name       => N_Var,
+-                         Expression => Relocate_Node (Actual)));
++                         Expression =>
++                           Optional_Initial_Value
++                             (Relocate_Node (Actual), Formal)));
+ 
+                      --  Mark the object as internal, so we don't later reset
+                      --  No_Initialization flag in Default_Initialize_Object,
+@@ -4154,7 +4165,10 @@ package body Exp_Ch9 is
+                      --  Suppress_Assignment_Checks on the generated statement
+                      --  that assigns the actual to the parameter block.
+ 
+-                     Set_Suppress_Assignment_Checks (Last (Stats));
++                     Set_Suppress_Assignment_Checks
++                       (Last (Stats),
++                        Ekind (Formal) = E_Out_Parameter
++                          or else not Optional_Copy_Needed (Actual, Formal));
+                   end if;
+ 
+                   Append (N_Node, Decls);
+@@ -4319,7 +4333,8 @@ package body Exp_Ch9 is
+ 
+             Set_Assignment_OK (Actual);
+             while Present (Actual) loop
+-               if Is_By_Copy_Type (Etype (Actual))
++               if (Is_By_Copy_Type (Etype (Actual))
++                    or else Optional_Copy_Needed (Actual, Formal))
+                  and then Ekind (Formal) /= E_In_Parameter
+                then
+                   N_Node :=
+@@ -14484,7 +14499,9 @@ package body Exp_Ch9 is
+       Formal := Defining_Identifier (First (Formals));
+       Params := New_List;
+       while Present (Actual) loop
+-         if Is_By_Copy_Type (Etype (Actual)) then
++         if Is_By_Copy_Type (Etype (Actual))
++           or else Optional_Copy_Needed (Actual, Formal)
++         then
+             --  Generate:
+             --    Jnn : aliased <formal-type>
+ 
+@@ -14503,7 +14520,9 @@ package body Exp_Ch9 is
+ 
+             Set_No_Initialization (Last (Decls));
+ 
+-            if Ekind (Formal) /= E_Out_Parameter then
++            if Ekind (Formal) /= E_Out_Parameter
++              or else Optional_Copy_Needed (Actual, Formal)
++            then
+ 
+                --  Generate:
+                --    Jnn := <actual>
+@@ -14516,7 +14535,14 @@ package body Exp_Ch9 is
+                Append_To (Stmts,
+                  Make_Assignment_Statement (Loc,
+                    Name       => Temp_Asn,
+-                   Expression => New_Copy_Tree (Actual)));
++                   Expression =>
++                     Optional_Initial_Value (New_Copy_Tree (Actual), Formal)));
++
++               --  (no check on an optional object for mode out)
++
++               if Ekind (Formal) = E_Out_Parameter then
++                  Set_Suppress_Assignment_Checks (Last (Stmts));
++               end if;
+             end if;
+ 
+             --  If the actual is not controlling, generate:
+@@ -14592,7 +14618,8 @@ package body Exp_Ch9 is
+       Actual := First (Actuals);
+       Formal := Defining_Identifier (First (Formals));
+       while Present (Actual) loop
+-         if Is_By_Copy_Type (Etype (Actual))
++         if (Is_By_Copy_Type (Etype (Actual))
++              or else Optional_Copy_Needed (Actual, Formal))
+            and then Ekind (Formal) /= E_In_Parameter
+          then
+             --  Generate:
+diff --git a/gcc/ada/exp_disp.adb b/gcc/ada/exp_disp.adb
+index 73e76bd037..842003bae6 100644
+--- a/gcc/ada/exp_disp.adb
++++ b/gcc/ada/exp_disp.adb
+@@ -46,6 +46,7 @@ with Nlists;         use Nlists;
+ with Nmake;          use Nmake;
+ with Namet;          use Namet;
+ with Opt;            use Opt;
++with Optional_Objects; use Optional_Objects;
+ with Output;         use Output;
+ with Restrict;       use Restrict;
+ with Rident;         use Rident;
+@@ -775,6 +776,7 @@ package body Exp_Disp is
+       --  Local variables
+ 
+       New_Node          : Node_Id;
++      Opt_Checks        : Boolean := False;
+       SCIL_Node         : Node_Id := Empty;
+       SCIL_Related_Node : Node_Id := Call_Node;
+ 
+@@ -940,6 +942,9 @@ package body Exp_Disp is
+ 
+                if Is_Controlling_Formal (New_Formal) then
+                   Set_Etype (New_Formal, Etype (Param));
++
++               elsif Optional_Copy_Needed (Param, New_Formal) then
++                  Opt_Checks := True;
+                end if;
+ 
+                --  If the type of the formal is an itype, there was code here
+@@ -1206,7 +1211,14 @@ package body Exp_Disp is
+       --  Suppress all checks during the analysis of the expanded code to avoid
+       --  the generation of spurious warnings under ZFP run-time.
+ 
+-      Analyze_And_Resolve (Call_Node, Call_Typ, Suppress => All_Checks);
++      --  GNAT extension (AI22-0152-1): not if a value must be checked against
++      --  a subtype null or S, which Expand_Actuals does in this analysis.
++
++      if Opt_Checks then
++         Analyze_And_Resolve (Call_Node, Call_Typ);
++      else
++         Analyze_And_Resolve (Call_Node, Call_Typ, Suppress => All_Checks);
++      end if;
+ 
+       Set_Is_Expanded_Dispatching_Call (Call_Node);
+    end Expand_Dispatching_Call;
+diff --git a/gcc/ada/freeze.adb b/gcc/ada/freeze.adb
+index 20b7a7d7e3..6c56a96ca7 100644
+--- a/gcc/ada/freeze.adb
++++ b/gcc/ada/freeze.adb
+@@ -7230,6 +7230,12 @@ package body Freeze is
+ 
+             <<No_Implicit_Packing>>
+ 
++            --  GNAT extension (AI22-0152-1): freezing null or S freezes S
++
++            if Present (Optional_Scalar_Subtype (E)) then
++               Freeze_And_Append (Optional_Scalar_Subtype (E), N, Result);
++            end if;
++
+             --  If ancestor subtype present, freeze that first. Note that this
+             --  will also get the base type frozen. Need RM reference ???
+ 
+diff --git a/gcc/ada/gcc-interface/decl.cc b/gcc/ada/gcc-interface/decl.cc
+index 180e04f7fc..4f08e2d7ff 100644
+--- a/gcc/ada/gcc-interface/decl.cc
++++ b/gcc/ada/gcc-interface/decl.cc
+@@ -349,13 +349,17 @@ gnat_to_gnu_entity (Entity_Id gnat_entity, tree gnu_expr, bool definition)
+   /* Since a use of an itype is a definition, process it as such if it is in
+      the main unit, except for E_Access_Subtype because it's actually a use
+      of its base type, and for E_Class_Wide_Subtype with an Equivalent_Type
+-     because it's actually a use of the latter type.  */
++     because it's actually a use of the latter type.  Likewise for the GNAT
++     extension null or S, where S is a scalar subtype: it is a use of the
++     Cloned_Subtype null or T, and may come from any subprogram.  */
+   if (!definition
+       && is_type
+       && Is_Itype (gnat_entity)
+       && Ekind (gnat_entity) != E_Access_Subtype
+       && !(Ekind (gnat_entity) == E_Class_Wide_Subtype
+ 	   && Present (Equivalent_Type (gnat_entity)))
++      && !(Is_Record_Type (gnat_entity)
++	   && Present (Optional_Scalar_Subtype (gnat_entity)))
+       && !present_gnu_tree (gnat_entity)
+       && In_Extended_Main_Code_Unit (gnat_entity))
+     {
+diff --git a/gcc/ada/gen_il-fields.ads b/gcc/ada/gen_il-fields.ads
+index 8f81efd8a4..3d3d356384 100644
+--- a/gcc/ada/gen_il-fields.ads
++++ b/gcc/ada/gen_il-fields.ads
+@@ -862,6 +862,7 @@ package Gen_IL.Fields is
+       OK_To_Rename,
+       Optimize_Alignment_Space,
+       Optimize_Alignment_Time,
++      Optional_Scalar_Subtype,
+       Optional_Wrapper,
+       Optional_Wrapper_Adjust,
+       Optional_Wrapper_Equality,
+diff --git a/gcc/ada/gen_il-gen-gen_entities.adb b/gcc/ada/gen_il-gen-gen_entities.adb
+index 69f1f12d56..9a5a7b55e7 100644
+--- a/gcc/ada/gen_il-gen-gen_entities.adb
++++ b/gcc/ada/gen_il-gen-gen_entities.adb
+@@ -529,6 +529,7 @@ begin -- Gen_IL.Gen.Gen_Entities
+         Sm (Non_Binary_Modulus, Flag, Base_Type_Only),
+         Sm (Optimize_Alignment_Space, Flag),
+         Sm (Optimize_Alignment_Time, Flag),
++        Sm (Optional_Scalar_Subtype, Node_Id),
+         Sm (Optional_Wrapper, Node_Id),
+         Sm (Optional_Wrapper_Adjust, Node_Id, Base_Type_Only),
+         Sm (Optional_Wrapper_Equality, Node_Id, Base_Type_Only),
+diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
+index 7c264327d9..e760bfb0cb 100644
+--- a/gcc/ada/optional_objects.adb
++++ b/gcc/ada/optional_objects.adb
+@@ -114,9 +114,61 @@ package body Optional_Objects is
+    --  view is scalar is not, since its clients see only the partial view and
+    --  all units must agree on the representation.
+ 
++   function Declare_Constrained_Subtype
++     (Ind     : Node_Id;
++      Context : Node_Id) return Entity_Id;
++   --  Ind is a scalar subtype indication with a constraint, of a null
++   --  inclusion in Context. Declare a subtype with it before the declaration
++   --  that contains Context, and return it, or Empty after an error.
++
++   function Is_Converted_From_Subtype
++     (N   : Node_Id;
++      Typ : Entity_Id) return Boolean;
++   --  True if N is the aggregate (_h => True, _v => S'(V)) made for the
++   --  conversion of a scalar value (see Resolve_Optional_Conversion), or its
++   --  capture by Remove_Side_Effects, S being compatible with the scalar
++   --  subtype of Typ: S'(V) has already checked the predicate.
++
++   function Known_In_Optional_Subtype
++     (N   : Node_Id;
++      Typ : Entity_Id) return Boolean;
++   --  Typ is a subtype of an inline wrapper, and N an expression of the type
++   --  of the wrapper. True if the value of N is known to be null or to belong
++   --  to the subtype S of Typ, null or S. The type of N is only relied upon
++   --  for the names, calls and conversions: the context gives its subtype to
++   --  the other expressions (conditional expressions, for example).
++
++   function Make_Optional_Subtype (S, W : Entity_Id) return Entity_Id;
++   --  Return the subtype null or S of inline wrapper W, where S is a scalar
++   --  subtype other than the first subtype of its type. This is an itype,
++   --  cached in Optional_Wrapper (S): it has no declaration that would have
++   --  to come before its uses, and is a clone of W for the back end.
++
++   function Optional_Subtype_Within (Sub1, Sub2 : Entity_Id) return Boolean;
++   --  True if the values of Sub1 are known to belong to Sub2, two subtypes of
++   --  the same inline wrapper
++
++   function Range_Check_Needed (Typ : Entity_Id) return Boolean;
++   --  Typ is null or S. True if a value of the type of S may be out of the
++   --  range of S, and the check is not suppressed.
++
++   function Within_First_Subtype (S : Entity_Id) return Boolean;
++   --  S is a scalar subtype. True if its values are known to belong to the
++   --  first subtype T of its type: not for T'Base range A .. B in general.
++
+    function Make_Inline_Has (Pref : Node_Id) return Node_Id;
+    --  Build Pref._h
+ 
++   function Make_Inline_Subtype_Test
++     (Pref    : Node_Id;
++      S       : Entity_Id;
++      Null_In : Boolean) return Node_Id;
++   --  Build the test that the value of the scalar optional Pref belongs to
++   --  the scalar subtype S (its range and its predicate): Pref._h and then
++   --  Pref._v in S. The subtype of Pref is not relied upon, because its checks
++   --  may have been suppressed or its predicate ignored. If Null_In, build
++   --  not Pref._h or else Pref._v in S.
++
+    function Make_Inline_Value
+      (Pref    : Node_Id;
+       Checked : Boolean := True) return Node_Id;
+@@ -901,6 +953,69 @@ package body Optional_Objects is
+       return True;
+    end Analyze_Move_Attribute;
+ 
++   ----------------------------------
++   -- Apply_Optional_Subtype_Check --
++   ----------------------------------
++
++   procedure Apply_Optional_Subtype_Check (N : Node_Id; Typ : Entity_Id) is
++      Pred : Boolean;
++      Ref  : Node_Id;
++
++   begin
++      if No (Optional_Scalar_Subtype (Typ))
++        or else not Expander_Active
++        or else Inside_A_Generic
++        or else No (Etype (N))
++        or else not Is_Inline_Optional (Etype (N))
++        or else Known_In_Optional_Subtype (N, Typ)
++
++        --  The dependent expressions of N will be checked one by one, when
++        --  its expansion is resumed
++
++        or else Is_Delayed_Conditional_Expression (N)
++      then
++         return;
++      end if;
++
++      --  The predicate function of S is built when S is frozen
++
++      Freeze_Before (N, Optional_Scalar_Subtype (Typ));
++
++      --  The predicate is evaluated once. The range is checked again even if
++      --  N converts a value of S: the back end removes a useless check, and
++      --  the value may be out of range if checks were suppressed.
++
++      Pred := Predicate_Enabled (Optional_Scalar_Subtype (Typ))
++        and then not Is_Converted_From_Subtype (N, Typ);
++
++      if not Range_Check_Needed (Typ) and then not Pred then
++         return;
++      end if;
++
++      --  N is evaluated once, for the checks and as the value. The subtype
++      --  that N got from its context is not known to hold yet: a copy must
++      --  not be declared with it, as it would then be checked itself.
++
++      if not Known_In_Optional_Subtype (N, Etype (N)) then
++         Set_Etype (N, Base_Type (Typ));
++      end if;
++
++      if Is_Volatile_Optional (N) then
++         Capture_Optional_Operand (N);
++         Ref := New_Copy_Tree (N);
++      else
++         Ref := Duplicate_Subexpr (N);
++      end if;
++
++      --  Predicate_Check_In_Scope wants an expression from source in an
++      --  initialization procedure. An optional object is only assigned there
++      --  the default expression of a component, possibly rewritten.
++
++      Set_Comes_From_Source (Ref, True);
++      Insert_Actions (N,
++        Make_Optional_Subtype_Checks (Ref, Typ, Predicate => Pred));
++   end Apply_Optional_Subtype_Check;
++
+    ------------------
+    -- Bodies_Built --
+    ------------------
+@@ -2535,6 +2650,9 @@ package body Optional_Objects is
+       Tmp : Entity_Id;
+ 
+    begin
++      --  (the copy is of the base type: a copy to be checked against its own
++      --  subtype would be checked, and copied, when it is declared)
++
+       if not Is_Volatile_Optional (Opt) then
+          Remove_Side_Effects (Opt);
+ 
+@@ -2550,7 +2668,7 @@ package body Optional_Objects is
+            Make_Object_Declaration (Loc,
+              Defining_Identifier => Tmp,
+              Constant_Present    => True,
+-             Object_Definition   => New_Occurrence_Of (Typ, Loc),
++             Object_Definition   => New_Occurrence_Of (Base_Type (Typ), Loc),
+              Expression          => Relocate_Node (Opt)));
+          Rewrite (Opt, New_Occurrence_Of (Tmp, Loc));
+          Analyze_And_Resolve (Opt, Typ);
+@@ -3897,6 +4015,71 @@ package body Optional_Objects is
+       end if;
+    end Detach_Instance_Declarations;
+ 
++   ---------------------------------
++   -- Declare_Constrained_Subtype --
++   ---------------------------------
++
++   function Declare_Constrained_Subtype
++     (Ind     : Node_Id;
++      Context : Node_Id) return Entity_Id
++   is
++      Loc    : constant Source_Ptr := Sloc (Ind);
++      Decl   : constant Node_Id    := Insertion_Point (Context);
++      Errors : constant Nat        := Serious_Errors_Detected;
++      Scop   : constant Entity_Id  := Wrapper_Scope (Decl);
++      Pushed : constant Boolean    := Scop /= Current_Scope;
++      Index  : Nat                 := 0;
++      Nam    : Name_Id;
++      S      : Entity_Id;
++      S_Decl : Node_Id;
++
++   begin
++      if Pushed then
++         Push_Scope (Scop);
++      end if;
++
++      --  The name depends only on the source, as the bounds of a subtype
++      --  declared in a package spec may be external symbols.
++
++      loop
++         Nam := New_External_Name
++                  (Chars (Defining_Entity (Decl)), "NIS", Index);
++         exit when No (Current_Entity_In_Scope (Nam));
++         Index := Index + 1;
++      end loop;
++
++      --  Generate:
++      --    subtype XNIS is <Ind>;
++
++      --  The names of the constraint are analyzed there, and not copied: in a
++      --  template, they are the ones whose entities are saved.
++
++      S := Make_Defining_Identifier (Loc, Nam);
++      S_Decl :=
++        Make_Subtype_Declaration (Loc,
++          Defining_Identifier => S,
++          Subtype_Indication  => Relocate_Node (Ind));
++      Insert_Before (Decl, S_Decl);
++      Analyze (S_Decl);
++      Set_Is_Internal (S);
++
++      if Pushed then
++         Pop_Scope;
++      end if;
++
++      if Serious_Errors_Detected > Errors then
++         return Empty;
++
++      elsif not Within_First_Subtype (S) then
++         Error_Msg
++           ("null inclusion is not supported for a subtype that may have "
++            & "values outside of its first subtype", Loc);
++         return Empty;
++      end if;
++
++      return S;
++   end Declare_Constrained_Subtype;
++
+    ------------------------------
+    -- Declaration_Pin_Cleanups --
+    ------------------------------
+@@ -6587,6 +6770,72 @@ package body Optional_Objects is
+       return Found;
+    end Is_Child_Of;
+ 
++   -------------------------------
++   -- Is_Converted_From_Subtype --
++   -------------------------------
++
++   function Is_Converted_From_Subtype
++     (N   : Node_Id;
++      Typ : Entity_Id) return Boolean
++   is
++      Agg : Node_Id := N;
++      Dcl : Node_Id;
++      Val : Node_Id;
++
++   begin
++      --  R : constant A := <aggregate>'reference;  ...  R.all
++
++      if Nkind (N) = N_Explicit_Dereference
++        and then Is_Entity_Name (Prefix (N))
++        and then Ekind (Entity (Prefix (N))) = E_Constant
++        and then Is_Internal_Name (Chars (Entity (Prefix (N))))
++      then
++         Dcl := Parent (Entity (Prefix (N)));
++
++         if Nkind (Dcl) = N_Object_Declaration
++           and then Present (Expression (Dcl))
++           and then Nkind (Expression (Dcl)) = N_Reference
++         then
++            Agg := Prefix (Expression (Dcl));
++         end if;
++      end if;
++
++      if not Is_Optional_Aggregate (Agg)
++        or else List_Length (Component_Associations (Agg)) /= 2
++      then
++         return False;
++      end if;
++
++      Val := Expression (Next (First (Component_Associations (Agg))));
++
++      --  S'(V) may have been converted to the type of _v
++
++      while Present (Val)
++        and then Nkind (Val) = N_Type_Conversion
++        and then Is_Scalar_Type (Etype (Val))
++        and then Base_Type (Etype (Expression (Val))) =
++                   Base_Type (Etype (Val))
++      loop
++         Val := Expression (Val);
++      end loop;
++
++      --  S'(V) does not always evaluate the predicate: not in other generated
++      --  subprograms, nor for a formal outside of the body (see
++      --  Apply_Predicate_Check), nor for some default expressions in an
++      --  initialization procedure, already analyzed without expansion. It
++      --  must then be checked by the caller.
++
++      return Present (Val)
++        and then Nkind (Val) = N_Qualified_Expression
++        and then not Inside_Init_Proc
++        and then Predicate_Check_In_Scope (Expression (Val))
++        and then not (Is_Entity_Name (Expression (Val))
++                       and then Ekind (Entity (Expression (Val))) =
++                                  E_In_Parameter)
++        and then Subtypes_Statically_Compatible
++                   (Etype (Val), Optional_Scalar_Subtype (Typ));
++   end Is_Converted_From_Subtype;
++
+    ---------------------
+    -- Is_Fully_Frozen --
+    ---------------------
+@@ -7150,12 +7399,18 @@ package body Optional_Objects is
+    -------------------------
+ 
+    function Is_Inline_Candidate (Typ : Entity_Id) return Boolean is
++      function OK (T : Entity_Id) return Boolean is
++        (Is_Scalar_Type (T)
++          and then not Is_Generic_Type (T)
++          and then not Has_Private_Declaration (T)
++          and then not Has_Private_Declaration (Root_Type (T))
++          and then not Is_Private_Type (Root_Type (T)));
++      --  True if T is a scalar type for every unit that can see it
++
+    begin
+-      return Is_Scalar_Type (Typ)
+-        and then not Is_Generic_Type (Typ)
+-        and then not Has_Private_Declaration (Typ)
+-        and then not Has_Private_Declaration (Root_Type (Typ))
+-        and then not Is_Private_Type (Root_Type (Typ));
++      --  A subtype has the form of the first subtype, whose wrapper it shares
++
++      return OK (Typ) and then OK (First_Subtype (Typ));
+    end Is_Inline_Candidate;
+ 
+    ---------------------
+@@ -7252,6 +7507,31 @@ package body Optional_Objects is
+         and then Is_Optional_Type (Entity (N));
+    end Is_Optional_Wrapper_Reference;
+ 
++   ----------------------------------
++   -- Is_Static_Optional_Aggregate --
++   ----------------------------------
++
++   function Is_Static_Optional_Aggregate (N : Node_Id) return Boolean is
++      Assoc : Node_Id;
++      Val   : Node_Id;
++
++   begin
++      --  (_h => True, _v => S'(V)), see Resolve_Optional_Conversion, or
++      --  (_h => False, _v => <>), see Resolve_Optional_Null
++
++      if not Is_Optional_Aggregate (N)
++        or else List_Length (Component_Associations (N)) /= 2
++      then
++         return False;
++      end if;
++
++      Assoc := Next (First (Component_Associations (N)));
++      Val   := Expression (Assoc);
++
++      return Box_Present (Assoc)
++        or else (Present (Val) and then Is_OK_Static_Expression (Val));
++   end Is_Static_Optional_Aggregate;
++
+    --------------------------
+    -- Is_Volatile_Optional --
+    --------------------------
+@@ -8263,6 +8543,100 @@ package body Optional_Objects is
+       end case;
+    end Is_User_Code_Node;
+ 
++   -------------------------------
++   -- Known_In_Optional_Subtype --
++   -------------------------------
++
++   function Known_In_Optional_Subtype
++     (N   : Node_Id;
++      Typ : Entity_Id) return Boolean
++   is
++      Alt : Node_Id;
++      Has : Node_Id;
++      Val : Node_Id;
++
++   begin
++      if No (Optional_Scalar_Subtype (Typ)) then
++         return True;
++
++      --  (_h => False, _v => <>) or (_h => True, _v => S'(V))
++
++      elsif Is_Optional_Aggregate (N) then
++         Has := Expression (First (Component_Associations (N)));
++         Val := Expression (Next (First (Component_Associations (N))));
++
++         return
++           (Is_Entity_Name (Has) and then Entity (Has) = Standard_False)
++             or else
++               (Present (Val)
++                 and then Present (Etype (Val))
++                 and then Is_Scalar_Type (Etype (Val))
++                 and then Subtypes_Statically_Compatible
++                            (Etype (Val), Optional_Scalar_Subtype (Typ)));
++      end if;
++
++      case Nkind (N) is
++         when N_Null
++            | N_Raise_Expression
++            | N_Raise_xxx_Error
++         =>
++            return True;
++
++         when N_Expanded_Name
++            | N_Identifier
++         =>
++            --  The subtype given in a renaming is not that of the object
++
++            if Present (Entity (N))
++              and then Is_Object (Entity (N))
++              and then Present (Renamed_Object (Entity (N)))
++            then
++               return
++                 Known_In_Optional_Subtype (Renamed_Object (Entity (N)), Typ);
++            else
++               return Optional_Subtype_Within (Etype (N), Typ);
++            end if;
++
++         --  Dereferences built by the compiler may designate the value of a
++         --  conditional expression
++
++         when N_Explicit_Dereference =>
++            return Comes_From_Source (N)
++              and then Optional_Subtype_Within (Etype (N), Typ);
++
++         when N_Function_Call
++            | N_Indexed_Component
++            | N_Qualified_Expression
++            | N_Selected_Component
++            | N_Type_Conversion
++         =>
++            return Optional_Subtype_Within (Etype (N), Typ);
++
++         when N_Expression_With_Actions =>
++            return Known_In_Optional_Subtype (Expression (N), Typ);
++
++         when N_If_Expression =>
++            Val := Next (First (Expressions (N)));
++            return Known_In_Optional_Subtype (Val, Typ)
++              and then Known_In_Optional_Subtype (Next (Val), Typ);
++
++         when N_Case_Expression =>
++            Alt := First (Alternatives (N));
++            while Present (Alt) loop
++               if not Known_In_Optional_Subtype (Expression (Alt), Typ) then
++                  return False;
++               end if;
++
++               Next (Alt);
++            end loop;
++
++            return True;
++
++         when others =>
++            return False;
++      end case;
++   end Known_In_Optional_Subtype;
++
+    --------------------------
+    -- Legal_Null_Inclusion --
+    --------------------------
+@@ -8279,6 +8653,51 @@ package body Optional_Objects is
+       Inline_OK : Boolean := True;
+       --  False for a formal type: its optional is boxed in the template
+ 
++      Scalar : Boolean := False;
++      --  True for a scalar subtype whose optional is held in line
++
++      function Names_Component (N : Node_Id) return Traverse_Result;
++      --  Context is a record type declaration. Abandon the traversal if N is
++      --  the name of a discriminant, or of a component declared before Ind.
++
++      ---------------------
++      -- Names_Component --
++      ---------------------
++
++      function Names_Component (N : Node_Id) return Traverse_Result is
++         Nam : Name_Id;
++
++         function Declares (D : Node_Id) return Traverse_Result is
++           (if Nkind (D) in N_Component_Declaration
++                          | N_Discriminant_Specification
++              and then Chars (Defining_Identifier (D)) = Nam
++              and then Sloc (D) < Loc
++            then Abandon
++            else OK);
++         --  Abandon the traversal at the declaration of a component Nam
++
++         function Find_Declaration is new Traverse_Func (Declares);
++
++      begin
++         if Nkind (N) = N_Identifier
++           and then not (Nkind (Parent (N)) in N_Selected_Component
++                                             | N_Expanded_Name
++                          and then Selector_Name (Parent (N)) = N)
++         then
++            Nam := Chars (N);
++
++            if Find_Declaration (Context) = Abandon then
++               return Abandon;
++            end if;
++         end if;
++
++         return OK;
++      end Names_Component;
++
++      function Has_Component_Name is new Traverse_Func (Names_Component);
++
++   --  Start of processing for Legal_Null_Inclusion
++
+    begin
+       --  Errors are posted with Error_Msg rather than Error_Msg_N, so that
+       --  no node gets Error_Posted set, which would change the analysis that
+@@ -8357,6 +8776,32 @@ package body Optional_Objects is
+          Inline_OK :=
+            Wrapped_Type (Typ) = Typ and then not Is_Generic_Actual_Type (Typ);
+          Typ := Wrapped_Type (Typ);
++
++         --  null or S for a scalar subtype S is a subtype of the wrapper of
++         --  the first subtype, which is what is looked up below.
++
++         if Inline_OK and then Is_Inline_Candidate (Typ) then
++            Scalar := True;
++
++            if Nkind (Ind) /= N_Subtype_Indication
++              and then not Within_First_Subtype (Typ)
++            then
++               Error_Msg
++                 ("null inclusion is not supported for a subtype that may "
++                  & "have values outside of its first subtype", Loc);
++               return False;
++
++            elsif not In_Current_Unit (Typ, Ind)
++              and then Is_Ghost_Entity (Typ)
++            then
++               Error_Msg
++                 ("null inclusion is not yet supported for a Ghost type "
++                  & "declared in another unit", Loc);
++               return False;
++            end if;
++
++            Typ := First_Subtype (Typ);
++         end if;
+       end if;
+ 
+       if not Check_Wrapped_Type (Typ, Loc, Inline_OK) then
+@@ -8400,9 +8845,29 @@ package body Optional_Objects is
+          return False;
+       end if;
+ 
++      --  A scalar subtype with a constraint is declared before the
++      --  declaration that contains the null inclusion (see Declare_
++      --  Constrained_Subtype), out of the scope of a record type.
++
++      if Scalar and then Nkind (Ind) = N_Subtype_Indication then
++         if No (Insertion_Point (Context)) then
++            Error_Msg ("null inclusion is not yet supported in this context",
++                       Loc);
++            return False;
++
++         elsif Nkind (Context) = N_Full_Type_Declaration
++           and then Has_Component_Name (Constraint (Ind)) = Abandon
++         then
++            Error_Msg
++              ("constraint of a scalar component cannot depend on a "
++               & "component or discriminant", Loc);
++            return False;
++         end if;
++      end if;
++
+       --  Constraints (null or Rec (5), null or String (1 .. 3))
+ 
+-      if Nkind (Ind) = N_Subtype_Indication then
++      if Nkind (Ind) = N_Subtype_Indication and then not Scalar then
+          Error_Msg
+            ("null inclusion of a constrained subtype is not yet supported",
+             Loc);
+@@ -8772,7 +9237,7 @@ package body Optional_Objects is
+            Make_Object_Declaration (Loc,
+              Defining_Identifier => Tmp,
+              Constant_Present    => True,
+-             Object_Definition   => New_Occurrence_Of (Typ, Loc),
++             Object_Definition   => New_Occurrence_Of (Base_Type (Typ), Loc),
+              Expression          => New_Copy_Tree (Opnd)));
+          return New_Occurrence_Of (Tmp, Loc);
+       end Copy_Of;
+@@ -8877,6 +9342,36 @@ package body Optional_Objects is
+           Selector_Name => Make_Identifier (Sloc (Pref), Name_Find ("_h")));
+    end Make_Inline_Has;
+ 
++   ------------------------------
++   -- Make_Inline_Subtype_Test --
++   ------------------------------
++
++   function Make_Inline_Subtype_Test
++     (Pref    : Node_Id;
++      S       : Entity_Id;
++      Null_In : Boolean) return Node_Id
++   is
++      Loc  : constant Source_Ptr := Sloc (Pref);
++      Has  : constant Node_Id    := Make_Inline_Has (New_Copy_Tree (Pref));
++      Test : constant Node_Id    :=
++        Make_In (Loc,
++          Left_Opnd  => Make_Inline_Value (Pref, Checked => False),
++          Right_Opnd => New_Occurrence_Of (S, Loc));
++
++   begin
++      if Null_In then
++         return
++           Make_Or_Else (Loc,
++             Left_Opnd  => Make_Op_Not (Loc, Right_Opnd => Has),
++             Right_Opnd => Test);
++      else
++         return
++           Make_And_Then (Loc,
++             Left_Opnd  => Has,
++             Right_Opnd => Test);
++      end if;
++   end Make_Inline_Subtype_Test;
++
+    -----------------------
+    -- Make_Inline_Value --
+    -----------------------
+@@ -9002,6 +9497,7 @@ package body Optional_Objects is
+       Decl   : Node_Id;
+       Pushed : Boolean;
+       Scop   : Entity_Id;
++      Sub    : Entity_Id := Empty;
+       Typ    : Entity_Id;
+       W      : Entity_Id;
+ 
+@@ -9030,7 +9526,25 @@ package body Optional_Objects is
+       if Present (Self_Typ) then
+          Typ := Self_Typ;
+       else
+-         Typ := Wrapped_Type (Entity (Ind));
++         Typ :=
++           Wrapped_Type (Entity (if Nkind (Ind) = N_Subtype_Indication
++                                 then Subtype_Mark (Ind) else Ind));
++
++         --  For a scalar subtype, the wrapper is that of the first subtype
++
++         if Is_Scalar_Type (Typ) then
++            Sub := Typ;
++            Typ := First_Subtype (Typ);
++
++            if Nkind (Ind) = N_Subtype_Indication then
++               Sub := Declare_Constrained_Subtype (Ind, Context);
++
++               if No (Sub) then
++                  Rewrite (Ind, New_Occurrence_Of (Any_Type, Loc));
++                  return;
++               end if;
++            end if;
++         end if;
+       end if;
+ 
+       W := Existing_Wrapper (Typ);
+@@ -9150,6 +9664,10 @@ package body Optional_Objects is
+          end if;
+       end if;
+ 
++      if Present (Sub) and then Sub /= Typ then
++         W := Make_Optional_Subtype (Sub, W);
++      end if;
++
+       Rewrite (Ind, New_Occurrence_Of (W, Loc));
+    end Make_Null_Inclusion;
+ 
+@@ -9224,6 +9742,161 @@ package body Optional_Objects is
+       return Checks;
+    end Make_Optional_Null_Checks;
+ 
++   ---------------------------
++   -- Make_Optional_Subtype --
++   ---------------------------
++
++   function Make_Optional_Subtype (S, W : Entity_Id) return Entity_Id is
++      Sub : Entity_Id := Optional_Wrapper (S);
++
++   begin
++      --  The cached subtype is not used if W is not the same wrapper (see
++      --  Existing_Wrapper).
++
++      if Present (Sub)
++        and then Base_Type (Sub) = W
++        and then Optional_Scalar_Subtype (Sub) = S
++      then
++         return Sub;
++      end if;
++
++      Sub := Make_Temporary (Sloc (S), 'T');
++
++      --  As in Sem_Ch3.Analyze_Subtype_Declaration for "subtype Sub is W".
++      --  The scope is that of S: null or S is a type of a template if S is.
++
++      Mutate_Ekind (Sub, E_Record_Subtype);
++      Reinit_Size_Align              (Sub);
++      Set_Is_Internal                (Sub);
++      Set_Is_Itype                   (Sub);
++      Set_Associated_Node_For_Itype
++        (Sub, (if Is_Itype (S)
++               then Associated_Node_For_Itype (S)
++               else Parent (S)));
++      Set_Scope                      (Sub, Scope (S));
++      Set_Etype                      (Sub, W);
++      Set_Convention                 (Sub, Convention (W));
++      Set_Cloned_Subtype             (Sub, W);
++      Set_First_Entity               (Sub, First_Entity (W));
++      Set_Last_Entity                (Sub, Last_Entity (W));
++      Set_Is_Constrained             (Sub, Is_Constrained (W));
++      Set_Optional_Scalar_Subtype    (Sub, S);
++
++      --  No delayed freezing: for the back end, a use of Sub is a use of W,
++      --  and a freeze node of Sub could come after a use, Sub having been
++      --  made in another scope than that of S (in an instance, for example).
++
++      --  Its name is unique and denotes it (see Process_Null_Inclusion)
++
++      Set_Name_Entity_Id (Chars (Sub), Sub);
++
++      Set_Optional_Wrapper (S, Sub);
++      return Sub;
++   end Make_Optional_Subtype;
++
++   ----------------------------------
++   -- Make_Optional_Subtype_Checks --
++   ----------------------------------
++
++   function Make_Optional_Subtype_Checks
++     (Ref       : Node_Id;
++      Typ       : Entity_Id;
++      Predicate : Boolean := True) return List_Id
++   is
++      Checks : constant List_Id    := New_List;
++      Loc    : constant Source_Ptr := Sloc (Ref);
++      S      : constant Entity_Id  := Optional_Scalar_Subtype (Typ);
++
++      function Bound (Name : Name_Id) return Node_Id is
++        (Make_Attribute_Reference (Loc,
++           Prefix         => New_Occurrence_Of (S, Loc),
++           Attribute_Name => Name));
++      --  S'First or S'Last
++
++      Val : Node_Id;
++
++   begin
++      if No (S) then
++         return Checks;
++      end if;
++
++      --  Generate:
++      --    [constraint_error when Ref._h
++      --                       and then Ref._v not in S'First .. S'Last]
++
++      --  This is a membership test in a range and not in S, which would also
++      --  evaluate the predicate.
++
++      if Range_Check_Needed (Typ) then
++         Append_To (Checks,
++           Make_Raise_Constraint_Error (Loc,
++             Condition =>
++               Make_And_Then (Loc,
++                 Left_Opnd  => Make_Inline_Has (New_Copy_Tree (Ref)),
++                 Right_Opnd =>
++                   Make_Not_In (Loc,
++                     Left_Opnd  =>
++                       Make_Inline_Value
++                         (New_Copy_Tree (Ref), Checked => False),
++                     Right_Opnd =>
++                       Make_Range (Loc,
++                         Low_Bound  => Bound (Name_First),
++                         High_Bound => Bound (Name_Last)))),
++             Reason    => CE_Range_Check_Failed));
++      end if;
++
++      --  Generate:
++      --    if Ref._h then
++      --       pragma Check (Predicate, SPredicate (S (Ref._v)));
++      --    end if;
++
++      if Predicate and then Predicate_Enabled (S) then
++         Val := Make_Inline_Value (New_Copy_Tree (Ref), Checked => False);
++         Preserve_Comes_From_Source (Val, Ref);
++         Append_To (Checks,
++           Make_If_Statement (Loc,
++             Condition       => Make_Inline_Has (New_Copy_Tree (Ref)),
++             Then_Statements => New_List (Make_Predicate_Check (S, Val))));
++      end if;
++
++      return Checks;
++   end Make_Optional_Subtype_Checks;
++
++   ---------------------------------
++   -- Make_Optional_Subtype_Valid --
++   ---------------------------------
++
++   function Make_Optional_Subtype_Valid
++     (Pref : Node_Id;
++      Typ  : Entity_Id) return Node_Id
++   is
++      Loc : constant Source_Ptr := Sloc (Pref);
++
++   begin
++      Capture_Optional_Operand (Pref);
++
++      return
++        Make_Or_Else (Loc,
++          Left_Opnd  =>
++            Make_Op_Not (Loc,
++              Right_Opnd => Make_Inline_Has (New_Copy_Tree (Pref))),
++          Right_Opnd =>
++            Make_And_Then (Loc,
++              Left_Opnd  =>
++                Make_Attribute_Reference (Loc,
++                  Prefix         =>
++                    Make_Inline_Value
++                      (New_Copy_Tree (Pref), Checked => False),
++                  Attribute_Name => Name_Valid),
++              Right_Opnd =>
++                Make_In (Loc,
++                  Left_Opnd  =>
++                    Make_Inline_Value
++                      (New_Copy_Tree (Pref), Checked => False),
++                  Right_Opnd =>
++                    New_Occurrence_Of (Optional_Scalar_Subtype (Typ), Loc))));
++   end Make_Optional_Subtype_Valid;
++
+    ------------------------
+    -- Make_Release_Check --
+    ------------------------
+@@ -10697,6 +11370,45 @@ package body Optional_Objects is
+       return False;
+    end Optional_Conversion_OK;
+ 
++   --------------------------
++   -- Optional_Copy_Needed --
++   --------------------------
++
++   function Optional_Copy_Needed
++     (Actual : Node_Id;
++      Formal : Entity_Id) return Boolean
++   is
++      A : Node_Id   := Actual;
++      T : Entity_Id := Etype (Formal);
++
++   begin
++      if not Is_Type (T) or else not Is_Inline_Optional (T) then
++         return False;
++
++      elsif Ekind (Formal) = E_In_Parameter then
++         return not Known_In_Optional_Subtype (A, T);
++      end if;
++
++      --  The actual is a name, possibly a view conversion, whose subtype is
++      --  then also taken by the value, in both directions for mode in out
++
++      loop
++         if (Ekind (Formal) = E_In_Out_Parameter
++              and then not Optional_Subtype_Within (Etype (A), T))
++           or else not Optional_Subtype_Within (T, Etype (A))
++         then
++            return True;
++         end if;
++
++         exit when Nkind (A) /= N_Type_Conversion;
++
++         T := Etype (A);
++         A := Expression (A);
++      end loop;
++
++      return False;
++   end Optional_Copy_Needed;
++
+    --------------------------
+    -- Optional_Deref_Owner --
+    --------------------------
+@@ -10741,6 +11453,28 @@ package body Optional_Objects is
+       return Designated_Type (Optional_Access_Type (W));
+    end Optional_Designated_Type;
+ 
++   ----------------------------
++   -- Optional_Initial_Value --
++   ----------------------------
++
++   function Optional_Initial_Value
++     (Actual : Node_Id;
++      Formal : Entity_Id) return Node_Id
++   is
++      A : Node_Id := Actual;
++
++   begin
++      if Ekind (Formal) = E_Out_Parameter
++        and then Is_Inline_Optional (Etype (Formal))
++      then
++         while Nkind (A) = N_Type_Conversion loop
++            A := Expression (A);
++         end loop;
++      end if;
++
++      return A;
++   end Optional_Initial_Value;
++
+    ---------------------------
+    -- Optional_Objects_Used --
+    ---------------------------
+@@ -10856,6 +11590,18 @@ package body Optional_Objects is
+       return Empty;
+    end Optional_Rewritten_Operand;
+ 
++   -----------------------------
++   -- Optional_Subtype_Within --
++   -----------------------------
++
++   function Optional_Subtype_Within (Sub1, Sub2 : Entity_Id) return Boolean is
++   begin
++      return No (Optional_Scalar_Subtype (Sub2))
++        or else Optional_Scalar_Subtype (Sub1) = Optional_Scalar_Subtype (Sub2)
++        or else (Is_Inline_Optional (Sub1)
++                  and then Subtypes_Statically_Compatible (Sub1, Sub2));
++   end Optional_Subtype_Within;
++
+    -------------------------------
+    -- Optional_Types_Compatible --
+    -------------------------------
+@@ -10884,6 +11630,19 @@ package body Optional_Objects is
+       end if;
+    end Optional_Types_Compatible;
+ 
++   ----------------------------
++   -- Optional_Value_Subtype --
++   ----------------------------
++
++   function Optional_Value_Subtype (W : Entity_Id) return Entity_Id is
++   begin
++      if Present (Optional_Scalar_Subtype (W)) then
++         return Optional_Scalar_Subtype (W);
++      else
++         return Optional_Value_Type (W);
++      end if;
++   end Optional_Value_Subtype;
++
+    -------------------------
+    -- Optional_Value_Type --
+    -------------------------
+@@ -11537,7 +12296,21 @@ package body Optional_Objects is
+         and then not Comes_From_Source (Ind)
+         and then No (Entity (Ind))
+       then
+-         Find_Type (Ind);
++         --  The itype of null or S is not declared, but its name is unique
++
++         declare
++            E : constant Entity_Id := Get_Name_Entity_Id (Chars (Ind));
++         begin
++            if Present (E)
++              and then Is_Itype (E)
++              and then Present (Optional_Scalar_Subtype (E))
++            then
++               Set_Entity (Ind, E);
++               Set_Etype (Ind, E);
++            else
++               Find_Type (Ind);
++            end if;
++         end;
+ 
+       --  In an instance, the copy of a reference of the template to the
+       --  wrapper of a type declared outside of the generic unit: it is a
+@@ -14497,6 +15270,17 @@ package body Optional_Objects is
+       end if;
+    end Recheck_Optional_Dereferences;
+ 
++   ------------------------
++   -- Range_Check_Needed --
++   ------------------------
++
++   function Range_Check_Needed (Typ : Entity_Id) return Boolean is
++      S : constant Entity_Id := Optional_Scalar_Subtype (Typ);
++   begin
++      return not Range_Checks_Suppressed (S)
++        and then not In_Subrange_Of (Optional_Value_Type (Typ), S);
++   end Range_Check_Needed;
++
+    -----------------------------------
+    -- Replace_Optional_Target_Names --
+    -----------------------------------
+@@ -14767,8 +15551,10 @@ package body Optional_Objects is
+       Loc  : constant Source_Ptr := Sloc (N);
+       Expr : Node_Id;
+ 
++      Source_Sub : Entity_Id := Empty;
+       Source_Typ : Entity_Id;
+-      --  The optional type that N is converted from, if Typ is not optional
++      --  The optional type that N is converted from, if Typ is not optional,
++      --  and its subtype
+ 
+    begin
+       --  The dependent expressions of a conditional expression are converted
+@@ -14802,13 +15588,15 @@ package body Optional_Objects is
+          Expr := Relocate_Node (N);
+ 
+       elsif not Is_Overloaded (N) then
+-         Source_Typ := Base_Type (Etype (N));
++         Source_Sub := Etype (N);
++         Source_Typ := Base_Type (Source_Sub);
+          Expr       := Relocate_Node (N);
+ 
+       --  The interpretation of N is chosen by a qualified expression
+ 
+       else
+          Source_Typ := Optional_Interp (Typ, N);
++         Source_Sub := Source_Typ;
+          Expr       :=
+            Make_Qualified_Expression (Loc,
+              Subtype_Mark => New_Occurrence_Of (Source_Typ, Loc),
+@@ -14819,6 +15607,16 @@ package body Optional_Objects is
+       --    (_h => True, _v => T'(N))
+ 
+       if Is_Inline_Optional (Typ) then
++
++         --  The default expression of a component: the predicate of S is only
++         --  checked for expressions from source (Predicate_Check_In_Scope).
++
++         if Inside_Init_Proc
++           and then Present (Optional_Scalar_Subtype (Typ))
++         then
++            Set_Comes_From_Source (Expr, True);
++         end if;
++
+          Rewrite (N,
+            Make_Aggregate (Loc,
+              Component_Associations => New_List (
+@@ -14832,7 +15630,7 @@ package body Optional_Objects is
+                  Expression =>
+                    Make_Qualified_Expression (Loc,
+                      Subtype_Mark =>
+-                       New_Occurrence_Of (Optional_Value_Type (Typ), Loc),
++                       New_Occurrence_Of (Optional_Value_Subtype (Typ), Loc),
+                      Expression   => Expr)))));
+ 
+       --  Generate:
+@@ -14859,6 +15657,17 @@ package body Optional_Objects is
+ 
+       elsif Is_Inline_Optional (Source_Typ) then
+          Rewrite (N, Make_Inline_Value (Expr));
++         Analyze (N);
++
++         --  The value of null or S is of subtype S, whereas component _v is
++         --  of the first subtype
++
++         if Present (Optional_Scalar_Subtype (Source_Sub)) then
++            Set_Etype (N, Optional_Scalar_Subtype (Source_Sub));
++         end if;
++
++         Resolve (N, Typ);
++         return;
+ 
+       --  Generate:
+       --    N._p.all
+@@ -15489,6 +16298,56 @@ package body Optional_Objects is
+       Sub : Entity_Id;
+       W   : Entity_Id;
+ 
++      procedure Rewrite_Test (S : Entity_Id; Null_In : Boolean);
++      --  L is a scalar optional: rewrite N as the test that the value of L
++      --  belongs to subtype S, or is null if Null_In.
++
++      ------------------
++      -- Rewrite_Test --
++      ------------------
++
++      procedure Rewrite_Test (S : Entity_Id; Null_In : Boolean) is
++         Actions : List_Id := No_List;
++         Ref     : Node_Id;
++         Test    : Node_Id;
++         Tmp     : Entity_Id;
++
++      begin
++         --  L is evaluated once. Generate:
++         --    do Tmp : constant W := L; in <test of Tmp> end
++
++         if Side_Effect_Free (L) then
++            Ref := New_Copy_Tree (L);
++         else
++            Tmp     := Make_Temporary (Loc, 'R', L);
++            Actions := New_List (
++              Make_Object_Declaration (Loc,
++                Defining_Identifier => Tmp,
++                Constant_Present    => True,
++                Object_Definition   => New_Occurrence_Of (W, Loc),
++                Expression          => Relocate_Node (L)));
++            Ref     := New_Occurrence_Of (Tmp, Loc);
++         end if;
++
++         Test := Make_Inline_Subtype_Test (Ref, S, Null_In);
++
++         if Nkind (N) = N_Not_In then
++            Test := Make_Op_Not (Loc, Right_Opnd => Test);
++         end if;
++
++         if Present (Actions) then
++            Test :=
++              Make_Expression_With_Actions (Loc,
++                Actions    => Actions,
++                Expression => Test);
++         end if;
++
++         Rewrite (N, Test);
++         Analyze (N);
++      end Rewrite_Test;
++
++   --  Start of processing for Rewrite_Optional_Membership
++
+    begin
+       if Is_Overloaded (L)
+         or else No (Etype (L))
+@@ -15501,17 +16360,29 @@ package body Optional_Objects is
+       Des := Optional_Value_Type (W);
+       Sub := Entity (R);
+ 
+-      if Base_Type (Sub) /= Base_Type (Des) then
++      --  X in null or S
++
++      if Is_Inline_Optional (W) and then Base_Type (Sub) = W then
++         Rewrite_Test (Optional_Value_Subtype (Sub), Null_In => True);
++         return True;
++
++      elsif Base_Type (Sub) /= Base_Type (Des) then
+          return False;
+ 
+       --  A scalar subtype may add a constraint without being marked as
+-      --  constrained: only the type itself yet
++      --  constrained: only the type itself yet, or the subtype of L. In an
++      --  instance, the test has been accepted in the template, where L may
++      --  have had another subtype.
+ 
+       elsif (Is_Inline_Optional (W)
++                  and then not In_Instance
+                   and then Sub /= Des
+-                  and then Sub /= Base_Type (Des))
++                  and then Sub /= Base_Type (Des)
++                  and then not Subtypes_Statically_Match
++                                 (Sub, Optional_Value_Subtype (Etype (L))))
+         or else (not Is_Inline_Optional (W) and then Has_Predicates (Sub))
+-        or else (Sub /= Des
++        or else (not Is_Inline_Optional (W)
++                  and then Sub /= Des
+                   and then Sub /= Base_Type (Des)
+                   and then Is_Constrained (Sub)
+                   and then not Is_Constrained (Des))
+@@ -15523,6 +16394,11 @@ package body Optional_Objects is
+          return True;
+       end if;
+ 
++      if Is_Inline_Optional (W) then
++         Rewrite_Test (Sub, Null_In => False);
++         return True;
++      end if;
++
+       if Nkind (N) = N_In then
+          Rewrite (N,
+            Make_Op_Ne (Loc,
+@@ -15623,9 +16499,14 @@ package body Optional_Objects is
+             if (not Is_Inline_Optional (W)
+                  and then Has_Predicates (Entity (Alt)))
+               or else (Is_Inline_Optional (W)
++                        and then not In_Instance
++                        and then Entity (Alt) /= Des
++                        and then Entity (Alt) /= Base_Type (Des)
++                        and then not Subtypes_Statically_Match
++                                       (Entity (Alt),
++                                        Optional_Value_Subtype (Etype (L))))
++              or else (not Is_Inline_Optional (W)
+                         and then Entity (Alt) /= Des
+-                        and then Entity (Alt) /= Base_Type (Des))
+-              or else (Entity (Alt) /= Des
+                         and then Entity (Alt) /= Base_Type (Des)
+                         and then Is_Constrained (Entity (Alt))
+                         and then not Is_Constrained (Des))
+@@ -15637,10 +16518,16 @@ package body Optional_Objects is
+                return True;
+             end if;
+ 
+-            Test :=
+-              Make_Op_Ne (Loc,
+-                Left_Opnd  => New_Copy_Tree (L),
+-                Right_Opnd => Make_Null (Loc));
++            if Is_Inline_Optional (W) then
++               Test :=
++                 Make_Inline_Subtype_Test
++                   (New_Copy_Tree (L), Entity (Alt), Null_In => False);
++            else
++               Test :=
++                 Make_Op_Ne (Loc,
++                   Left_Opnd  => New_Copy_Tree (L),
++                   Right_Opnd => Make_Null (Loc));
++            end if;
+ 
+          elsif Nkind (Alt) = N_Null then
+             Test :=
+@@ -21976,6 +22863,35 @@ package body Optional_Objects is
+       return Component_Name;
+    end Wrapper_Component_Name;
+ 
++   --------------------------
++   -- Within_First_Subtype --
++   --------------------------
++
++   function Within_First_Subtype (S : Entity_Id) return Boolean is
++      T : constant Entity_Id := First_Subtype (S);
++      A : Entity_Id          := S;
++
++   begin
++      --  Nothing outside of T: a base type, or a type without constraint
++
++      if T = Base_Type (T) then
++         return True;
++      end if;
++
++      --  S is T with other constraints, possibly in several steps, each of
++      --  which is checked when the subtype is declared.
++
++      while Present (A) loop
++         if A = T then
++            return True;
++         end if;
++
++         A := Ancestor_Subtype (A);
++      end loop;
++
++      return Subtypes_Statically_Compatible (S, T);
++   end Within_First_Subtype;
++
+    ------------------
+    -- Wrapped_Type --
+    ------------------
+diff --git a/gcc/ada/optional_objects.ads b/gcc/ada/optional_objects.ads
+index c8dcf3ed24..bff89459f9 100644
+--- a/gcc/ada/optional_objects.ads
++++ b/gcc/ada/optional_objects.ads
+@@ -82,12 +82,19 @@
+ --       _v : T;                   --  meaningful only if _h
+ --    end record;
+ 
++--  For another subtype S of T ("null or Natural", "null or T range A .. B"),
++--  "null or S" is a subtype of the wrapper of T, an itype whose field
++--  Optional_Scalar_Subtype denotes S (Optional_Value_Subtype) and that is
++--  cached in the field Optional_Wrapper of S. The values of all these
++--  subtypes are assignable to each other: a value that is not null is checked
++--  wherever it takes subtype null or S (Apply_Optional_Subtype_Check).
++
+ --  null is (_h => False, _v => <>), a T value V is (_h => True, _v => T'(V)),
+ --  the value of a wrapper X is X._v, with a null check (Expand_Inline_Check),
+ --  and equality is expanded in line (Make_Inline_Equality). Only name
+ --  resolution and legality treat both forms alike (Is_Optional_Type).
+ 
+---  Supported for now: scalar types, nonlimited record and array types,
++--  Supported for now: scalar subtypes, nonlimited record and array types,
+ --  specific tagged types (not class-wide, interface or abstract types), and
+ --  private types whose full view is not elementary where it is visible (where
+ --  only the partial view is seen, the value is held in a block whatever the
+@@ -164,6 +171,27 @@ package Optional_Objects is
+    --  Finalize bodies have not been built yet, append them to the freeze
+    --  actions of Typ.
+ 
++   procedure Apply_Optional_Subtype_Check (N : Node_Id; Typ : Entity_Id);
++   --  Typ is a subtype "null or S" of an inline wrapper, and N an analyzed
++   --  expression of the type of this wrapper, whose value takes subtype Typ.
++   --  Unless this is known from the subtype of N, insert before N the checks
++   --  that its value, if not null, belongs to S:
++
++   --    [constraint_error when N._h and then N._v not in S'First .. S'Last]
++   --    if N._h then
++   --       pragma Check (Predicate, SPredicate (S (N._v)));
++   --    end if;
++
++   --  N being evaluated once. The first one depends on Range_Check, and the
++   --  second one on the policy that applies to the predicate, as for an
++   --  object of subtype S. The type of N does not tell its subtype to the
++   --  callers: the target subtype comes from the context. Called by Checks.
++   --  Apply_Constraint_Check (initializations, actuals, results, allocators,
++   --  qualified expressions), Sem_Util.Aggregate_Constraint_Checks (component
++   --  values), Exp_Ch5 (assignments) and Exp_Ch4 (conversions). No effect if
++   --  Typ is the wrapper itself: a T value is checked when it is converted
++   --  (T'(V), see Resolve_Optional_Conversion).
++
+    function Capture_Assignment_Source (N : Node_Id) return Boolean;
+    --  Called by Sem_Ch5.Analyze_Assignment for assignment statement N, before
+    --  its target and its source are analyzed. If the target goes through the
+@@ -562,6 +590,23 @@ package Optional_Objects is
+    --  Wrapper) or inline (Is_Inline_Optional). Only name resolution and
+    --  legality may treat both forms alike.
+ 
++   function Make_Optional_Subtype_Checks
++     (Ref       : Node_Id;
++      Typ       : Entity_Id;
++      Predicate : Boolean := True) return List_Id;
++   --  Return the checks described under Apply_Optional_Subtype_Check for Ref,
++   --  a name free of side effects, which is copied (an empty list if they
++   --  are all suppressed)
++   --  The predicate is left out if Predicate is False.
++
++   function Make_Optional_Subtype_Valid
++     (Pref : Node_Id;
++      Typ  : Entity_Id) return Node_Id;
++   --  Return the value of Pref'Valid_Scalars where Typ, the type of Pref, is
++   --  "null or S" with S a subtype other than the first subtype:
++
++   --    not Pref._h or else (Pref._v'Valid and then Pref._v in S)
++
+    function Make_Inline_Equality
+      (Typ       : Entity_Id;
+       Lhs, Rhs  : Node_Id;
+@@ -580,13 +625,42 @@ package Optional_Objects is
+    --  with the user-defined primitive "=" of its type if there is one;
+    --  otherwise (equality of an enclosing type) with the predefined one.
+ 
++   function Optional_Copy_Needed
++     (Actual : Node_Id;
++      Formal : Entity_Id) return Boolean;
++   --  True if Formal is of an inline wrapper type and passing Actual for it
++   --  needs a check, before the call or after it (of the value of an out or
++   --  in out formal against the subtype of the actual): Actual is then passed
++   --  by copy, so that a value that fails a check is never stored in it.
++   --  The value that an out formal gets from the actual is not checked, as for
++   --  an access type (RM 6.4.1(12)).
++
++   function Optional_Initial_Value
++     (Actual : Node_Id;
++      Formal : Entity_Id) return Node_Id;
++   --  The expression that gives its initial value to the copy of Actual that
++   --  is passed for Formal: Actual or, for an out formal of an inline wrapper
++   --  type, the operand of the view conversions, whose subtype is not checked
++   --  before the call.
++
++   function Optional_Value_Subtype (W : Entity_Id) return Entity_Id;
++   --  W is an optional wrapper of either form, or a subtype of it. Return the
++   --  subtype S of "null or S", to which the values that are not null belong.
++
+    function Optional_Value_Type (W : Entity_Id) return Entity_Id;
+-   --  The type T of optional wrapper W of either form ("null or T")
++   --  The type T of optional wrapper W of either form ("null or T"). For a
++   --  scalar optional, T is the first subtype, the type of component _v: null
++   --  or S, for another subtype S of T, is a subtype of null or T, see
++   --  Optional_Value_Subtype.
+ 
+    function Is_Optional_Aggregate (N : Node_Id) return Boolean;
+    --  True if N is an aggregate of an optional wrapper type built by the
+    --  compiler, i.e. (_p => <expression>).
+ 
++   function Is_Static_Optional_Aggregate (N : Node_Id) return Boolean;
++   --  True if N is the aggregate built for the conversion of a static value,
++   --  or of null, to a scalar optional type
++
+    function Is_Optional_Dereference (N : Node_Id) return Boolean;
+    --  True if N is the dereference P._p.all of the value designated by P, an
+    --  expression of an optional wrapper type.
+@@ -616,7 +690,10 @@ package Optional_Objects is
+    --  Ind and Context are as for Legal_Null_Inclusion, which must have
+    --  returned True. Find or generate the optional wrapper of the type of Ind
+    --  and rewrite Ind as a reference to the wrapper. If Self_Typ is present,
+-   --  its incomplete view must have been declared already.
++   --  its incomplete view must have been declared already. If Ind has a
++   --  constraint (scalar types only), a subtype with this constraint is
++   --  declared before the declaration that contains Ind; Ind is rewritten as
++   --  Any_Type if this subtype is illegal or not supported.
+ 
+    function Make_Optional_Equality_Call
+      (W   : Entity_Id;
+diff --git a/gcc/ada/sem_cat.adb b/gcc/ada/sem_cat.adb
+index 7979c80ced..3694cd8ac6 100644
+--- a/gcc/ada/sem_cat.adb
++++ b/gcc/ada/sem_cat.adb
+@@ -33,6 +33,7 @@ with Lib;            use Lib;
+ with Namet;          use Namet;
+ with Nlists;         use Nlists;
+ with Opt;            use Opt;
++with Optional_Objects; use Optional_Objects;
+ with Sem;            use Sem;
+ with Sem_Attr;       use Sem_Attr;
+ with Sem_Aux;        use Sem_Aux;
+@@ -354,6 +355,12 @@ package body Sem_Cat is
+            and then Nkind (Expression (Component_Decl)) /= N_Null
+            and then not Is_OK_Static_Expression (Expression (Component_Decl))
+ 
++           --  GNAT extension (AI22-0152-1): a static value converted to
++           --  null or T
++
++           and then not Is_Static_Optional_Aggregate
++                          (Expression (Component_Decl))
++
+            --  If we're in a predefined unit, we can put whatever we like in a
+            --  preelaborated package, and in fact in some cases it's necessary
+            --  to bend the rules. Ada.Containers.Bounded_Hashed_Maps contains
+diff --git a/gcc/ada/sem_ch3.adb b/gcc/ada/sem_ch3.adb
+index 59150bc7c3..4873f15399 100644
+--- a/gcc/ada/sem_ch3.adb
++++ b/gcc/ada/sem_ch3.adb
+@@ -6052,6 +6052,13 @@ package body Sem_Ch3 is
+                   Set_Cloned_Subtype    (Id, T);
+                end if;
+ 
++               --  GNAT extension (AI22-0152-1): a subtype of null or S
++
++               if Is_Inline_Optional (T) then
++                  Set_Optional_Scalar_Subtype
++                    (Id, Optional_Scalar_Subtype (T));
++               end if;
++
+                Set_First_Entity         (Id, First_Entity       (T));
+                Set_Last_Entity          (Id, Last_Entity        (T));
+                Set_Has_Discriminants    (Id, Has_Discriminants  (T));
+@@ -17968,6 +17975,17 @@ package body Sem_Ch3 is
+    begin
+       Parent_Type := Find_Type_Of_Subtype_Indic (Indic);
+ 
++      --  GNAT extension (AI22-0152-1): the derived type would lose the range
++      --  and the predicate of S.
++
++      if Present (Optional_Scalar_Subtype (Parent_Type)) then
++         Error_Msg_NE
++           ("derivation from & is not yet supported", Indic, Parent_Type);
++         Error_Msg_N
++           ("\the values would not be checked against its scalar subtype",
++            Indic);
++      end if;
++
+       --  Ada 2005 (AI-251): In case of interface derivation check that the
+       --  parent is also an interface.
+ 
+diff --git a/gcc/ada/sem_ch4.adb b/gcc/ada/sem_ch4.adb
+index 4ae4d70056..9bd3d17857 100644
+--- a/gcc/ada/sem_ch4.adb
++++ b/gcc/ada/sem_ch4.adb
+@@ -7749,6 +7749,66 @@ package body Sem_Ch4 is
+       R     : Node_Id;
+       Op_Id : Entity_Id;
+ 
++      function Has_Type (Opnd : Node_Id; T : Entity_Id) return Boolean;
++      --  True if Opnd has an interpretation of type T
++
++      function Other_Type return Entity_Id;
++      --  Return a type that is not optional and is the type of an
++      --  interpretation of both operands, or Empty. Its equality is not
++      --  visible, since N has no interpretation.
++
++      --------------
++      -- Has_Type --
++      --------------
++
++      function Has_Type (Opnd : Node_Id; T : Entity_Id) return Boolean is
++         I  : Interp_Index;
++         It : Interp;
++
++      begin
++         if not Is_Overloaded (Opnd) then
++            return Base_Type (Etype (Opnd)) = Base_Type (T);
++         end if;
++
++         Get_First_Interp (Opnd, I, It);
++         while Present (It.Typ) loop
++            if Base_Type (It.Typ) = Base_Type (T) then
++               return True;
++            end if;
++
++            Get_Next_Interp (I, It);
++         end loop;
++
++         return False;
++      end Has_Type;
++
++      ----------------
++      -- Other_Type --
++      ----------------
++
++      function Other_Type return Entity_Id is
++         I  : Interp_Index;
++         It : Interp;
++
++      begin
++         if Is_Overloaded (L) and then Is_Overloaded (R) then
++            Get_First_Interp (L, I, It);
++            while Present (It.Typ) loop
++               if not Is_Optional_Type (It.Typ)
++                 and then Has_Type (R, It.Typ)
++               then
++                  return It.Typ;
++               end if;
++
++               Get_Next_Interp (I, It);
++            end loop;
++         end if;
++
++         return Empty;
++      end Other_Type;
++
++   --  Start of processing for Find_Optional_Equality
++
+    begin
+       if Is_Op then
+          L := Left_Opnd (N);
+@@ -7779,6 +7839,16 @@ package body Sem_Ch4 is
+          Candidate_Type := Empty;
+       end if;
+ 
++      --  A use clause for another type (possibly the T of null or T), whose
++      --  equality is preferred when it is visible, would silently change the
++      --  meaning of N: this is an error, as if there were no optional
++      --  interpretation.
++
++      if Present (Other_Type) then
++         Candidate_Type := Other_Type;
++         return;
++      end if;
++
+       Optional_Equality_Visible := True;
+ 
+       Op_Id := Get_Name_Entity_Id (Chars (Op));
+@@ -8071,24 +8141,27 @@ package body Sem_Ch4 is
+    begin
+       Remove_Abstract_Operations (N);
+ 
+-      --  GNAT extension (AI22-0152-1): an operand that is an optional object
+-      --  (see Optional_Objects.Retry_Optional_Operator)
++      --  GNAT extension (AI22-0152-1): the equality of an optional type that
++      --  no use clause makes visible. This is tried before the equality of an
++      --  optional object and of a value (see below), which converts one of the
++      --  operands: O = F compares optional objects if a function F returns
++      --  one, whether or not the equality of the value is visible.
+ 
+       if Etype (N) = Any_Type
+         and then Optional_Objects_Used
+-        and then Retry_Optional_Operator (N)
++        and then Nkind (N) in N_Op_Eq | N_Op_Ne
+       then
+-         return;
++         Find_Optional_Equality (N);
+       end if;
+ 
+-      --  GNAT extension (AI22-0152-1): the equality of an optional type that
+-      --  no use clause makes visible
++      --  GNAT extension (AI22-0152-1): an operand that is an optional object
++      --  (see Optional_Objects.Retry_Optional_Operator)
+ 
+       if Etype (N) = Any_Type
+         and then Optional_Objects_Used
+-        and then Nkind (N) in N_Op_Eq | N_Op_Ne
++        and then Retry_Optional_Operator (N)
+       then
+-         Find_Optional_Equality (N);
++         return;
+       end if;
+ 
+       --  Test for case of no interpretation found for operator
+diff --git a/gcc/ada/sem_eval.adb b/gcc/ada/sem_eval.adb
+index 0ccd32f138..80469ea1ed 100644
+--- a/gcc/ada/sem_eval.adb
++++ b/gcc/ada/sem_eval.adb
+@@ -40,6 +40,7 @@ with Namet;          use Namet;
+ with Nmake;          use Nmake;
+ with Nlists;         use Nlists;
+ with Opt;            use Opt;
++with Optional_Objects; use Optional_Objects;
+ with Par_SCO;        use Par_SCO;
+ with Rtsfind;        use Rtsfind;
+ with Sem;            use Sem;
+@@ -6598,6 +6599,16 @@ package body Sem_Eval is
+       if T1 = T2 then
+          return True;
+ 
++      --  GNAT extension (AI22-0152-1): null or S1 and null or S2, where S1 and
++      --  S2 are scalar subtypes (see Optional_Objects), as S1 and S2
++
++      elsif Is_Inline_Optional (T1) and then Is_Inline_Optional (T2) then
++         return Base_Type (T1) = Base_Type (T2)
++           and then Subtypes_Statically_Compatible
++                      (Optional_Value_Subtype (T1),
++                       Optional_Value_Subtype (T2),
++                       Formal_Derived_Matching);
++
+       --  Not compatible if predicates are not compatible
+ 
+       elsif not Predicates_Compatible (T1, T2) then
+@@ -6710,6 +6721,16 @@ package body Sem_Eval is
+       if T1 = T2 then
+          return True;
+ 
++      --  GNAT extension (AI22-0152-1): null or S1 and null or S2, where S1 and
++      --  S2 are scalar subtypes (see Optional_Objects), as S1 and S2
++
++      elsif Is_Inline_Optional (T1) and then Is_Inline_Optional (T2) then
++         return Base_Type (T1) = Base_Type (T2)
++           and then Subtypes_Statically_Match
++                      (Optional_Value_Subtype (T1),
++                       Optional_Value_Subtype (T2),
++                       Formal_Derived_Matching);
++
+       --  No match if sizes different (from use of 'Object_Size). This test
+       --  is excluded if Formal_Derived_Matching is True, as the base types
+       --  can be different in that case and typically have different sizes.
+diff --git a/gcc/ada/sem_res.adb b/gcc/ada/sem_res.adb
+index d754783222..6a01bc5041 100644
+--- a/gcc/ada/sem_res.adb
++++ b/gcc/ada/sem_res.adb
+@@ -10842,6 +10842,12 @@ package body Sem_Res is
+                      Ent => Ctyp,
+                      Typ => Ctyp);
+                end if;
++
++            --  GNAT extension (AI22-0152-1): the operand is null or S1, and
++            --  becomes a component null or S2.
++
++            elsif Is_Inline_Optional (Etype (Arg)) then
++               Apply_Optional_Subtype_Check (Arg, Ctyp);
+             end if;
+ 
+             if Arg = Left_Opnd (N) then
+diff --git a/gcc/ada/sem_type.adb b/gcc/ada/sem_type.adb
+index a211f21680..97a4407787 100644
+--- a/gcc/ada/sem_type.adb
++++ b/gcc/ada/sem_type.adb
+@@ -3090,6 +3090,15 @@ package body Sem_Type is
+       elsif Typ = Any_Composite or else Typ = Any_String then
+          return True;
+ 
++      --  GNAT extension (AI22-0152-1): "null or T" is an anonymous type whose
++      --  place of declaration is internal, and that cannot be named in a use
++      --  type clause. The visibility of its equality must not depend on that
++      --  place: it is only considered when there is no other interpretation
++      --  (see Sem_Ch4.Find_Optional_Equality).
++
++      elsif Is_Optional_Type (Typ) then
++         return Optional_Equality_Visible;
++
+       --  Within an instance, the predefined operators of the formal types are
+       --  visible and, for the other types, the generic package declaration has
+       --  already been successfully analyzed. Likewise for an inlined body.
+@@ -3121,13 +3130,7 @@ package body Sem_Type is
+          return Is_Potentially_Use_Visible (Typ)
+            or else In_Use (Typ)
+            or else (In_Use (Scope (Typ)) and then not Is_Hidden (Typ))
+-           or else In_Open_Scopes (Scope (Typ))
+-
+-           --  GNAT extension (AI22-0152-1): "null or T" is an anonymous type
+-           --  whose place of declaration is internal, and that cannot be
+-           --  named in a use type clause (see Sem_Ch4.Find_Optional_Equality).
+-
+-           or else (Optional_Equality_Visible and then Is_Optional_Type (Typ));
++           or else In_Open_Scopes (Scope (Typ));
+       end if;
+    end Is_Visible_Operator;
+ 
+diff --git a/gcc/ada/sem_util.adb b/gcc/ada/sem_util.adb
+index a129516a47..ce51798ade 100644
+--- a/gcc/ada/sem_util.adb
++++ b/gcc/ada/sem_util.adb
+@@ -610,9 +610,14 @@ package body Sem_Util is
+          Install_Null_Excluding_Check (Exp);
+       end if;
+ 
++      --  GNAT extension (AI22-0152-1): null or S, where S is a scalar subtype
++
++      if Present (Optional_Scalar_Subtype (Check_Typ)) then
++         Apply_Optional_Subtype_Check (Exp, Check_Typ);
++
+       --  First check if we have to insert discriminant checks
+ 
+-      if Has_Discriminants (Exp_Typ) then
++      elsif Has_Discriminants (Exp_Typ) then
+          Apply_Discriminant_Check (Exp, Check_Typ);
+ 
+       --  Next emit length checks for array aggregates
+@@ -30429,6 +30434,12 @@ package body Sem_Util is
+       elsif Is_Array_Type (Typ) then
+          return Typ;
+ 
++      --  GNAT extension (AI22-0152-1): the scalar subtype S of null or S is
++      --  only known to the subtype.
++
++      elsif Present (Optional_Scalar_Subtype (Typ)) then
++         return Typ;
++
+       --  For other types, in particular for record subtypes, we switch to the
+       --  base type.
+ 
+-- 
+2.47.3
+

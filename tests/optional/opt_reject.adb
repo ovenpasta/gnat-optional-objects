@@ -99,9 +99,7 @@ end Opt_Reject;
 
 --  TEST: error -gnatX0
 --  WITH: support/opt_other.ads
---  EXPECT: opt_reject.adb:35:18: error: null inclusion is not yet supported for elementary types
---  EXPECT: opt_reject.adb:36:18: error: null inclusion is not yet supported for elementary types
---  EXPECT: opt_reject.adb:37:18: error: null inclusion is not yet supported for elementary types
+--  NOT-EXPECT: opt_reject.adb:36:
 --  EXPECT: opt_reject.adb:38:18: error: null inclusion is not yet supported for access types
 --  NOT-EXPECT: opt_reject.adb:39:
 --  EXPECT: opt_reject.adb:40:21: error: null inclusion is not yet supported for class-wide types
@@ -109,12 +107,11 @@ end Opt_Reject;
 --  NOT-EXPECT: opt_reject.adb:42:
 --  EXPECT: opt_reject.adb:43:18: error: null inclusion is not yet supported for task types
 --  EXPECT: opt_reject.adb:44:18: error: null inclusion is not yet supported for protected types
---  EXPECT: opt_reject.adb:48:18: error: null inclusion of a constrained subtype is not yet supported
---  EXPECT: opt_reject.adb:49:18: error: null inclusion of a constrained subtype is not yet supported
---  EXPECT: opt_reject.adb:50:18: error: null inclusion of a constrained subtype is not yet supported
---  EXPECT: opt_reject.adb:51:18: error: null inclusion is not yet supported for a subtype other than a first subtype
+--  NOT-EXPECT: opt_reject.adb:48:
+--  NOT-EXPECT: opt_reject.adb:49:
+--  NOT-EXPECT: opt_reject.adb:50:
+--  NOT-EXPECT: opt_reject.adb:51:
 --  EXPECT: opt_reject.adb:52:18: error: null inclusion not allowed for subtype that includes null
---  EXPECT: opt_reject.adb:53:26: error: null inclusion is not yet supported for elementary types
 --  NOT-EXPECT: opt_reject.adb:55:
 --  NOT-EXPECT: opt_reject.adb:62:
 --  EXPECT: opt_reject.adb:65:22: error: null inclusion is not yet supported for limited types
@@ -123,7 +120,7 @@ end Opt_Reject;
 --  EXPECT: opt_reject.adb:78:19: error: null inclusion is not yet supported for elementary types
 --  EXPECT: opt_reject.adb:86:19: error: null inclusion is not yet supported for components of protected types
 --  NOT-EXPECT: opt_reject.adb:45:
---  ERRORS: 19
+--  ERRORS: 11
 --  (X12, X13 and A1, types of other units, are accepted since step 3.4;
 --  X11, of an untagged private type, since null inclusions of private
 --  types are supported; X05, X08 and the tagged self references at lines

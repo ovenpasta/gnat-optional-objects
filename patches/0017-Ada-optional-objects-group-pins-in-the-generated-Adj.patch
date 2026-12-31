@@ -1,7 +1,7 @@
 From 040f5767c5c956bf72784b4ad36d80ccf09d1ba1 Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Fri, 4 Dec 2026 18:57:15 +0100
-Subject: [PATCH 17/58] Ada: optional objects, group pins in the generated
+Subject: [PATCH 017/102] Ada: optional objects, group pins in the generated
  Adjust
 
 GNAT extension, AI22-0152-1 (optional objects). The generated Adjust of a

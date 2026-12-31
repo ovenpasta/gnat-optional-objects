@@ -1,7 +1,7 @@
 From 157cb6a66cd08117a9852048911a14787f24934b Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Fri, 4 Dec 2026 20:40:15 +0100
-Subject: [PATCH 20/58] Ada: optional objects, per-task pin tables in the
+Subject: [PATCH 020/102] Ada: optional objects, per-task pin tables in the
  shared mode
 
 GNAT extension, AI22-0152-1 (optional objects), review 6 item 12.

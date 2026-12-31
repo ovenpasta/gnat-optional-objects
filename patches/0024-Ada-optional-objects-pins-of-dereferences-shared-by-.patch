@@ -1,7 +1,7 @@
 From 1f3acc052d235083122c34b8bea5e2a404d0ac1c Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Fri, 4 Dec 2026 20:57:21 +0100
-Subject: [PATCH 24/58] Ada: optional objects, pins of dereferences shared by
+Subject: [PATCH 024/102] Ada: optional objects, pins of dereferences shared by
  two constructs
 
 GNAT extension, AI22-0152-1 (optional objects), review 6 item 5.

@@ -1,7 +1,7 @@
 From cf9d45f3e9705807b41b488a4bcb478e48404cfc Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Fri, 4 Dec 2026 11:36:36 +0100
-Subject: [PATCH 01/58] Ada: parse null inclusion ("null or") as a GNAT
+Subject: [PATCH 001/102] Ada: parse null inclusion ("null or") as a GNAT
  extension (phase 1)
 
 Syntax only, for AI22-0152-1 (optional objects). Under -gnatX0 (or

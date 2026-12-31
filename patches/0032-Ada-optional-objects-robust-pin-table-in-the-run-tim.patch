@@ -1,7 +1,8 @@
 From 7603a13ce041add0b0799931cbd29388f314da9b Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Sat, 5 Dec 2026 18:18:46 +0100
-Subject: [PATCH 32/58] Ada: optional objects, robust pin table in the run time
+Subject: [PATCH 032/102] Ada: optional objects, robust pin table in the run
+ time
 
 Probe_Stack touches the stack from the shallowest address downward, one
 frame of 1 KiB at a time, and caches the lowest address probed, so it

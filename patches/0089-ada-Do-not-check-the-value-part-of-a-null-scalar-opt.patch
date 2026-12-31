@@ -1,0 +1,75 @@
+From fba0f55bdd114aabc42bcbc4c036ecab359275d1 Mon Sep 17 00:00:00 2001
+From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
+Date: Mon, 28 Dec 2026 13:55:35 +0100
+Subject: [PATCH 089/102] ada: Do not check the value part of a null scalar
+ optional
+
+If the type has the aspect Default_Value, the value part of null gets this
+value, and it was checked against the predicate of the type.
+---
+ gcc/ada/exp_aggr.adb | 42 ++++++++++++++++++++++++++++++------------
+ 1 file changed, 30 insertions(+), 12 deletions(-)
+
+diff --git a/gcc/ada/exp_aggr.adb b/gcc/ada/exp_aggr.adb
+index f0bfa67d95..5dc7acacdc 100644
+--- a/gcc/ada/exp_aggr.adb
++++ b/gcc/ada/exp_aggr.adb
+@@ -2262,6 +2262,7 @@ package body Exp_Aggr is
+       Comp_Type : Entity_Id;
+       Selector  : Entity_Id;
+       Comp_Expr : Node_Id;
++      Init_Expr : Node_Id;
+       Expr_Q    : Node_Id;
+ 
+       Ancestor_Is_Subtype_Mark : Boolean := False;
+@@ -3318,18 +3319,35 @@ package body Exp_Aggr is
+                 Prefix        => New_Copy_Tree (Target),
+                 Selector_Name => New_Occurrence_Of (Selector, Loc));
+ 
+-            Initialize_Component
+-              (N         => N,
+-               Comp      => Comp_Expr,
+-               Comp_Typ  => Etype (Selector),
+-               Init_Expr => Get_Simple_Init_Val
+-                              (Typ  => Etype (Selector),
+-                               N    => Comp,
+-                               Size =>
+-                                 (if Known_Esize (Selector)
+-                                  then Esize (Selector)
+-                                  else Uint_0)),
+-               Stmts     => L);
++            Init_Expr :=
++              Get_Simple_Init_Val
++                (Typ  => Etype (Selector),
++                 N    => Comp,
++                 Size =>
++                   (if Known_Esize (Selector)
++                    then Esize (Selector)
++                    else Uint_0));
++
++            --  GNAT extension (AI22-0152-1): the value part of a null scalar
++            --  optional (see Optional_Objects.Resolve_Optional_Null) is not a
++            --  value of the program: it is not checked, against a predicate
++            --  for example.
++
++            if Is_Inline_Optional (Base_Type (Typ)) then
++               Append_To (L,
++                 Make_OK_Assignment_Statement (Loc,
++                   Name       => Comp_Expr,
++                   Expression => Init_Expr));
++               Set_Suppress_Assignment_Checks (Last (L));
++
++            else
++               Initialize_Component
++                 (N         => N,
++                  Comp      => Comp_Expr,
++                  Comp_Typ  => Etype (Selector),
++                  Init_Expr => Init_Expr,
++                  Stmts     => L);
++            end if;
+ 
+          --  Ada 2005 (AI-287): For each default-initialized component generate
+          --  a call to the corresponding IP subprogram if available.
+-- 
+2.47.3
+

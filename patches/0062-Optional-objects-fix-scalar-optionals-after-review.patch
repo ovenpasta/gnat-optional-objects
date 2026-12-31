@@ -1,0 +1,1087 @@
+From 39c683a61b3d5873963e3fc0c2e9039ef3f513c2 Mon Sep 17 00:00:00 2001
+From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
+Date: Sat, 26 Dec 2026 09:06:01 +0100
+Subject: [PATCH 062/102] Optional objects: fix scalar optionals after review
+
+Equality compares values outside of the subtype and keeps the order of its
+operands, volatile and atomic objects are read once and written as a whole,
+validity checks ignore the value of null, subprograms that use optional
+objects are not inlined in the front end, and overloaded functions that return
+an optional object are converted like the others.
+---
+ gcc/ada/exp_attr.adb         |  27 ++-
+ gcc/ada/exp_ch4.adb          |   3 +-
+ gcc/ada/inline.adb           |  57 +++++
+ gcc/ada/optional_objects.adb | 391 ++++++++++++++++++++++++++++-------
+ gcc/ada/optional_objects.ads |  32 ++-
+ gcc/ada/sem_aggr.adb         |   6 +
+ gcc/ada/sem_ch4.adb          | 137 +++++++++++-
+ gcc/ada/sem_res.adb          |   5 +-
+ gcc/ada/sem_type.adb         |   4 +-
+ 9 files changed, 575 insertions(+), 87 deletions(-)
+
+diff --git a/gcc/ada/exp_attr.adb b/gcc/ada/exp_attr.adb
+index 8e214a4591..1c1284a054 100644
+--- a/gcc/ada/exp_attr.adb
++++ b/gcc/ada/exp_attr.adb
+@@ -773,6 +773,7 @@ package body Exp_Attr is
+          Field_Nam : constant Name_Id   := Chars (Field_Id);
+          Field_Typ : constant Entity_Id := Validated_View (Etype (Field_Id));
+          Attr_Nam  : Name_Id;
++         Test      : Node_Id;
+ 
+       begin
+          --  Do not process internally-generated fields. Note that checking for
+@@ -801,7 +802,7 @@ package body Exp_Attr is
+                Attr_Nam := Name_Valid_Scalars;
+             end if;
+ 
+-            Evolve_Or_Else (Cond,
++            Test :=
+               Make_Op_Not (Loc,
+                 Right_Opnd =>
+                   Make_Attribute_Reference (Loc,
+@@ -811,7 +812,29 @@ package body Exp_Attr is
+                           Unchecked_Convert_To (Rec_Typ,
+                             New_Occurrence_Of (Obj_Id, Loc)),
+                         Selector_Name => Make_Identifier (Loc, Field_Nam)),
+-                    Attribute_Name => Attr_Nam)));
++                    Attribute_Name => Attr_Nam));
++
++            --  GNAT extension (AI22-0152-1): the value of a scalar optional
++            --  is meaningful only if its flag, the first component, is set.
++            --  Generate:
++
++            --    or else (Obj_Id._h and then not Obj_Id._v'Valid)
++
++            if Is_Inline_Optional (Base_Type (Rec_Typ))
++              and then Present (Cond)
++            then
++               Test :=
++                 Make_And_Then (Loc,
++                   Left_Opnd  =>
++                     Make_Selected_Component (Loc,
++                       Prefix        => New_Occurrence_Of (Obj_Id, Loc),
++                       Selector_Name =>
++                         Make_Identifier (Loc,
++                           Chars (First_Component (Base_Type (Rec_Typ))))),
++                   Right_Opnd => Test);
++            end if;
++
++            Evolve_Or_Else (Cond, Test);
+          end if;
+       end Validate_Field;
+ 
+diff --git a/gcc/ada/exp_ch4.adb b/gcc/ada/exp_ch4.adb
+index ce0e832cbd..0220a50eb0 100644
+--- a/gcc/ada/exp_ch4.adb
++++ b/gcc/ada/exp_ch4.adb
+@@ -2421,7 +2421,8 @@ package body Exp_Ch4 is
+       --  scalar types (no equality function) or deep
+ 
+       if Is_Inline_Optional (Base_Type (Full_Type)) then
+-         return Make_Inline_Equality (Lhs, Rhs);
++         return
++           Make_Inline_Equality (Full_Type, Lhs, Rhs, Outer => Outer_Type);
+ 
+       elsif Is_Optional_Wrapper (Full_Type) then
+          return Make_Optional_Equality_Call (Full_Type, Lhs, Rhs);
+diff --git a/gcc/ada/inline.adb b/gcc/ada/inline.adb
+index 873720d449..489a499f34 100644
+--- a/gcc/ada/inline.adb
++++ b/gcc/ada/inline.adb
+@@ -39,6 +39,7 @@ with Lib;            use Lib;
+ with Namet;          use Namet;
+ with Nmake;          use Nmake;
+ with Nlists;         use Nlists;
++with Optional_Objects; use Optional_Objects;
+ with Output;         use Output;
+ with Sem_Aux;        use Sem_Aux;
+ with Sem_Ch8;        use Sem_Ch8;
+@@ -1091,6 +1092,11 @@ package body Inline is
+       --  If the body of the subprogram includes a call that returns an
+       --  unconstrained type, the secondary stack is involved, and it is
+       --  not worth inlining.
++
++      function Uses_Optional_Object return Boolean;
++      --  True if the profile or the body of the subprogram, which has been
++      --  analyzed, contains an optional object (GNAT extension, AI22-0152-1)
++
+       -------------------------
+       -- Has_Extended_Return --
+       -------------------------
+@@ -1195,6 +1201,41 @@ package body Inline is
+          return Check_Calls (Bod) = Abandon;
+       end Uses_Secondary_Stack;
+ 
++      --------------------------
++      -- Uses_Optional_Object --
++      --------------------------
++
++      function Uses_Optional_Object return Boolean is
++         function Is_Optional (T : Entity_Id) return Boolean is
++           (Present (T) and then Is_Optional_Type (Base_Type (T)));
++
++         function Check_Node (N : Node_Id) return Traverse_Result is
++           (if Nkind (N) in N_Has_Etype and then Is_Optional (Etype (N))
++            then Abandon
++            else OK);
++         --  Look for an expression that is an optional object
++
++         function Check_Nodes is new Traverse_Func (Check_Node);
++
++         Formal : Entity_Id;
++
++      begin
++         if Is_Optional (Etype (Spec_Id)) then
++            return True;
++         end if;
++
++         Formal := First_Formal (Spec_Id);
++         while Present (Formal) loop
++            if Is_Optional (Etype (Formal)) then
++               return True;
++            end if;
++
++            Next_Formal (Formal);
++         end loop;
++
++         return Check_Nodes (Body_To_Analyze) = Abandon;
++      end Uses_Optional_Object;
++
+    --  Start of processing for Build_Body_To_Inline
+ 
+    begin
+@@ -1333,6 +1374,22 @@ package body Inline is
+          Restore_Env;
+       end if;
+ 
++      --  GNAT extension (AI22-0152-1): the implicit conversions of optional
++      --  objects depend on the types that the expressions have here, which are
++      --  not those of the actuals that would replace the formals. The back end
++      --  can still inline the call, so this is not an error for a subprogram
++      --  with pragma Inline_Always.
++
++      if Optional_Objects_Used and then Uses_Optional_Object then
++         if Ineffective_Inline_Warnings then
++            Error_Msg_NE
++              ("cannot inline & in the front end (optional object)?p?",
++               N, Spec_Id);
++         end if;
++
++         return;
++      end if;
++
+       --  Functions that return unconstrained composite types require
+       --  secondary stack handling, and cannot currently be inlined, unless
+       --  all return statements return a local variable that is the first
+diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
+index 09c20cccdd..7c264327d9 100644
+--- a/gcc/ada/optional_objects.adb
++++ b/gcc/ada/optional_objects.adb
+@@ -123,6 +123,21 @@ package body Optional_Objects is
+    --  Build Pref._v. If not Checked, the selection is under a test of
+    --  Pref._h and gets no null check (see Expand_Inline_Check).
+ 
++   procedure Capture_Optional_Operand (Opt : Node_Id);
++   --  Make Opt, an optional object that is read, a name or an expression that
++   --  can be evaluated several times: remove its side effects, or copy it as
++   --  a whole if it is a scalar optional that is volatile, whose components
++   --  must come from the same read.
++
++   function Optional_Interp (Typ : Entity_Id; N : Node_Id) return Entity_Id;
++   --  N is overloaded, and Typ is not an optional type. Return the optional
++   --  type of the interpretations of N that can be converted to Typ, or Empty
++   --  if there is none or if there are several such types.
++
++   function Is_Volatile_Optional (Opt : Node_Id) return Boolean;
++   --  True if Opt denotes a scalar optional that is volatile (or atomic),
++   --  because of its declaration or as a part of a volatile object
++
+    function Has_Abstract_Equality (Typ : Entity_Id) return Boolean;
+    --  True if the primitive equality of Typ is abstract
+ 
+@@ -2510,6 +2525,38 @@ package body Optional_Objects is
+       return True;
+    end Capture_Assignment_Source;
+ 
++   ------------------------------
++   -- Capture_Optional_Operand --
++   ------------------------------
++
++   procedure Capture_Optional_Operand (Opt : Node_Id) is
++      Loc : constant Source_Ptr := Sloc (Opt);
++      Typ : constant Entity_Id  := Etype (Opt);
++      Tmp : Entity_Id;
++
++   begin
++      if not Is_Volatile_Optional (Opt) then
++         Remove_Side_Effects (Opt);
++
++      --  Generate:
++      --    Tmp : constant TNI := Opt;
++
++      --  Remove_Side_Effects only makes a copy of a small record, and not of
++      --  a name built by the compiler.
++
++      elsif Expander_Active then
++         Tmp := Make_Temporary (Loc, 'R', Opt);
++         Insert_Action (Opt,
++           Make_Object_Declaration (Loc,
++             Defining_Identifier => Tmp,
++             Constant_Present    => True,
++             Object_Definition   => New_Occurrence_Of (Typ, Loc),
++             Expression          => Relocate_Node (Opt)));
++         Rewrite (Opt, New_Occurrence_Of (Tmp, Loc));
++         Analyze_And_Resolve (Opt, Typ);
++      end if;
++   end Capture_Optional_Operand;
++
+    -----------------------------
+    -- Check_Abstract_Equality --
+    -----------------------------
+@@ -5024,13 +5071,11 @@ package body Optional_Objects is
+       --  The prefix is evaluated once, for the check and for the value (as
+       --  in Checks.Generate_Discriminant_Check)
+ 
+-      if Is_Entity_Name (Pref) then
+-         if Treat_As_Volatile (Entity (Pref)) then
+-            Force_Evaluation (Pref, Name_Req => True);
+-         end if;
++      if Is_Volatile_Optional (Pref) then
++         Capture_Optional_Operand (Pref);
+ 
+-      elsif Treat_As_Volatile (Etype (Pref)) then
+-         Force_Evaluation (Pref, Name_Req => True);
++      elsif Is_Entity_Name (Pref) then
++         null;
+ 
+       elsif Nkind (Pref) /= N_Selected_Component
+         or else not Is_Entity_Name (Prefix (Pref))
+@@ -5053,14 +5098,40 @@ package body Optional_Objects is
+ 
+    procedure Expand_Inline_Null_Assignment (N : Node_Id) is
+       Loc : constant Source_Ptr := Sloc (N);
+-      Lhs : constant Node_Id    := Make_Inline_Has (Relocate_Node (Name (N)));
++      Lhs : Node_Id;
++      Rhs : Node_Id;
++      Tmp : Entity_Id;
+ 
+    begin
++      --  An atomic or volatile object is written as a whole. Generate:
++      --    Tmp : constant TNI := (_h => False, _v => <>);
++      --    X := Tmp;
++
++      if Is_Volatile_Optional (Name (N)) then
++         Tmp := Make_Temporary (Loc, 'T');
++         Insert_Action (N,
++           Make_Object_Declaration (Loc,
++             Defining_Identifier => Tmp,
++             Constant_Present    => True,
++             Object_Definition   =>
++               New_Occurrence_Of (Etype (Name (N)), Loc),
++             Expression          => Make_Null (Loc)));
++         Lhs := Relocate_Node (Name (N));
++         Rhs := New_Occurrence_Of (Tmp, Loc);
++
++      --  Generate:
++      --    X._h := False;
++
++      else
++         Lhs := Make_Inline_Has (Relocate_Node (Name (N)));
++         Rhs := New_Occurrence_Of (Standard_False, Loc);
++      end if;
++
+       Set_Assignment_OK (Lhs);
+       Rewrite (N,
+         Make_Assignment_Statement (Loc,
+           Name       => Lhs,
+-          Expression => New_Occurrence_Of (Standard_False, Loc)));
++          Expression => Rhs));
+       Analyze (N);
+    end Expand_Inline_Null_Assignment;
+ 
+@@ -5082,8 +5153,14 @@ package body Optional_Objects is
+       --  evaluation of the operands of an equality is arbitrary)
+ 
+       Mixed_Operands (N, Opt, Val);
+-      Remove_Side_Effects (Opt);
+-      Remove_Side_Effects (Val);
++
++      if Opt = Left_Opnd (N) then
++         Capture_Optional_Operand (Opt);
++         Remove_Side_Effects (Val);
++      else
++         Remove_Side_Effects (Val);
++         Capture_Optional_Operand (Opt);
++      end if;
+ 
+       Rewrite (N, Make_Mixed_Equality (N));
+       Analyze_And_Resolve (N, Typ);
+@@ -5493,9 +5570,11 @@ package body Optional_Objects is
+                 Right_Opnd => Make_Inline_Has (Relocate_Node (R))));
+ 
+          else
+-            Remove_Side_Effects (L);
+-            Remove_Side_Effects (R);
+-            Rewrite (N, Make_Inline_Equality (L, R, Primitive => True));
++            Capture_Optional_Operand (L);
++            Capture_Optional_Operand (R);
++            Rewrite (N,
++              Make_Inline_Equality
++                (Base_Type (Etype (L)), L, R, Primitive => True));
+          end if;
+ 
+       --  Generate:
+@@ -7173,6 +7252,20 @@ package body Optional_Objects is
+         and then Is_Optional_Type (Entity (N));
+    end Is_Optional_Wrapper_Reference;
+ 
++   --------------------------
++   -- Is_Volatile_Optional --
++   --------------------------
++
++   function Is_Volatile_Optional (Opt : Node_Id) return Boolean is
++   begin
++      return Present (Etype (Opt))
++        and then Is_Inline_Optional (Base_Type (Etype (Opt)))
++        and then (Is_Volatile_Object_Ref (Opt)
++                   or else (Is_Entity_Name (Opt)
++                             and then Is_Object (Entity (Opt))
++                             and then Treat_As_Volatile (Entity (Opt))));
++   end Is_Volatile_Optional;
++
+    ----------------------------------
+    -- Is_Inline_Discriminant_Check --
+    ----------------------------------
+@@ -8642,12 +8735,113 @@ package body Optional_Objects is
+    --------------------------
+ 
+    function Make_Inline_Equality
+-     (Lhs, Rhs  : Node_Id;
+-      Primitive : Boolean := False) return Node_Id
++     (Typ       : Entity_Id;
++      Lhs, Rhs  : Node_Id;
++      Primitive : Boolean   := False;
++      Outer     : Entity_Id := Empty) return Node_Id
+    is
+       Loc : constant Source_Ptr := Sloc (Lhs);
+ 
++      function Copy_Of (Opnd : Node_Id; Decls : List_Id) return Node_Id;
++      --  Append to Decls the declaration of a constant initialized with
++      --  Opnd, and return a reference to it.
++
++      function Is_Vol (T : Entity_Id) return Boolean is
++        (Present (T)
++          and then (Treat_As_Volatile (T)
++                     or else Has_Volatile_Components (T)
++                     or else (Is_Access_Type (T)
++                               and then Is_Vol (Designated_Type (T)))));
++      --  True if type T is volatile, or has volatile components, or is an
++      --  access type (whose values are dereferenced implicitly) designating
++      --  such a type
++
++      function Is_Volatile_Part (Opnd : Node_Id) return Boolean;
++      --  True if name Opnd goes through something volatile. The nodes built
++      --  for the components of a record or of an array have no type yet.
++
++      -------------
++      -- Copy_Of --
++      -------------
++
++      function Copy_Of (Opnd : Node_Id; Decls : List_Id) return Node_Id is
++         Tmp : constant Entity_Id := Make_Temporary (Loc, 'R');
++
++      begin
++         Append_To (Decls,
++           Make_Object_Declaration (Loc,
++             Defining_Identifier => Tmp,
++             Constant_Present    => True,
++             Object_Definition   => New_Occurrence_Of (Typ, Loc),
++             Expression          => New_Copy_Tree (Opnd)));
++         return New_Occurrence_Of (Tmp, Loc);
++      end Copy_Of;
++
++      ----------------------
++      -- Is_Volatile_Part --
++      ----------------------
++
++      function Is_Volatile_Part (Opnd : Node_Id) return Boolean is
++      begin
++         if Nkind (Opnd) in N_Has_Etype and then Is_Vol (Etype (Opnd)) then
++            return True;
++         end if;
++
++         case Nkind (Opnd) is
++            when N_Expanded_Name | N_Identifier =>
++               return Present (Entity (Opnd))
++                 and then Is_Object (Entity (Opnd))
++                 and then (Treat_As_Volatile (Entity (Opnd))
++                            or else Has_Volatile_Components (Entity (Opnd))
++                            or else Is_Vol (Etype (Entity (Opnd))));
++
++            when N_Selected_Component =>
++               return Is_Volatile_Part (Selector_Name (Opnd))
++                 or else Is_Volatile_Part (Prefix (Opnd));
++
++            when N_Explicit_Dereference
++               | N_Indexed_Component
++            =>
++               return Is_Volatile_Part (Prefix (Opnd));
++
++            when N_Type_Conversion
++               | N_Unchecked_Type_Conversion
++            =>
++               return Is_Volatile_Part (Expression (Opnd));
++
++            when others =>
++               return False;
++         end case;
++      end Is_Volatile_Part;
++
++   --  Start of processing for Make_Inline_Equality
++
+    begin
++      --  The operands that have not been captured are the components of the
++      --  enclosing objects that are compared. Generate:
++
++      --    do
++      --       L : constant TNI := Lhs;
++      --       R : constant TNI := Rhs;
++      --    in <equality of L and R>
++
++      if Is_Vol (Outer)
++        or else Is_Volatile_Part (Lhs)
++        or else Is_Volatile_Part (Rhs)
++      then
++         declare
++            Decls : constant List_Id := New_List;
++            L     : constant Node_Id := Copy_Of (Lhs, Decls);
++            R     : constant Node_Id := Copy_Of (Rhs, Decls);
++
++         begin
++            return
++              Make_Expression_With_Actions (Loc,
++                Actions    => Decls,
++                Expression => Make_Inline_Equality (Typ, L, R, Primitive));
++         end;
++      end if;
++
+       return
+         Make_And_Then (Loc,
+           Left_Opnd  =>
+@@ -8661,7 +8855,7 @@ package body Optional_Objects is
+                   Right_Opnd => Make_Inline_Has (New_Copy_Tree (Lhs))),
+               Right_Opnd =>
+                 Make_Value_Equality
+-                  (Typ       => Optional_Value_Type (Etype (Lhs)),
++                  (Typ       => Optional_Value_Type (Typ),
+                    Lhs       =>
+                      Make_Inline_Value
+                        (New_Copy_Tree (Lhs), Checked => False),
+@@ -8711,17 +8905,25 @@ package body Optional_Objects is
+    function Make_Mixed_Equality (N : Node_Id) return Node_Id is
+       Loc : constant Source_Ptr := Sloc (N);
+ 
+-      Opt      : Node_Id;
+-      Typ      : Entity_Id;
+-      Val      : Node_Id;
+-      Value_Eq : Node_Id;
++      Left_Is_Opt : Boolean;
++      Opt         : Node_Id;
++      Opt_Val     : Node_Id;
++      Typ         : Entity_Id;
++      Val         : Node_Id;
++      Value_Eq    : Node_Id;
+ 
+    begin
+       Mixed_Operands (N, Opt, Val);
+ 
++      --  The operands of a user-defined equality are passed in the order of
++      --  the source: it may not be symmetric.
++
++      Left_Is_Opt := Opt = Left_Opnd (N);
++
+       --  A scalar optional: Opt._h and then Opt._v = Val
+ 
+       if Is_Inline_Optional (Base_Type (Etype (Opt))) then
++         Opt_Val := Make_Inline_Value (New_Copy_Tree (Opt), Checked => False);
+          Value_Eq :=
+            Make_And_Then (Loc,
+              Left_Opnd  => Make_Inline_Has (New_Copy_Tree (Opt)),
+@@ -8729,9 +8931,9 @@ package body Optional_Objects is
+                Make_Value_Equality
+                  (Typ       => Optional_Value_Type (Etype (Opt)),
+                   Lhs       =>
+-                    Make_Inline_Value
+-                      (New_Copy_Tree (Opt), Checked => False),
+-                  Rhs       => New_Copy_Tree (Val),
++                    (if Left_Is_Opt then Opt_Val else New_Copy_Tree (Val)),
++                  Rhs       =>
++                    (if Left_Is_Opt then New_Copy_Tree (Val) else Opt_Val),
+                   Primitive => True));
+ 
+          if Nkind (N) = N_Op_Ne then
+@@ -8747,19 +8949,22 @@ package body Optional_Objects is
+ 
+       --  As in Expand_Optional_Equality
+ 
++      Opt_Val := Make_Designated_Ref (New_Copy_Tree (Opt));
++
+       if not (Is_Array_Type (Typ) and then Has_Abstract_Equality (Typ)) then
+          Value_Eq :=
+-           Build_Eq_Call
+-             (Typ, Loc,
+-              Make_Designated_Ref (New_Copy_Tree (Opt)),
+-              New_Copy_Tree (Val));
++           (if Left_Is_Opt
++            then Build_Eq_Call (Typ, Loc, Opt_Val, New_Copy_Tree (Val))
++            else Build_Eq_Call (Typ, Loc, New_Copy_Tree (Val), Opt_Val));
+       end if;
+ 
+       if No (Value_Eq) then
+          Value_Eq :=
+            Make_Op_Eq (Loc,
+-             Left_Opnd  => Make_Designated_Ref (New_Copy_Tree (Opt)),
+-             Right_Opnd => New_Copy_Tree (Val));
++             Left_Opnd  =>
++               (if Left_Is_Opt then Opt_Val else New_Copy_Tree (Val)),
++             Right_Opnd =>
++               (if Left_Is_Opt then New_Copy_Tree (Val) else Opt_Val));
+       end if;
+ 
+       if Nkind (N) = N_Op_Ne then
+@@ -10245,7 +10450,12 @@ package body Optional_Objects is
+ 
+    procedure Mixed_Operands (N : Node_Id; Opt, Val : out Node_Id) is
+    begin
+-      if Is_Optional_Type (Etype (Left_Opnd (N))) then
++      --  An operand that is still overloaded is not the optional object (see
++      --  Retry_Optional_Operator), whatever its current type.
++
++      if not Is_Overloaded (Left_Opnd (N))
++        and then Is_Optional_Type (Etype (Left_Opnd (N)))
++      then
+          Opt := Left_Opnd (N);
+          Val := Right_Opnd (N);
+       else
+@@ -10434,8 +10644,10 @@ package body Optional_Objects is
+    -- Optional_Conversion_OK --
+    ----------------------------
+ 
+-   function Optional_Conversion_OK (Typ : Entity_Id; N : Node_Id)
+-     return Boolean
++   function Optional_Conversion_OK
++     (Typ            : Entity_Id;
++      N              : Node_Id;
++      Overloaded_Val : Boolean := False) return Boolean
+    is
+       I  : Interp_Index;
+       It : Interp;
+@@ -10477,6 +10689,9 @@ package body Optional_Objects is
+ 
+             Get_Next_Interp (I, It);
+          end loop;
++
++      elsif Overloaded_Val then
++         return Present (Optional_Interp (Typ, N));
+       end if;
+ 
+       return False;
+@@ -10535,11 +10750,53 @@ package body Optional_Objects is
+       return Null_Inclusions_Used;
+    end Optional_Objects_Used;
+ 
++   ---------------------
++   -- Optional_Interp --
++   ---------------------
++
++   function Optional_Interp (Typ : Entity_Id; N : Node_Id) return Entity_Id
++   is
++      I      : Interp_Index;
++      It     : Interp;
++      Result : Entity_Id := Empty;
++
++   begin
++      if No (Typ) or else Is_Optional_Type (Typ) then
++         return Empty;
++      end if;
++
++      Get_First_Interp (N, I, It);
++      while Present (It.Typ) loop
++         if Is_Optional_Type (Base_Type (It.Typ))
++           and then Optional_Types_Compatible (Typ, It.Typ)
++         then
++            if No (Result) then
++               Result := Base_Type (It.Typ);
++            elsif Result /= Base_Type (It.Typ) then
++               return Empty;
++            end if;
++         end if;
++
++         Get_Next_Interp (I, It);
++      end loop;
++
++      return Result;
++   end Optional_Interp;
++
+    --------------------------------
+    -- Optional_Rewritten_Operand --
+    --------------------------------
+ 
+    function Optional_Rewritten_Operand (N : Node_Id) return Node_Id is
++      function Source_Operand (E : Node_Id) return Node_Id is
++        (if Nkind (E) = N_Qualified_Expression
++           and then not Comes_From_Source (E)
++           and then Original_Node (E) = E
++         then Expression (E)
++         else E);
++      --  Skip the qualification of an overloaded operand by its optional type
++      --  (see Resolve_Optional_Conversion).
++
+       Alloc : Node_Id;
+ 
+    begin
+@@ -10549,7 +10806,7 @@ package body Optional_Objects is
+       --  E._p.all
+ 
+       elsif Is_Optional_Dereference (N) then
+-         return Prefix (Prefix (N));
++         return Source_Operand (Prefix (Prefix (N)));
+ 
+       --  T'(E), an operand of an operator (see Retry_Optional_Operator)
+ 
+@@ -10568,7 +10825,7 @@ package body Optional_Objects is
+       --  E._v
+ 
+       elsif Is_Inline_Value (N) then
+-         return Prefix (N);
++         return Source_Operand (Prefix (N));
+ 
+       --  (_h => True, _v => T'(E))
+ 
+@@ -14510,37 +14767,8 @@ package body Optional_Objects is
+       Loc  : constant Source_Ptr := Sloc (N);
+       Expr : Node_Id;
+ 
+-      function Is_Inline_Source return Boolean;
+-      --  True if N is converted from a scalar optional
+-
+-      ----------------------
+-      -- Is_Inline_Source --
+-      ----------------------
+-
+-      function Is_Inline_Source return Boolean is
+-         I  : Interp_Index;
+-         It : Interp;
+-
+-      begin
+-         if not Is_Overloaded (N) then
+-            return Is_Inline_Optional (Base_Type (Etype (N)));
+-         end if;
+-
+-         Get_First_Interp (N, I, It);
+-         while Present (It.Typ) loop
+-            if Is_Inline_Optional (Base_Type (It.Typ))
+-              and then Optional_Types_Compatible (Typ, It.Typ)
+-            then
+-               return True;
+-            end if;
+-
+-            Get_Next_Interp (I, It);
+-         end loop;
+-
+-         return False;
+-      end Is_Inline_Source;
+-
+-      Inline_Source : Boolean;
++      Source_Typ : Entity_Id;
++      --  The optional type that N is converted from, if Typ is not optional
+ 
+    begin
+       --  The dependent expressions of a conditional expression are converted
+@@ -14570,9 +14798,22 @@ package body Optional_Objects is
+          Set_Etype (N, Etype (Expression (N)));
+       end if;
+ 
+-      Inline_Source :=
+-        not Is_Optional_Type (Typ) and then Is_Inline_Source;
+-      Expr := Relocate_Node (N);
++      if Is_Optional_Type (Typ) then
++         Expr := Relocate_Node (N);
++
++      elsif not Is_Overloaded (N) then
++         Source_Typ := Base_Type (Etype (N));
++         Expr       := Relocate_Node (N);
++
++      --  The interpretation of N is chosen by a qualified expression
++
++      else
++         Source_Typ := Optional_Interp (Typ, N);
++         Expr       :=
++           Make_Qualified_Expression (Loc,
++             Subtype_Mark => New_Occurrence_Of (Source_Typ, Loc),
++             Expression   => Relocate_Node (N));
++      end if;
+ 
+       --  Generate:
+       --    (_h => True, _v => T'(N))
+@@ -14616,7 +14857,7 @@ package body Optional_Objects is
+       --  Generate:
+       --    N._v
+ 
+-      elsif Inline_Source then
++      elsif Is_Inline_Optional (Source_Typ) then
+          Rewrite (N, Make_Inline_Value (Expr));
+ 
+       --  Generate:
+@@ -14718,7 +14959,17 @@ package body Optional_Objects is
+ 
+       Mixed_Operands (N, Opt, Val);
+       Resolve (Opt, Etype (Opt));
+-      Resolve (Val, Optional_Value_Type (Etype (Opt)));
++
++      --  The operands of the predefined equality are of the base type of a
++      --  scalar type: a value outside of T is different from all those of T,
++      --  it does not fail a check.
++
++      if Is_Inline_Optional (Base_Type (Etype (Opt))) then
++         Resolve (Val, Base_Type (Optional_Value_Type (Etype (Opt))));
++      else
++         Resolve (Val, Optional_Value_Type (Etype (Opt)));
++      end if;
++
+       Set_Etype (N, Base_Type (Typ));
+ 
+       --  The operator is left in the tree and expanded later (see Expand_
+diff --git a/gcc/ada/optional_objects.ads b/gcc/ada/optional_objects.ads
+index d2e723aeb9..c8dcf3ed24 100644
+--- a/gcc/ada/optional_objects.ads
++++ b/gcc/ada/optional_objects.ads
+@@ -136,6 +136,11 @@ with Types; use Types;
+ 
+ package Optional_Objects is
+ 
++   Optional_Equality_Visible : Boolean := False;
++   --  True while an equality that has no other interpretation is analyzed
++   --  with the operators of all the optional types visible, whatever the use
++   --  clauses (see Sem_Ch4.Find_Optional_Equality)
++
+    function Analyze_Move_Attribute (N : Node_Id) return Boolean;
+    --  Called by Sem_Attr.Analyze_Attribute for N, a reference to attribute
+    --  Move (AI22-0164-3) without expressions, whose prefix has been
+@@ -558,13 +563,19 @@ package Optional_Objects is
+    --  legality may treat both forms alike.
+ 
+    function Make_Inline_Equality
+-     (Lhs, Rhs  : Node_Id;
+-      Primitive : Boolean := False) return Node_Id;
+-   --  Build the equality of Lhs and Rhs, of an inline wrapper type, which
+-   --  must be free of side effects (they are copied):
++     (Typ       : Entity_Id;
++      Lhs, Rhs  : Node_Id;
++      Primitive : Boolean   := False;
++      Outer     : Entity_Id := Empty) return Node_Id;
++   --  Build the equality of Lhs and Rhs, of the inline wrapper type Typ, which
++   --  must be free of side effects (they are copied) and may not have been
++   --  analyzed yet:
+ 
+    --    Lhs._h = Rhs._h and then (not Lhs._h or else Lhs._v = Rhs._v)
+ 
++   --  A volatile operand is read once, into a constant. Outer is the type of
++   --  the enclosing objects if Lhs and Rhs are components of them.
++
+    --  If Primitive (a direct comparison of two optionals), _v is compared
+    --  with the user-defined primitive "=" of its type if there is one;
+    --  otherwise (equality of an enclosing type) with the predefined one.
+@@ -655,12 +666,19 @@ package Optional_Objects is
+    --  Given an optional wrapper type W, return the type designated by its
+    --  component (the full view if available).
+ 
+-   function Optional_Conversion_OK (Typ : Entity_Id; N : Node_Id)
+-     return Boolean;
++   function Optional_Conversion_OK
++     (Typ            : Entity_Id;
++      N              : Node_Id;
++      Overloaded_Val : Boolean := False) return Boolean;
+    --  True if expression N, which has been analyzed and could not be resolved
+    --  with type Typ, can be converted to Typ by Resolve_Optional_Conversion:
+    --  Typ is an optional wrapper type and N is of its designated type, or
+-   --  the reverse. If N is overloaded, one of its interpretations must be.
++   --  the reverse. If N is overloaded and Typ is an optional wrapper type,
++   --  one of its interpretations must be. If N is overloaded and Typ is not an
++   --  optional wrapper type, return False unless Overloaded_Val is True (it
++   --  is when there is no other possibility, so that no call that is legal
++   --  otherwise becomes ambiguous), and exactly one of the optional types of N
++   --  must be convertible to Typ.
+ 
+    function Optional_Rewritten_Operand (N : Node_Id) return Node_Id;
+    --  If N is the result of the rewriting of an expression E during its
+diff --git a/gcc/ada/sem_aggr.adb b/gcc/ada/sem_aggr.adb
+index 82d4869d9e..80b951c2dd 100644
+--- a/gcc/ada/sem_aggr.adb
++++ b/gcc/ada/sem_aggr.adb
+@@ -43,6 +43,7 @@ with Namet.Sp;       use Namet.Sp;
+ with Nmake;          use Nmake;
+ with Nlists;         use Nlists;
+ with Opt;            use Opt;
++with Optional_Objects; use Optional_Objects;
+ with Restrict;       use Restrict;
+ with Rident;         use Rident;
+ with Sem;            use Sem;
+@@ -1209,8 +1210,13 @@ package body Sem_Aggr is
+             when N_Assignment_Statement =>
+                Typ := Etype (Name (Par));
+ 
++               --  GNAT extension (AI22-0152-1): likewise for a volatile object
++               --  that is a scalar optional, whose flag and value go together
++
+                if not Is_Full_Access (Typ)
+                  and then not Is_Full_Access_Object (Name (Par))
++                 and then not (Is_Inline_Optional (Base_Type (Typ))
++                                and then Is_Volatile_Object_Ref (Name (Par)))
+                then
+                   return False;
+                end if;
+diff --git a/gcc/ada/sem_ch4.adb b/gcc/ada/sem_ch4.adb
+index 1a5a10375c..4ae4d70056 100644
+--- a/gcc/ada/sem_ch4.adb
++++ b/gcc/ada/sem_ch4.adb
+@@ -158,11 +158,14 @@ package body Sem_Ch4 is
+       Nam        : Entity_Id;
+       Report     : Boolean;
+       Success    : out Boolean;
+-      Skip_First : Boolean := False);
++      Skip_First : Boolean := False;
++      Retry      : Boolean := False);
+    --  Check one interpretation of an overloaded subprogram name for
+    --  compatibility with the types of the actuals in a call. If there is a
+    --  single interpretation which does not match, post error if Report is
+-   --  set to True.
++   --  set to True. Retry is True if no interpretation matches: an overloaded
++   --  actual that returns an optional object is then accepted for a formal
++   --  that is not optional (GNAT extension, AI22-0152-1).
+    --
+    --  Nam is the entity that provides the formals against which the actuals
+    --  are checked. Nam is either the name of a subprogram, or the internal
+@@ -206,6 +209,14 @@ package body Sem_Ch4 is
+       N     : Node_Id);
+    --  For the four varieties of concatenation
+ 
++   procedure Find_Optional_Equality (N : Node_Id);
++   --  GNAT extension (AI22-0152-1): N is an operator node or a function call
++   --  without interpretation. If it is an equality, find its interpretations
++   --  for optional types that are not visible through a use clause. This is
++   --  only tried here so that they do not make an equality ambiguous that has
++   --  a directly visible interpretation (Q.F = Q.F, where one of the functions
++   --  F returns an optional object).
++
+    procedure Find_Boolean_Types
+      (L, R  : Node_Id;
+       Op_Id : Entity_Id;
+@@ -1465,6 +1476,39 @@ package body Sem_Ch4 is
+             Insert_Explicit_Dereference (Nam);
+          end if;
+ 
++         --  GNAT extension (AI22-0152-1): equality of optional objects in
++         --  functional notation
++
++         if Optional_Objects_Used
++           and then Etype (N) = Any_Type
++           and then Nkind (N) = N_Function_Call
++         then
++            Find_Optional_Equality (N);
++         end if;
++
++         --  GNAT extension (AI22-0152-1): actuals that are overloaded calls
++         --  returning optional objects, for formals that are not optional
++
++         if Optional_Objects_Used
++           and then Etype (N) = Any_Type
++           and then Is_Entity_Name (Nam)
++           and then not Is_Rewrite_Substitution (N)
++         then
++            Get_First_Interp (Nam, X, It);
++            while Present (It.Nam) loop
++               if Is_Overloadable (It.Nam) then
++                  Analyze_One_Call
++                    (N, It.Nam, False, Success, Retry => True);
++
++                  if Success then
++                     Set_Etype (Nam, It.Typ);
++                  end if;
++               end if;
++
++               Get_Next_Interp (X, It);
++            end loop;
++         end if;
++
+          if Etype (N) = Any_Type then
+ 
+             --  None of the interpretations is compatible with the actuals
+@@ -3758,7 +3802,8 @@ package body Sem_Ch4 is
+       Nam        : Entity_Id;
+       Report     : Boolean;
+       Success    : out Boolean;
+-      Skip_First : Boolean := False)
++      Skip_First : Boolean := False;
++      Retry      : Boolean := False)
+    is
+       Actuals : constant List_Id   := Parameter_Associations (N);
+       Prev_T  : constant Entity_Id := Etype (N);
+@@ -4099,6 +4144,16 @@ package body Sem_Ch4 is
+ 
+          Analyze_Operator_Call (N, Nam);
+ 
++         --  GNAT extension (AI22-0152-1), see also Analyze_Call for a name
++         --  that is overloaded.
++
++         if Optional_Objects_Used
++           and then Report
++           and then Etype (N) = Any_Type
++         then
++            Find_Optional_Equality (N);
++         end if;
++
+          if Etype (N) /= Prev_T then
+ 
+             --  Check that operator is not hidden by a function interpretation
+@@ -4173,7 +4228,9 @@ package body Sem_Ch4 is
+                --  formal of type "null or T" of mode in, or the reverse. The
+                --  actual is converted when it is resolved (Sem_Res.Resolve).
+ 
+-               elsif Optional_Conversion_OK (Etype (Formal), Actual)
++               elsif Optional_Conversion_OK
++                       (Etype (Formal), Actual,
++                        Overloaded_Val => Report or else Retry)
+                  and then (Ekind (Formal) = E_In_Parameter
+                             or else not Is_Optional_Type (Etype (Formal)))
+                then
+@@ -7681,6 +7738,68 @@ package body Sem_Ch4 is
+       end if;
+    end Find_Comparison_Equality_Types;
+ 
++   ----------------------------
++   -- Find_Optional_Equality --
++   ----------------------------
++
++   procedure Find_Optional_Equality (N : Node_Id) is
++      Is_Op : constant Boolean := Nkind (N) in N_Op;
++      Op    : constant Node_Id := (if Is_Op then N else Name (N));
++      L     : Node_Id;
++      R     : Node_Id;
++      Op_Id : Entity_Id;
++
++   begin
++      if Is_Op then
++         L := Left_Opnd (N);
++         R := Right_Opnd (N);
++
++      elsif Nkind (Op) not in N_Has_Entity
++        or else Chars (Op) not in Name_Op_Eq | Name_Op_Ne
++      then
++         return;
++
++      else
++         L := First_Actual (N);
++         R := (if Present (L) then Next_Actual (L) else Empty);
++      end if;
++
++      if No (R)
++        or else (not Is_Op and then Present (Next_Actual (R)))
++        or else Etype (L) = Any_Type
++        or else Etype (R) = Any_Type
++      then
++         return;
++      end if;
++
++      --  The error message, if any, is about the other types
++
++      if Present (Candidate_Type) and then Is_Optional_Type (Candidate_Type)
++      then
++         Candidate_Type := Empty;
++      end if;
++
++      Optional_Equality_Visible := True;
++
++      Op_Id := Get_Name_Entity_Id (Chars (Op));
++      while Present (Op_Id) loop
++         if Ekind (Op_Id) = E_Operator then
++            Find_Comparison_Equality_Types (L, R, Op_Id, N);
++
++            --  As in Analyze_One_Call
++
++            if not Is_Op and then Etype (N) /= Any_Type then
++               Set_Entity (Op, Op_Id);
++               Set_Etype  (Op, Etype (N));
++            end if;
++         end if;
++
++         Op_Id := Homonym (Op_Id);
++      end loop;
++
++      Optional_Equality_Visible := False;
++   end Find_Optional_Equality;
++
+    ------------------------------
+    -- Find_Concatenation_Types --
+    ------------------------------
+@@ -7962,6 +8081,16 @@ package body Sem_Ch4 is
+          return;
+       end if;
+ 
++      --  GNAT extension (AI22-0152-1): the equality of an optional type that
++      --  no use clause makes visible
++
++      if Etype (N) = Any_Type
++        and then Optional_Objects_Used
++        and then Nkind (N) in N_Op_Eq | N_Op_Ne
++      then
++         Find_Optional_Equality (N);
++      end if;
++
+       --  Test for case of no interpretation found for operator
+ 
+       if Etype (N) = Any_Type then
+diff --git a/gcc/ada/sem_res.adb b/gcc/ada/sem_res.adb
+index ff265e47bc..d754783222 100644
+--- a/gcc/ada/sem_res.adb
++++ b/gcc/ada/sem_res.adb
+@@ -879,6 +879,7 @@ package body Sem_Res is
+    begin
+       if Comes_From_Source (N)
+         and then not Is_Visible_Operator (Original_Node (N), T)
++        and then not Is_Optional_Type (T)
+         and then not Error_Posted (N)
+       then
+          Error_Msg_NE -- CODEFIX
+@@ -3167,7 +3168,9 @@ package body Sem_Res is
+             --  the interpretations have failed, so that the resolution of
+             --  other expressions is not affected.
+ 
+-            if not Found and then Optional_Conversion_OK (Typ, N) then
++            if not Found
++              and then Optional_Conversion_OK (Typ, N, Overloaded_Val => True)
++            then
+                Resolve_Optional_Conversion (N, Typ);
+                return;
+             end if;
+diff --git a/gcc/ada/sem_type.adb b/gcc/ada/sem_type.adb
+index d169f46d27..a211f21680 100644
+--- a/gcc/ada/sem_type.adb
++++ b/gcc/ada/sem_type.adb
+@@ -3125,9 +3125,9 @@ package body Sem_Type is
+ 
+            --  GNAT extension (AI22-0152-1): "null or T" is an anonymous type
+            --  whose place of declaration is internal, and that cannot be
+-           --  named in a use type clause.
++           --  named in a use type clause (see Sem_Ch4.Find_Optional_Equality).
+ 
+-           or else Is_Optional_Type (Typ);
++           or else (Optional_Equality_Visible and then Is_Optional_Type (Typ));
+       end if;
+    end Is_Visible_Operator;
+ 
+-- 
+2.47.3
+

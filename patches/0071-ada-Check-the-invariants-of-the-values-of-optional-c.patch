@@ -1,0 +1,490 @@
+From 5e10cc2a48b705075fca7e32cd8baae79bb452c9 Mon Sep 17 00:00:00 2001
+From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
+Date: Sun, 27 Dec 2026 07:15:38 +0100
+Subject: [PATCH 071/102] ada: Check the invariants of the values of optional
+ components
+
+The invariant procedure of a type did not check the values of its
+components of type "null or D" when D has an invariant.  Check them if
+they are not null, also in arrays and in recursive types.
+---
+ gcc/ada/exp_util.adb         |  52 ++++++++-
+ gcc/ada/freeze.adb           |  18 ++-
+ gcc/ada/optional_objects.adb | 213 +++++++++++++++++++++++++++++++++++
+ gcc/ada/optional_objects.ads |  34 ++++++
+ gcc/ada/sem_ch3.adb          |   6 +
+ 5 files changed, 317 insertions(+), 6 deletions(-)
+
+diff --git a/gcc/ada/exp_util.adb b/gcc/ada/exp_util.adb
+index 48797f26e2..fa85fc2e37 100644
+--- a/gcc/ada/exp_util.adb
++++ b/gcc/ada/exp_util.adb
+@@ -44,6 +44,7 @@ with Lib;            use Lib;
+ with Nlists;         use Nlists;
+ with Nmake;          use Nmake;
+ with Opt;            use Opt;
++with Optional_Objects; use Optional_Objects;
+ with Restrict;       use Restrict;
+ with Rident;         use Rident;
+ with Sem;            use Sem;
+@@ -2944,7 +2945,8 @@ package body Exp_Util is
+            (Indices     : List_Id;
+             Comp_Checks : in out List_Id)
+          is
+-            Proc_Id : Entity_Id;
++            Opt_Check : Node_Id;
++            Proc_Id   : Entity_Id;
+ 
+          begin
+             if Has_Invariants (Comp_Typ) then
+@@ -2984,6 +2986,26 @@ package body Exp_Util is
+                   end if;
+                end if;
+ 
++               Produced_Check := True;
++
++            --  GNAT extension (AI22-0152-1): check the value of an optional
++            --  component, if it is not null.
++
++            elsif Optional_Objects_Used
++              and then not GNATprove_Mode
++              and then Has_Optional_Invariants (Comp_Typ)
++            then
++               Opt_Check :=
++                 Make_Optional_Invariant_Check
++                   (Make_Indexed_Component (Loc,
++                      Prefix      => New_Occurrence_Of (Obj_Id, Loc),
++                      Expressions => New_Copy_List (Indices)),
++                    Comp_Typ);
++
++               if Present (Opt_Check) then
++                  Append_New_To (Comp_Checks, Opt_Check);
++               end if;
++
+                Produced_Check := True;
+             end if;
+          end Process_Array_Component;
+@@ -3626,8 +3648,9 @@ package body Exp_Util is
+            (Comp_Id     : Entity_Id;
+             Comp_Checks : in out List_Id)
+          is
+-            Comp_Typ : constant Entity_Id := Etype (Comp_Id);
+-            Proc_Id  : Entity_Id;
++            Comp_Typ  : constant Entity_Id := Etype (Comp_Id);
++            Opt_Check : Node_Id;
++            Proc_Id   : Entity_Id;
+ 
+             Produced_Component_Check : Boolean := False;
+             --  This flag tracks whether the component has produced at least
+@@ -3697,6 +3720,29 @@ package body Exp_Util is
+                   end if;
+                end if;
+ 
++               Produced_Check           := True;
++               Produced_Component_Check := True;
++
++            --  GNAT extension (AI22-0152-1): check the value of an optional
++            --  component, if it is not null.
++
++            elsif Optional_Objects_Used
++              and then not GNATprove_Mode
++              and then Has_Optional_Invariants (Comp_Typ)
++            then
++               Opt_Check :=
++                 Make_Optional_Invariant_Check
++                   (Make_Selected_Component (Loc,
++                      Prefix        =>
++                        Unchecked_Convert_To
++                          (T, New_Occurrence_Of (Obj_Id, Loc)),
++                      Selector_Name => New_Occurrence_Of (Comp_Id, Loc)),
++                    Comp_Typ);
++
++               if Present (Opt_Check) then
++                  Append_New_To (Comp_Checks, Opt_Check);
++               end if;
++
+                Produced_Check           := True;
+                Produced_Component_Check := True;
+             end if;
+diff --git a/gcc/ada/freeze.adb b/gcc/ada/freeze.adb
+index 6c56a96ca7..c013250bc3 100644
+--- a/gcc/ada/freeze.adb
++++ b/gcc/ada/freeze.adb
+@@ -45,6 +45,7 @@ with Namet;          use Namet;
+ with Nlists;         use Nlists;
+ with Nmake;          use Nmake;
+ with Opt;            use Opt;
++with Optional_Objects; use Optional_Objects;
+ with Restrict;       use Restrict;
+ with Rident;         use Rident;
+ with Rtsfind;        use Rtsfind;
+@@ -3692,7 +3693,12 @@ package body Freeze is
+             --  that the procedure can be used to check the array type
+             --  invariants if any.
+ 
+-            if Has_Invariants (Ctyp)
++            --  GNAT extension (AI22-0152-1): likewise for the values of
++            --  optional components.
++
++            if (Has_Invariants (Ctyp)
++                 or else (Optional_Objects_Used
++                           and then Propagate_Optional_Invariants (Ctyp)))
+               and then not GNATprove_Mode
+             then
+                Set_Has_Own_Invariants (Arr);
+@@ -5976,9 +5982,15 @@ package body Freeze is
+                --  invariant procedure, so that the procedure can be used to
+                --  check the recordy type invariants if any.
+ 
++               --  GNAT extension (AI22-0152-1): likewise for the value of an
++               --  optional component.
++
+                if Comes_From_Source (Comp)
+-                 and then Has_Invariants (Etype (Comp))
+-                   and then not GNATprove_Mode
++                 and then (Has_Invariants (Etype (Comp))
++                            or else (Optional_Objects_Used
++                                      and then Propagate_Optional_Invariants
++                                                 (Etype (Comp))))
++                 and then not GNATprove_Mode
+                then
+                   Set_Has_Own_Invariants (Rec);
+                end if;
+diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
+index 6d0a49c4aa..9502f2dd99 100644
+--- a/gcc/ada/optional_objects.adb
++++ b/gcc/ada/optional_objects.adb
+@@ -490,6 +490,10 @@ package body Optional_Objects is
+    --  units of the library (see Is_Safe_Run_Time_Entity), and by Type_May_
+    --  Run_User_Code.
+ 
++   function Invariant_Value_Type (W : Entity_Id) return Entity_Id;
++   --  The base type of the values of optional type W, whose invariants are to
++   --  be checked: its full view for an incomplete type.
++
+    function Is_Passed_By_Copy (F : Entity_Id) return Boolean;
+    --  True if formal F is of mode in, of an elementary type, and is known to
+    --  be passed by copy: its value is then read before the call, and no
+@@ -7369,6 +7373,17 @@ package body Optional_Objects is
+       end loop;
+    end Has_Optional_Dereference;
+ 
++   -----------------------------
++   -- Has_Optional_Invariants --
++   -----------------------------
++
++   function Has_Optional_Invariants (Typ : Entity_Id) return Boolean is
++   begin
++      return Null_Inclusions_Used
++        and then Is_Optional_Type (Typ)
++        and then Has_Invariants (Invariant_Value_Type (Typ));
++   end Has_Optional_Invariants;
++
+    -------------------
+    -- Has_Pin_Shape --
+    -------------------
+@@ -8116,6 +8131,33 @@ package body Optional_Objects is
+       return Found;
+    end Is_Child_Of;
+ 
++   --------------------------
++   -- Invariant_Value_Type --
++   --------------------------
++
++   function Invariant_Value_Type (W : Entity_Id) return Entity_Id is
++      T : constant Entity_Id := Base_Type (Optional_Value_Type (W));
++
++   begin
++      if Is_Incomplete_Type (T) and then Present (Full_View (T)) then
++         return Base_Type (Full_View (T));
++      else
++         return T;
++      end if;
++   end Invariant_Value_Type;
++
++   ---------------------------------
++   -- Is_Component_Invariant_Type --
++   ---------------------------------
++
++   function Is_Component_Invariant_Type (Typ : Entity_Id) return Boolean is
++   begin
++      return Null_Inclusions_Used
++        and then not Is_Frozen (Typ)
++        and then not Has_Inherited_Invariants (Typ)
++        and then No (Get_Pragma (Typ, Pragma_Invariant));
++   end Is_Component_Invariant_Type;
++
+    --------------------------
+    -- Is_Convertible_Value --
+    --------------------------
+@@ -11334,6 +11376,50 @@ package body Optional_Objects is
+           Parameter_Associations => New_List (Lhs, Rhs));
+    end Make_Optional_Equality_Call;
+ 
++   -----------------------------------
++   -- Make_Optional_Invariant_Check --
++   -----------------------------------
++
++   function Make_Optional_Invariant_Check
++     (Ref : Node_Id;
++      Typ : Entity_Id) return Node_Id
++   is
++      Loc     : constant Source_Ptr := Sloc (Ref);
++      Proc_Id : constant Entity_Id  :=
++                  Invariant_Procedure (Invariant_Value_Type (Typ));
++      Cond    : Node_Id;
++      Val     : Node_Id;
++
++   begin
++      --  As for a component of type T, the procedure does not exist if the
++      --  expander is not active, and has a null body if the invariants are
++      --  ignored.
++
++      if No (Proc_Id) or else Has_Null_Body (Proc_Id) then
++         return Empty;
++      end if;
++
++      if Is_Inline_Optional (Typ) then
++         Cond := Make_Inline_Has (New_Copy_Tree (Ref));
++         Val  := Make_Inline_Value (Ref, Checked => False);
++
++      else
++         Cond :=
++           Make_Op_Ne (Loc,
++             Left_Opnd  => Make_Component_Ref (New_Copy_Tree (Ref)),
++             Right_Opnd => Make_Null (Loc));
++         Val  := Make_Designated_Ref (Ref);
++      end if;
++
++      return
++        Make_If_Statement (Loc,
++          Condition       => Cond,
++          Then_Statements => New_List (
++            Make_Procedure_Call_Statement (Loc,
++              Name                   => New_Occurrence_Of (Proc_Id, Loc),
++              Parameter_Associations => New_List (Val))));
++   end Make_Optional_Invariant_Check;
++
+    -------------------------------
+    -- Make_Optional_Null_Checks --
+    -------------------------------
+@@ -13605,6 +13691,133 @@ package body Optional_Objects is
+       end if;
+    end Order_Optional_Default;
+ 
++   -----------------------------------
++   -- Propagate_Optional_Invariants --
++   -----------------------------------
++
++   function Propagate_Optional_Invariants (Typ : Entity_Id) return Boolean is
++      Visited : Elist_Id := No_Elist;
++      --  The types whose components have been examined
++
++      function Checked_Type (Comp_Typ : Entity_Id) return Entity_Id is
++        (if Is_Optional_Type (Comp_Typ) then Invariant_Value_Type (Comp_Typ)
++         else Base_Type (Comp_Typ));
++      --  The base type whose invariants are checked for a component of type
++      --  Comp_Typ.
++
++      function Freezing_Done (T : Entity_Id) return Boolean;
++      --  True if the freeze node of T has been expanded, or if T is frozen and
++      --  has none: the body of an invariant procedure would not be built any
++      --  more, so that the invariant flag of T is final. This is not the case
++      --  yet for a type that is frozen after its components, which may well be
++      --  those that are being frozen now, although Is_Frozen is already set.
++
++      function Reaches (T : Entity_Id) return Boolean;
++      --  True if base type T has invariants, or if its freezing is not done
++      --  yet and it will have some because of its components.
++
++      -------------------
++      -- Freezing_Done --
++      -------------------
++
++      function Freezing_Done (T : Entity_Id) return Boolean is
++        (Is_Frozen (T)
++          and then (not Has_Delayed_Freeze (T)
++                     or else (Present (Freeze_Node (T))
++                               and then Analyzed (Freeze_Node (T)))));
++
++      -------------
++      -- Reaches --
++      -------------
++
++      function Reaches (T : Entity_Id) return Boolean is
++         Comp : Entity_Id;
++         U    : constant Entity_Id := Underlying_Type (T);
++
++      begin
++         if Has_Invariants (T) then
++            return True;
++
++         elsif No (U) then
++            return False;
++
++         elsif Has_Invariants (U) then
++            return True;
++
++         elsif Freezing_Done (U)
++           or else (Present (Visited) and then Contains (Visited, U))
++         then
++            return False;
++         end if;
++
++         Append_New_Elmt (U, To => Visited);
++
++         if Is_Array_Type (U) then
++            return Reaches (Checked_Type (Component_Type (U)));
++
++         elsif Is_Record_Type (U) then
++
++            --  The same components as in Freeze.Freeze_Record_Type
++
++            Comp := First_Component (U);
++            while Present (Comp) loop
++               if Comes_From_Source (Comp)
++                 and then Reaches (Checked_Type (Etype (Comp)))
++               then
++                  return True;
++               end if;
++
++               Next_Component (Comp);
++            end loop;
++         end if;
++
++         return False;
++      end Reaches;
++
++      --  Local variables
++
++      T : Entity_Id;
++
++   --  Start of processing for Propagate_Optional_Invariants
++
++   begin
++      if not Null_Inclusions_Used
++        or else GNATprove_Mode
++        or else not Is_Optional_Type (Typ)
++      then
++         return False;
++      end if;
++
++      T := Invariant_Value_Type (Typ);
++
++      if Has_Invariants (T) then
++         return True;
++
++      elsif not Expander_Active
++        or else Inside_A_Generic
++        or else not Reaches (T)
++      then
++         return False;
++      end if;
++
++      --  T may be private. Its invariant procedure is called by that of the
++      --  enclosing type, whose body may be built before T is frozen.
++
++      T := Base_Type (Underlying_Type (T));
++
++      if not Has_Invariants (T) then
++         Set_Has_Own_Invariants (T);
++      end if;
++
++      if No (Invariant_Procedure (T)) then
++         Push_Scope (Scope (T));
++         Build_Invariant_Procedure_Declaration (T);
++         Pop_Scope;
++      end if;
++
++      return True;
++   end Propagate_Optional_Invariants;
++
+    ---------------------
+    -- Pin_Dereference --
+    ---------------------
+diff --git a/gcc/ada/optional_objects.ads b/gcc/ada/optional_objects.ads
+index f1484fb85b..c010c93f08 100644
+--- a/gcc/ada/optional_objects.ads
++++ b/gcc/ada/optional_objects.ads
+@@ -642,6 +642,10 @@ package Optional_Objects is
+    --  object, i.e. one of its prefixes (or N itself) is the dereference
+    --  P._p.all of an optional object P (see Is_Optional_Dereference).
+ 
++   function Has_Optional_Invariants (Typ : Entity_Id) return Boolean;
++   --  True if Typ is an optional type null or T and T has invariants (also
++   --  through its components, once it is frozen).
++
+    procedure Hoist_Optional_Indexes (N : Node_Id);
+    --  N is an indexed component whose prefix and index expressions have been
+    --  resolved, or a slice whose prefix and range have been analyzed but not
+@@ -708,6 +712,15 @@ package Optional_Objects is
+    --  renaming, before the body runs. (Back-end inlining is not affected:
+    --  the call and its region remain in the expanded code.)
+ 
++   function Is_Component_Invariant_Type (Typ : Entity_Id) return Boolean;
++   --  Typ is the full view of a private type that has invariants, at the end
++   --  of the private part of its package. Return True if it only has them
++   --  through its components and is not frozen yet (see Propagate_Optional_
++   --  Invariants). There is no expression to be resolved then, and the body of
++   --  the invariant procedure must be built when Typ is frozen, after the
++   --  types of its components: it is only known then which ones have
++   --  invariants.
++
+    function Is_Distributed_Assignment (N : Node_Id) return Boolean;
+    --  True if assignment statement N is one of the assignments of the
+    --  dependent expressions of a conditional expression built by Capture_
+@@ -780,6 +793,18 @@ package Optional_Objects is
+    --  check, if the value is not null, that it belongs to D (its range and
+    --  predicate). Copies of Ref are used.
+ 
++   function Make_Optional_Invariant_Check
++     (Ref : Node_Id;
++      Typ : Entity_Id) return Node_Id;
++   --  Called by Exp_Util.Build_Invariant_Procedure_Body. Ref denotes, without
++   --  side effects, a component of type Typ of the object whose invariants
++   --  are checked, and Has_Optional_Invariants (Typ) is True. Return the check
++   --  of the invariants of its value, or Empty if they are ignored:
++
++   --    if Ref._p /= null then     --  Ref._h for an inline wrapper
++   --       <T>Invariant (Ref._p.all);
++   --    end if;
++
+    function Make_Optional_Subtype_Checks
+      (Ref       : Node_Id;
+       Typ       : Entity_Id;
+@@ -1013,6 +1038,15 @@ package Optional_Objects is
+    --  Legal_Null_Inclusion): unless already done, check its legality and on
+    --  success rewrite it as a reference to the optional wrapper of its type.
+ 
++   function Propagate_Optional_Invariants (Typ : Entity_Id) return Boolean;
++   --  Called by Freeze for the type Typ of a component of a record or array
++   --  type that is being frozen. If Typ is null or T, return True if T has
++   --  invariants, which are then part of those of the enclosing type, as for a
++   --  component of type T. The latter would be frozen first, whereas T may
++   --  not be frozen yet if the component is optional (for example mutually
++   --  recursive types): T is then given in advance the flag and the
++   --  declaration of the invariant procedure that its components call for.
++
+    function Pin_Adjusted_Parts
+      (Typ   : Entity_Id;
+       Stmts : List_Id) return List_Id;
+diff --git a/gcc/ada/sem_ch3.adb b/gcc/ada/sem_ch3.adb
+index 8bb3194155..4da54df5d8 100644
+--- a/gcc/ada/sem_ch3.adb
++++ b/gcc/ada/sem_ch3.adb
+@@ -2463,6 +2463,12 @@ package body Sem_Ch3 is
+                        or else Present (Underlying_Full_View (Typ)))
+                     and then Has_Private_Declaration (Typ)
+                     and then Has_Invariants (Typ)
++
++                    --  GNAT extension (AI22-0152-1): not for a type that is
++                    --  given invariants by its components before its freezing
++
++                    and then not (Optional_Objects_Used
++                                   and then Is_Component_Invariant_Type (Typ))
+                   then
+                      Build_Invariant_Procedure_Body (Typ);
+                   end if;
+-- 
+2.47.3
+

@@ -5,7 +5,7 @@
 --  Contracts on recursive tree operations with assertions enabled:
 --  Post => Sorted (T) and Size (T) = Size (T'Old) + 1 on insert, 'Old of
 --  whole optional trees and of parts, expression functions in contracts,
---  a Dynamic_Predicate subtype over an optional (non-null trees), records
+--  a subtype without null for non-empty trees, records
 --  with an optional part constrained by a predicate, and a postcondition
 --  failure caught for a deliberately buggy operation.
 
@@ -48,7 +48,7 @@ procedure Opt_Corpus3_E15_Contracts2 is
    function Height (T : Tree) return Natural is
      (if T = null then 0 else 1 + Natural'Max (Height (T.Left), Height (T.Right)));
 
-   subtype Non_Empty is Tree with Dynamic_Predicate => Non_Empty /= null;
+   subtype Non_Empty is Node;
 
    procedure Insert (T : in out Tree; K : Integer)
      with Pre  => Sorted (T) and then not Contains (T, K),
@@ -207,7 +207,7 @@ begin
    begin
       Put_Line ("root of empty" & Root_Key (Empty)'Image);
    exception
-      when Assertion_Error => Put_Line ("Non_Empty predicate failed for null");
+      when Constraint_Error => Put_Line ("Non_Empty excludes null");
    end;
 
    declare
@@ -240,7 +240,7 @@ end Opt_Corpus3_E15_Contracts2;
 --  OUTPUT: re-mirrored and inserted, size 9
 --  OUTPUT: bump by 1 ok, root 71
 --  OUTPUT: postcondition of Bump_Root failed, root now 171
---  OUTPUT: Non_Empty predicate failed for null
+--  OUTPUT: Non_Empty excludes null
 --  OUTPUT: index evn: ( 0( 2( 4( 6( 8( 10( 12( 14( 16( 18( 20)))))))))))
 --  OUTPUT: size after delete 10
 --  OUTPUT: index odd: ( 1( 3( 5( 7( 9)))))
@@ -258,7 +258,7 @@ end Opt_Corpus3_E15_Contracts2;
 --  OUTPUT: re-mirrored and inserted, size 9
 --  OUTPUT: bump by 1 ok, root 71
 --  OUTPUT: postcondition of Bump_Root failed, root now 171
---  OUTPUT: Non_Empty predicate failed for null
+--  OUTPUT: Non_Empty excludes null
 --  OUTPUT: index evn: ( 0( 2( 4( 6( 8( 10( 12( 14( 16( 18( 20)))))))))))
 --  OUTPUT: size after delete 10
 --  OUTPUT: index odd: ( 1( 3( 5( 7( 9)))))

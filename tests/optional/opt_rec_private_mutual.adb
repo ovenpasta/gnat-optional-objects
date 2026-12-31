@@ -234,13 +234,8 @@ begin
       Put_Line ("generic" & S1.Total (C)'Image);
       C := S1.Pop (S1.Pop (C));
       D := S2.Pop (S2.Pop (D));
-      declare
-         use S1;
-         use S2;
-      begin
-         Put_Line ("generic " & Boolean'Image (C = null) & " "
-                   & Boolean'Image (D = null));
-      end;
+      Put_Line ("generic " & Boolean'Image (C = null) & " "
+                & Boolean'Image (D = null));
    end;
 end Opt_Rec_Private_Mutual;
 

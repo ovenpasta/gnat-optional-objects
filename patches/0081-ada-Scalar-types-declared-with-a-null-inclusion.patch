@@ -1,0 +1,959 @@
+From 5f7c36cbcbe21d38c146000020ad3fd0884a9fc4 Mon Sep 17 00:00:00 2001
+From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
+Date: Sun, 27 Dec 2026 17:33:21 +0100
+Subject: [PATCH 081/102] ada: Scalar types declared with a null inclusion
+
+Accept "type T is null or <scalar type definition>".  T is the optional
+type, and the type of its values is a hidden type declared just before it.
+
+Aspects, representation clauses, most attributes, use type clauses for T,
+derivation from T and the completion of private types are rejected for now.
+---
+ gcc/ada/errout.adb               |  25 +++
+ gcc/ada/exp_ch3.adb              |   4 +
+ gcc/ada/exp_dbug.adb             |  11 +
+ gcc/ada/gen_il-gen-gen_nodes.adb |   1 +
+ gcc/ada/optional_objects.adb     | 370 ++++++++++++++++++++++++++-----
+ gcc/ada/optional_objects.ads     |  40 ++++
+ gcc/ada/par-ch3.adb              |  53 ++++-
+ gcc/ada/sem_aux.adb              |  21 ++
+ gcc/ada/sem_aux.ads              |   5 +
+ gcc/ada/sem_ch13.adb             |  11 +-
+ gcc/ada/sem_ch3.adb              |  24 ++
+ gcc/ada/sem_ch8.adb              |  24 +-
+ gcc/ada/sem_prag.adb             |   6 +
+ gcc/ada/sinfo.ads                |   6 +-
+ gcc/ada/sprint.adb               |   9 +
+ 15 files changed, 550 insertions(+), 60 deletions(-)
+
+diff --git a/gcc/ada/errout.adb b/gcc/ada/errout.adb
+index 6ac560984c..d3ffe39048 100644
+--- a/gcc/ada/errout.adb
++++ b/gcc/ada/errout.adb
+@@ -4454,6 +4454,31 @@ package body Errout is
+       Find : loop
+          Old_Ent := Ent;
+ 
++         --  GNAT extension (AI22-0152-1): for "type T is null or range ..",
++         --  the hidden type of the values is shown as not null T, and the
++         --  subtype of T with a constraint as subtype of T.
++
++         if Is_Type (Ent)
++           and then Present (Declared_Optional_Type (Ent))
++           and then (Is_Scalar_Type (Ent)
++                      or else No (Optional_Scalar_Subtype (Ent))
++                      or else Is_Internal_Name
++                                (Chars (Optional_Scalar_Subtype (Ent))))
++         then
++            if Is_Scalar_Type (Ent) then
++               Set_Msg_Str ("not null ");
++
++            elsif Ent /= Base_Type (Ent)
++              and then not Buffer_Ends_With ("subtype of ")
++            then
++               Buffer_Remove ("type ");
++               Set_Msg_Str ("subtype of ");
++            end if;
++
++            Ent := Declared_Optional_Type (Ent);
++            exit Find;
++         end if;
++
+          --  GNAT extension (AI22-0152-1): the optional wrapper generated for
+          --  "null or T" (see Optional_Objects) is shown as null or T, T being
+          --  the type designated by the access type of its only component.
+diff --git a/gcc/ada/exp_ch3.adb b/gcc/ada/exp_ch3.adb
+index 06f05aa67c..de46533182 100644
+--- a/gcc/ada/exp_ch3.adb
++++ b/gcc/ada/exp_ch3.adb
+@@ -6666,9 +6666,13 @@ package body Exp_Ch3 is
+       --  In addition, this is needed because "=" composes for bounded strings
+       --  in all language versions (see Exp_Ch4.Expand_Composite_Equality).
+ 
++      --  The equality of an optional type is expanded in line (see Optional_
++      --  Objects.Make_Inline_Equality).
++
+       elsif Comes_From_Source (Typ)
+         and then Convention (Typ) = Convention_Ada
+         and then not Is_Limited_Type (Typ)
++        and then not Is_Inline_Optional (Typ)
+       then
+          Build_Untagged_Record_Equality (Typ);
+       end if;
+diff --git a/gcc/ada/exp_dbug.adb b/gcc/ada/exp_dbug.adb
+index acbd514688..a0b865d3ca 100644
+--- a/gcc/ada/exp_dbug.adb
++++ b/gcc/ada/exp_dbug.adb
+@@ -739,6 +739,17 @@ package body Exp_Dbug is
+             end if;
+          end;
+ 
++      --  GNAT extension (AI22-0152-1): for "type T is null or mod 8", the
++      --  hidden type of the values gets the name that the user knows.
++
++      elsif Is_Scalar_Type (E)
++        and then Is_Internal (E)
++        and then Is_First_Subtype (E)
++        and then Present (Declared_Optional_Type (E))
++      then
++         Has_Suffix := False;
++         Get_External_Name (Declared_Optional_Type (E));
++
+       --  For all other cases, the encoded name is the normal type name
+ 
+       else
+diff --git a/gcc/ada/gen_il-gen-gen_nodes.adb b/gcc/ada/gen_il-gen-gen_nodes.adb
+index 0d1837fd6a..1641bcd76c 100644
+--- a/gcc/ada/gen_il-gen-gen_nodes.adb
++++ b/gcc/ada/gen_il-gen-gen_nodes.adb
+@@ -545,6 +545,7 @@ begin -- Gen_IL.Gen.Gen_Nodes
+    Cc (N_Full_Type_Declaration, N_Declaration,
+        (Sy (Defining_Identifier, Node_Id),
+         Sy (Discriminant_Specifications, List_Id, Default_No_List),
++        Sy (Null_Inclusion_Present, Flag, Default_False),
+         Sy (Type_Definition, Node_Id),
+         Sy (Aspect_Specifications, List_Id, Default_No_List),
+         Sm (Discr_Check_Funcs_Built, Flag)));
+diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
+index 337fa5ad7d..ae0b926d6c 100644
+--- a/gcc/ada/optional_objects.adb
++++ b/gcc/ada/optional_objects.adb
+@@ -110,6 +110,15 @@ package body Optional_Objects is
+    --  type Typ, named Nam, and return it. There are no subprograms: the type
+    --  is a plain record, not controlled.
+ 
++   function Make_Inline_Definition
++     (Typ : Entity_Id;
++      Loc : Source_Ptr) return Node_Id;
++   --  Return the type definition of the inline wrapper of Typ:
++   --    record
++   --       _h : Boolean := False;
++   --       _v : Typ;
++   --    end record
++
+    function Is_Inline_Candidate (Typ : Entity_Id) return Boolean;
+    --  True if null or Typ is represented by an inline wrapper, i.e. Typ is a
+    --  scalar type for every unit that can see it. A private type whose full
+@@ -1764,57 +1773,12 @@ package body Optional_Objects is
+       Loc  : Source_Ptr) return Entity_Id
+    is
+       W_Id   : constant Entity_Id := Make_Defining_Identifier (Loc, Nam);
+-      W_Decl : Node_Id;
+-
+-      function Component
+-        (Name    : String;
+-         Subtyp  : Entity_Id;
+-         Default : Node_Id) return Node_Id;
+-      --  Build the declaration of a component
+-
+-      ---------------
+-      -- Component --
+-      ---------------
+-
+-      function Component
+-        (Name    : String;
+-         Subtyp  : Entity_Id;
+-         Default : Node_Id) return Node_Id
+-      is
+-      begin
+-         return
+-           Make_Component_Declaration (Loc,
+-             Defining_Identifier  =>
+-               Make_Defining_Identifier (Loc, Name_Find (Name)),
+-             Component_Definition =>
+-               Make_Component_Definition (Loc,
+-                 Aliased_Present    => False,
+-                 Subtype_Indication => New_Occurrence_Of (Subtyp, Loc)),
+-             Expression           => Default);
+-      end Component;
+-
+-   --  Start of processing for Build_Inline_Wrapper
+-
+-   begin
+-      --  Generate:
+-      --    type TNI is record
+-      --       _h : Boolean := False;
+-      --       _v : T;
+-      --    end record;
+-
+-      W_Decl :=
++      W_Decl : constant Node_Id :=
+         Make_Full_Type_Declaration (Loc,
+           Defining_Identifier => W_Id,
+-          Type_Definition     =>
+-            Make_Record_Definition (Loc,
+-              Component_List =>
+-                Make_Component_List (Loc,
+-                  Component_Items => New_List (
+-                    Component
+-                      ("_h", Standard_Boolean,
+-                       New_Occurrence_Of (Standard_False, Loc)),
+-                    Component ("_v", Typ, Empty)))));
++          Type_Definition     => Make_Inline_Definition (Typ, Loc));
+ 
++   begin
+       Insert_Before (Decl, W_Decl);
+       Analyze (W_Decl);
+ 
+@@ -3947,6 +3911,28 @@ package body Optional_Objects is
+          return True;
+       end if;
+ 
++      --  A type declared with a null inclusion: most attributes are those of
++      --  the type of its values.
++
++      if Is_Entity_Name (Prefix (N))
++        and then Present (Entity (Prefix (N)))
++        and then Is_Type (Entity (Prefix (N)))
++        and then Is_Inline_Optional (Entity (Prefix (N)))
++        and then Present (Declared_Optional_Type (Entity (Prefix (N))))
++        and then not In_Instance
++        and then Attr not in Attribute_Alignment
++                           | Attribute_Max_Size_In_Storage_Elements
++                           | Attribute_Object_Size
++                           | Attribute_Size
++                           | Attribute_Value_Size
++      then
++         Error_Msg_Name_1 := Attribute_Name (N);
++         Error_Msg_N
++           ("attribute % is not yet supported for a type that includes null",
++            N);
++         return False;
++      end if;
++
+       case Attr is
+          when Attribute_Access
+             | Attribute_Unchecked_Access
+@@ -4751,6 +4737,24 @@ package body Optional_Objects is
+       end loop;
+    end Collect_Dependent_Names;
+ 
++   ----------------------------------------
++   -- Complete_Optional_Type_Declaration --
++   ----------------------------------------
++
++   procedure Complete_Optional_Type_Declaration (T : Entity_Id) is
++      V : Entity_Id;
++
++   begin
++      Set_Is_Inline_Optional (T);
++      V := Optional_Value_Type (T);
++
++      --  Any_Type after an error in the type definition
++
++      if V /= Any_Type then
++         Set_Optional_Wrapper (V, T);
++      end if;
++   end Complete_Optional_Type_Declaration;
++
+    -------------------------------
+    -- Complete_Optional_Wrapper --
+    -------------------------------
+@@ -11478,6 +11482,41 @@ package body Optional_Objects is
+               Expression => Val)));
+    end Make_Inline_Aggregate;
+ 
++   ----------------------------
++   -- Make_Inline_Definition --
++   ----------------------------
++
++   function Make_Inline_Definition
++     (Typ : Entity_Id;
++      Loc : Source_Ptr) return Node_Id
++   is
++      function Component
++        (Name    : String;
++         Subtyp  : Entity_Id;
++         Default : Node_Id) return Node_Id
++      is
++        (Make_Component_Declaration (Loc,
++           Defining_Identifier  =>
++             Make_Defining_Identifier (Loc, Name_Find (Name)),
++           Component_Definition =>
++             Make_Component_Definition (Loc,
++               Aliased_Present    => False,
++               Subtype_Indication => New_Occurrence_Of (Subtyp, Loc)),
++           Expression           => Default));
++      --  Build the declaration of a component
++
++   begin
++      return
++        Make_Record_Definition (Loc,
++          Component_List =>
++            Make_Component_List (Loc,
++              Component_Items => New_List (
++                Component
++                  ("_h", Standard_Boolean,
++                   New_Occurrence_Of (Standard_False, Loc)),
++                Component ("_v", Typ, Empty))));
++   end Make_Inline_Definition;
++
+    --------------------------
+    -- Make_Inline_Equality --
+    --------------------------
+@@ -14872,6 +14911,14 @@ package body Optional_Objects is
+          return Scope_Within_Or_Same (Current_Scope, S);
+       end In_Template_Of;
+ 
++      function Is_Wrapper_Entity (E : Entity_Id) return Boolean is
++        (Is_Optional_Type (E)
++          and then (Is_Internal (E) or else Declared_Optional_Type (E) = E));
++      --  True if E may replace the subtype mark of a null inclusion. This is
++      --  also the case of T, declared by "type T is null or range ..", for
++      --  "null or S", S being "not null T". A null inclusion written "null or
++      --  T" is an error, already reported in the template.
++
+    --  Start of processing for Process_Null_Inclusion
+ 
+    begin
+@@ -14885,8 +14932,7 @@ package body Optional_Objects is
+         and then Comes_From_Source (Ind)
+         and then Present (Entity (Ind))
+         and then Is_Type (Entity (Ind))
+-        and then Is_Internal (Entity (Ind))
+-        and then Is_Optional_Type (Entity (Ind))
++        and then Is_Wrapper_Entity (Entity (Ind))
+         and then Is_Template_Entity (Entity (Ind))
+         and then not In_Template_Of (Entity (Ind))
+       then
+@@ -14931,8 +14977,7 @@ package body Optional_Objects is
+         and then Nkind (Ind) = N_Identifier
+         and then Present (Entity (Ind))
+         and then Is_Type (Entity (Ind))
+-        and then Is_Internal (Entity (Ind))
+-        and then Is_Optional_Type (Entity (Ind))
++        and then Is_Wrapper_Entity (Entity (Ind))
+       then
+          Rewrite (Ind, New_Occurrence_Of (Entity (Ind), Sloc (Ind)));
+ 
+@@ -19814,6 +19859,80 @@ package body Optional_Objects is
+       end if;
+    end Undo_Inline_Check;
+ 
++   -------------------------------------
++   -- Split_Optional_Type_Declaration --
++   -------------------------------------
++
++   procedure Split_Optional_Type_Declaration (N : Node_Id) is
++      T    : constant Entity_Id  := Defining_Identifier (N);
++      Loc  : constant Source_Ptr := Sloc (T);
++      Prev : constant Entity_Id  := Current_Entity_In_Scope (T);
++
++      Asp    : Node_Id;
++      V_Decl : Node_Id;
++      V_Id   : Entity_Id;
++
++   begin
++      --  Two cases in which the null inclusion is ignored after the error
++
++      if GNATprove_Mode then
++         Error_Msg_N
++           ("null inclusion is not supported in formal verification mode", N);
++         Set_Null_Inclusion_Present (N, False);
++         return;
++
++      --  The null inclusions and the private operations of the partial view
++      --  are analyzed without knowing that T includes null.
++
++      elsif Present (Prev)
++        and then (Is_Private_Type (Prev) or else Is_Incomplete_Type (Prev))
++      then
++         Error_Msg_N
++           ("null inclusion is not yet supported in the completion of a "
++            & "private or incomplete type", T);
++         Set_Null_Inclusion_Present (N, False);
++         return;
++      end if;
++
++      if Present (Discriminant_Specifications (N)) then
++         Error_Msg_N
++           ("elementary or array type cannot have discriminants",
++            Defining_Identifier (First (Discriminant_Specifications (N))));
++         Set_Discriminant_Specifications (N, No_List);
++      end if;
++
++      --  Some aspects apply to the values and others to the objects. On the
++      --  wrong type of the two, they could be ignored without an error.
++
++      if Present (Aspect_Specifications (N)) then
++         Asp := First (Aspect_Specifications (N));
++         while Present (Asp) loop
++            Error_Msg_Name_1 := Chars (Identifier (Asp));
++            Error_Msg_N
++              ("aspect % is not yet supported for a type that includes null",
++               Asp);
++            Next (Asp);
++         end loop;
++
++         Set_Aspect_Specifications (N, No_List);
++      end if;
++
++      Null_Inclusions_Used := True;
++
++      V_Id :=
++        Make_Defining_Identifier (Loc, New_External_Name (Chars (T), "NV"));
++      V_Decl :=
++        Make_Full_Type_Declaration (Loc,
++          Defining_Identifier => V_Id,
++          Type_Definition     => Type_Definition (N));
++
++      Insert_Before (N, V_Decl);
++      Analyze (V_Decl);
++      Set_Is_Internal (V_Id);
++
++      Set_Type_Definition (N, Make_Inline_Definition (V_Id, Loc));
++   end Split_Optional_Type_Declaration;
++
+    ------------------------------------
+    -- Unsupported_Optional_Attribute --
+    ------------------------------------
+@@ -19850,6 +19969,153 @@ package body Optional_Objects is
+                    (T, Get_Attribute_Id (Attribute_Name (N)));
+    end Unsupported_Optional_Attribute;
+ 
++   ---------------------------------
++   -- Unsupported_Optional_Clause --
++   ---------------------------------
++
++   function Unsupported_Optional_Clause (Nam : Node_Id) return Boolean is
++   begin
++      if Is_Entity_Name (Nam)
++        and then Present (Entity (Nam))
++        and then Is_Type (Entity (Nam))
++        and then Is_Inline_Optional (Entity (Nam))
++        and then Present (Declared_Optional_Type (Entity (Nam)))
++      then
++         Error_Msg_N
++           ("representation clause is not yet supported for a type that "
++            & "includes null", Nam);
++         return True;
++      end if;
++
++      return False;
++   end Unsupported_Optional_Clause;
++
++   ---------------------------------
++   -- Unsupported_Optional_Pragma --
++   ---------------------------------
++
++   function Unsupported_Optional_Pragma (N : Node_Id) return Boolean is
++      Prag_Id : constant Pragma_Id := Get_Pragma_Id (N);
++
++      function Is_Reserved_Name (Arg : Node_Id) return Boolean;
++      --  True if the identifier in argument Arg is not the name of an entity,
++      --  but of a convention, a check or a form of alignment.
++
++      ----------------------
++      -- Is_Reserved_Name --
++      ----------------------
++
++      function Is_Reserved_Name (Arg : Node_Id) return Boolean is
++      begin
++         if Prag_Id not in Pragma_Component_Alignment
++                         | Pragma_Convention
++                         | Pragma_Convention_Identifier
++                         | Pragma_Export
++                         | Pragma_Import
++                         | Pragma_Interface
++                         | Pragma_Suppress
++                         | Pragma_Unsuppress
++         then
++            return False;
++
++         elsif Chars (Arg) = No_Name then
++            return Arg = First (Pragma_Argument_Associations (N));
++
++         else
++            return Chars (Arg) in Name_Convention | Name_Form;
++         end if;
++      end Is_Reserved_Name;
++
++      --  Local variables
++
++      Arg : Node_Id;
++      E   : Entity_Id;
++
++   --  Start of processing for Unsupported_Optional_Pragma
++
++   begin
++      if not Null_Inclusions_Used
++        or else Prag_Id in Pragma_Annotate
++                         | Pragma_Obsolescent
++                         | Pragma_Unmodified
++                         | Pragma_Unreferenced
++                         | Pragma_Unused
++                         | Pragma_Warnings
++      then
++         return False;
++      end if;
++
++      --  The identifiers in the following pragmas are not names of entities
++
++      if Prag_Id in Pragma_Assertion_Level
++                  | Pragma_Assertion_Policy
++                  | Pragma_Assume_No_Invalid_Values
++                  | Pragma_Check
++                  | Pragma_Check_Name
++                  | Pragma_Check_Policy
++                  | Pragma_Debug_Policy
++                  | Pragma_Default_Scalar_Storage_Order
++                  | Pragma_Elaboration_Checks
++                  | Pragma_Extensions_Allowed
++                  | Pragma_External_Name_Casing
++                  | Pragma_Ignore_Pragma
++                  | Pragma_Interrupt_State
++                  | Pragma_License
++                  | Pragma_List
++                  | Pragma_Locking_Policy
++                  | Pragma_Loop_Optimize
++                  | Pragma_Optimize
++                  | Pragma_Optimize_Alignment
++                  | Pragma_Overflow_Mode
++                  | Pragma_Partition_Elaboration_Policy
++                  | Pragma_Priority_Specific_Dispatching
++                  | Pragma_Profile
++                  | Pragma_Profile_Warnings
++                  | Pragma_Queuing_Policy
++                  | Pragma_Rename_Pragma
++                  | Pragma_Restriction_Warnings
++                  | Pragma_Restrictions
++                  | Pragma_SPARK_Mode
++                  | Pragma_Style_Checks
++                  | Pragma_System_Name
++                  | Pragma_Task_Dispatching_Policy
++                  | Pragma_Unevaluated_Use_Of_Old
++                  | Pragma_Validity_Checks
++                  | Pragma_Wide_Character_Encoding
++      then
++         return False;
++      end if;
++
++      --  The other pragmas with such an argument specify an aspect of the
++      --  type, whose name must be a direct name in the same declarative part
++      --  (or suppress checks, which has no effect in other scopes).
++
++      Arg := First (Pragma_Argument_Associations (N));
++      while Present (Arg) loop
++         if Nkind (Expression (Arg)) = N_Identifier
++           and then not Is_Reserved_Name (Arg)
++         then
++            E := Current_Entity_In_Scope (Expression (Arg));
++
++            if Present (E)
++              and then Is_Type (E)
++              and then Is_Inline_Optional (E)
++              and then Declared_Optional_Type (E) = E
++            then
++               Error_Msg_Name_1 := Pragma_Name (N);
++               Error_Msg_N
++                 ("pragma % is not yet supported for a type that includes "
++                  & "null", Expression (Arg));
++               return True;
++            end if;
++         end if;
++
++         Next (Arg);
++      end loop;
++
++      return False;
++   end Unsupported_Optional_Pragma;
++
+    --------------------------------------
+    -- Valid_Scalar_Optional_Conversion --
+    --------------------------------------
+diff --git a/gcc/ada/optional_objects.ads b/gcc/ada/optional_objects.ads
+index 021d7151f3..641e47210f 100644
+--- a/gcc/ada/optional_objects.ads
++++ b/gcc/ada/optional_objects.ads
+@@ -102,6 +102,23 @@
+ --  Constraint). If S has predicates of its own (not those of V), the former
+ --  is rejected, and the latter is a subtype of S that inherits them.
+ 
++--  "type T is null or range 1 .. 5", or another scalar type definition, is
++--  replaced by the declarations of two types (Split_Optional_Type_Declaration):
++
++--    type TNV is range 1 .. 5;     --  hidden type of the values
++--    type T is record              --  Is_Inline_Optional
++--       _h : Boolean := False;
++--       _v : TNV;
++--    end record;
++
++--  T, which comes from the source, is the inline wrapper of TNV (its field
++--  Optional_Wrapper denotes T): "not null T" is TNV, and "null or (subtype of
++--  TNV)" is a subtype of T, with all that is said above. The enumeration
++--  literals belong to TNV. The user must never see TNV (see Errout), nor lose
++--  what is specified for T: aspects, representation clauses, pragmas, use type
++--  clauses and most attributes are rejected. Sem_Aux.Declared_Optional_Type
++--  returns T for a subtype of T or of TNV.
++
+ --  Supported for now: scalar subtypes, nonlimited record and array types,
+ --  specific tagged types (not class-wide, interface or abstract types), and
+ --  private types whose full view is not elementary where it is visible (where
+@@ -425,6 +442,11 @@ package Optional_Objects is
+    --  is found to be limited because of a limited component, or a private
+    --  type to have an elementary full view.
+ 
++   procedure Complete_Optional_Type_Declaration (T : Entity_Id);
++   --  Called by Sem_Ch3.Analyze_Full_Type_Declaration for a declaration made
++   --  by Split_Optional_Type_Declaration, once its type T is declared: record
++   --  that T is the optional type of the type of its values.
++
+    procedure Convert_Inherited_Optional_Actual
+      (Actual : Node_Id;
+       Formal : Entity_Id);
+@@ -1347,6 +1369,24 @@ package Optional_Objects is
+    --  function call, and for parts of stand-alone objects that are not
+    --  reached through a dereference.
+ 
++   procedure Split_Optional_Type_Declaration (N : Node_Id);
++   --  Called by Sem_Ch3.Analyze_Full_Type_Declaration for N, a declaration
++   --  "type T is null or <scalar type definition>" that is not analyzed yet.
++   --  Declare the type of the values before N, and make N the declaration of
++   --  a record type (see the beginning of this package). Report an error for
++   --  what is not supported: aspects, and the completion of a private or
++   --  incomplete type (the null inclusion is then ignored).
++
++   function Unsupported_Optional_Clause (Nam : Node_Id) return Boolean;
++   --  Nam is the analyzed name of a representation clause. If it denotes a
++   --  type declared with a null inclusion, or a subtype of such a type, report
++   --  an error and return True.
++
++   function Unsupported_Optional_Pragma (N : Node_Id) return Boolean;
++   --  If an argument of pragma N is the name of a type declared with a null
++   --  inclusion in the current scope, report an error and return True, unless
++   --  the pragma only concerns warnings or external tools.
++
+    function Unsupported_Optional_Attribute (N : Node_Id) return Boolean;
+    --  True if attribute reference N, which has been analyzed, is one of the
+    --  image or stream attributes of a type with optional parts that are not
+diff --git a/gcc/ada/par-ch3.adb b/gcc/ada/par-ch3.adb
+index b451fbca26..29a743178d 100644
+--- a/gcc/ada/par-ch3.adb
++++ b/gcc/ada/par-ch3.adb
+@@ -295,6 +295,7 @@ package body Ch3 is
+       End_Labl         : Node_Id;
+       Ident_Node       : Node_Id;
+       Is_Derived_Iface : Boolean := False;
++      Null_Or_Present  : Boolean := False;
+       Type_Loc         : Source_Ptr;
+       Type_Start_Col   : Column_Number;
+       Unknown_Dis      : Boolean;
+@@ -396,6 +397,41 @@ package body Ch3 is
+          Check_95_Keyword (Tok_Abstract, Tok_New);
+       end if;
+ 
++      --  GNAT extension (AI22-0152-1): NULL OR before a type definition
++
++      if Null_Or_Follows then
++         declare
++            Null_Loc : constant Source_Ptr := Token_Ptr;
++
++         begin
++            Scan; -- past NULL
++            Scan; -- past OR
++            Error_Msg_GNAT_Extension ("null inclusion", Null_Loc);
++            Null_Or_Present := True;
++
++            if All_Extensions_Allowed
++              and then Token in Tok_Abstract
++                              | Tok_Access
++                              | Tok_Array
++                              | Tok_Interface
++                              | Tok_Limited
++                              | Tok_New
++                              | Tok_Not
++                              | Tok_Null
++                              | Tok_Private
++                              | Tok_Protected
++                              | Tok_Record
++                              | Tok_Synchronized
++                              | Tok_Tagged
++                              | Tok_Task
++            then
++               Error_Msg
++                 ("`NULL OR` is not yet supported before a type definition "
++                  & "that is not scalar", Null_Loc);
++            end if;
++         end;
++      end if;
++
+       --  Check cases of misuse of ABSTRACT
+ 
+       if Token = Tok_Abstract then
+@@ -427,8 +463,8 @@ package body Ch3 is
+          Scan; -- past ALIASED
+       end if;
+ 
+-      --  GNAT extension (AI22-0152-1): NULL OR is not allowed in a type
+-      --  declaration (NULL RECORD is not affected).
++      --  GNAT extension (AI22-0152-1): NULL OR is not allowed here (NULL
++      --  RECORD is not affected).
+ 
+       No_Null_Inclusion;
+ 
+@@ -889,6 +925,19 @@ package body Ch3 is
+          Decl_Node := New_Node (N_Full_Type_Declaration, Type_Loc);
+          Set_Type_Definition (Decl_Node, Typedef_Node);
+ 
++         --  Otherwise an error has been reported
++
++         if Null_Or_Present
++           and then Nkind (Typedef_Node) in N_Decimal_Fixed_Point_Definition
++                                          | N_Enumeration_Type_Definition
++                                          | N_Floating_Point_Definition
++                                          | N_Modular_Type_Definition
++                                          | N_Ordinary_Fixed_Point_Definition
++                                          | N_Signed_Integer_Type_Definition
++         then
++            Set_Null_Inclusion_Present (Decl_Node);
++         end if;
++
+          if Unknown_Dis then
+             Error_Msg
+               ("full type declaration cannot have unknown discriminants",
+diff --git a/gcc/ada/sem_aux.adb b/gcc/ada/sem_aux.adb
+index 648ceee816..4929cdeb91 100644
+--- a/gcc/ada/sem_aux.adb
++++ b/gcc/ada/sem_aux.adb
+@@ -211,6 +211,27 @@ package body Sem_Aux is
+       end loop;
+    end Enclosing_Dynamic_Scope;
+ 
++   ----------------------------
++   -- Declared_Optional_Type --
++   ----------------------------
++
++   function Declared_Optional_Type (Typ : Entity_Id) return Entity_Id is
++      T : Entity_Id := Empty;
++
++   begin
++      if Is_Inline_Optional (Typ) then
++         T := Base_Type (Typ);
++      elsif Is_Scalar_Type (Typ) then
++         T := Optional_Wrapper (First_Subtype (Typ));
++      end if;
++
++      return (if Present (T)
++                and then Is_Inline_Optional (T)
++                and then Nkind (Parent (T)) = N_Full_Type_Declaration
++                and then Null_Inclusion_Present (Parent (T))
++              then T else Empty);
++   end Declared_Optional_Type;
++
+    ------------------------
+    -- First_Discriminant --
+    ------------------------
+diff --git a/gcc/ada/sem_aux.ads b/gcc/ada/sem_aux.ads
+index fb59ef405b..ef05a33af0 100644
+--- a/gcc/ada/sem_aux.ads
++++ b/gcc/ada/sem_aux.ads
+@@ -100,6 +100,11 @@ package Sem_Aux is
+    --  For any entity, Ent, returns the closest dynamic scope in which the
+    --  entity is declared or Standard_Standard for library-level entities.
+ 
++   function Declared_Optional_Type (Typ : Entity_Id) return Entity_Id;
++   --  GNAT extension (AI22-0152-1): if Typ is a subtype of a type T declared
++   --  by "type T is null or <scalar type definition>", or of the hidden type
++   --  of its values (see Optional_Objects), return T, otherwise Empty.
++
+    function First_Discriminant (Typ : Entity_Id) return Entity_Id;
+    --  Typ is a type with discriminants or unknown discriminants. The
+    --  discriminants are the first entities declared in the type, so normally
+diff --git a/gcc/ada/sem_ch13.adb b/gcc/ada/sem_ch13.adb
+index f2493e53a7..98d7885f7e 100644
+--- a/gcc/ada/sem_ch13.adb
++++ b/gcc/ada/sem_ch13.adb
+@@ -49,6 +49,7 @@ with Namet;            use Namet;
+ with Nlists;           use Nlists;
+ with Nmake;            use Nmake;
+ with Opt;              use Opt;
++with Optional_Objects; use Optional_Objects;
+ with Par_SCO;          use Par_SCO;
+ with Restrict;         use Restrict;
+ with Rident;           use Rident;
+@@ -6677,7 +6678,9 @@ package body Sem_Ch13 is
+       Analyze (Nam);
+       Ent := Entity (Nam);
+ 
+-      if Rep_Item_Too_Early (Ent, N) then
++      if Rep_Item_Too_Early (Ent, N)
++        or else Unsupported_Optional_Clause (Nam)
++      then
+          return;
+       end if;
+ 
+@@ -8668,6 +8671,7 @@ package body Sem_Ch13 is
+ 
+       if Enumtype = Any_Type
+         or else Rep_Item_Too_Early (Enumtype, N)
++        or else Unsupported_Optional_Clause (Ident)
+       then
+          return;
+       else
+@@ -9049,7 +9053,10 @@ package body Sem_Ch13 is
+       Find_Type (Ident);
+       Rectype := Entity (Ident);
+ 
+-      if Rectype = Any_Type or else Rep_Item_Too_Early (Rectype, N) then
++      if Rectype = Any_Type
++        or else Rep_Item_Too_Early (Rectype, N)
++        or else Unsupported_Optional_Clause (Ident)
++      then
+          return;
+       else
+          Rectype := Underlying_Type (Rectype);
+diff --git a/gcc/ada/sem_ch3.adb b/gcc/ada/sem_ch3.adb
+index 0fe456e215..781f890181 100644
+--- a/gcc/ada/sem_ch3.adb
++++ b/gcc/ada/sem_ch3.adb
+@@ -3227,6 +3227,17 @@ package body Sem_Ch3 is
+    --  Start of processing for Analyze_Full_Type_Declaration
+ 
+    begin
++      --  GNAT extension (AI22-0152-1): "type T is null or range 1 .. 5" is
++      --  replaced by the declarations of two types, unless this has been done
++      --  already (N is then a copy of an analyzed declaration).
++
++      if Null_Inclusion_Present (N) and then Nkind (Def) /= N_Record_Definition
++      then
++         Split_Optional_Type_Declaration (N);
++         Analyze_Full_Type_Declaration (N);
++         return;
++      end if;
++
+       if Present (Aspect_Specifications (Parent (Def))) then
+          declare
+             Asp : Node_Id;
+@@ -3544,6 +3555,9 @@ package body Sem_Ch3 is
+ 
+       elsif Present (Optional_Wrapper (T)) then
+          Complete_Optional_Wrapper (T, Empty);
++
++      elsif Null_Inclusion_Present (N) then
++         Complete_Optional_Type_Declaration (T);
+       end if;
+ 
+       --  Likewise, derive now the subprograms of a type D derived from a type
+@@ -18103,6 +18117,16 @@ package body Sem_Ch3 is
+            ("\the values would not be checked against its scalar subtype",
+             Indic);
+ 
++      --  "type T is null or range 1 .. 5": the derived type would be a record
++      --  without the operations of an optional type (also a formal type).
++
++      elsif Present (Declared_Optional_Type (Parent_Type))
++        and then Is_Inline_Optional (Parent_Type)
++      then
++         Error_Msg_NE
++           ("derivation from & is not yet supported", Indic, Parent_Type);
++         Parent_Type := Any_Type;
++
+       --  The derived type would be a record with the same pointer, copied
+       --  without a call to Adjust: two objects would own the same value. In
+       --  an instance, Parent_Type may be the actual of a formal type. But a
+diff --git a/gcc/ada/sem_ch8.adb b/gcc/ada/sem_ch8.adb
+index f61bfa7311..54e83d8b6e 100644
+--- a/gcc/ada/sem_ch8.adb
++++ b/gcc/ada/sem_ch8.adb
+@@ -8931,9 +8931,15 @@ package body Sem_Ch8 is
+                  and then not Is_Scalar_Type (Typ)
+                  and then not Is_Generic_Type (Typ)
+                then
+-                  Error_Msg_N
+-                    ("prefix of Base attribute must be scalar type",
+-                      Prefix (N));
++                  if Present (Declared_Optional_Type (Typ)) then
++                     Error_Msg_N
++                       ("Base attribute is not yet supported for a type that "
++                        & "includes null", Prefix (N));
++                  else
++                     Error_Msg_N
++                       ("prefix of Base attribute must be scalar type",
++                         Prefix (N));
++                  end if;
+ 
+                elsif Warn_On_Redundant_Constructs
+                  and then Base_Type (Typ) = Typ
+@@ -11146,6 +11152,18 @@ package body Sem_Ch8 is
+       if Ekind (T) = E_Incomplete_Type then
+          Error_Msg_N ("premature usage of incomplete type", Id);
+ 
++      --  GNAT extension (AI22-0152-1): the operators of the hidden type of
++      --  the values of T would remain invisible (they are those of a subtype
++      --  "not null T", which is accepted).
++
++      elsif Is_Inline_Optional (T)
++        and then Present (Declared_Optional_Type (T))
++        and then not In_Instance
++      then
++         Error_Msg_N
++           ("use type clause is not yet supported for a type that includes "
++            & "null", Id);
++
+       elsif In_Open_Scopes (Scope (T)) then
+          null;
+ 
+diff --git a/gcc/ada/sem_prag.adb b/gcc/ada/sem_prag.adb
+index 6d146e539c..4b300a36dd 100644
+--- a/gcc/ada/sem_prag.adb
++++ b/gcc/ada/sem_prag.adb
+@@ -12749,6 +12749,12 @@ package body Sem_Prag is
+          return;
+       end if;
+ 
++      --  GNAT extension (AI22-0152-1)
++
++      if Unsupported_Optional_Pragma (N) then
++         return;
++      end if;
++
+       --  Here to start processing for recognized pragma
+ 
+       Pname := Original_Aspect_Pragma_Name (N);
+diff --git a/gcc/ada/sinfo.ads b/gcc/ada/sinfo.ads
+index 5f35e5c65d..4eeed554d8 100644
+--- a/gcc/ada/sinfo.ads
++++ b/gcc/ada/sinfo.ads
+@@ -2138,7 +2138,10 @@ package Sinfo is
+    --    part "null or", the counterpart of the null exclusion "not null"
+    --    recorded by Null_Exclusion_Present; at most one of the two flags is
+    --    set. Never set if the node has an access definition or an array
+-   --    type definition instead.
++   --    type definition instead. Also present in N_Full_Type_Declaration, for
++   --    "type T is null or <scalar type definition>": the flag remains set
++   --    when the semantic analysis replaces the type definition by that of a
++   --    record (see Optional_Objects.Split_Optional_Type_Declaration).
+ 
+    --  Original_Pragma
+    --    When aspects with assertion level associations are transformed in to
+@@ -2861,6 +2864,7 @@ package Sinfo is
+       --  Defining_Identifier
+       --  Incomplete_View
+       --  Discriminant_Specifications (set to No_List if none)
++      --  Null_Inclusion_Present
+       --  Type_Definition
+       --  Discr_Check_Funcs_Built
+ 
+diff --git a/gcc/ada/sprint.adb b/gcc/ada/sprint.adb
+index 5ac5468ab0..04438426bc 100644
+--- a/gcc/ada/sprint.adb
++++ b/gcc/ada/sprint.adb
+@@ -2158,6 +2158,15 @@ package body Sprint is
+             Sprint_Node (Defining_Identifier (Node));
+             Write_Discr_Specs (Node);
+             Write_Str_With_Col_Check (" is ");
++
++            --  GNAT extension (AI22-0152-1), before its analysis
++
++            if Null_Inclusion_Present (Node)
++              and then Nkind (Type_Definition (Node)) /= N_Record_Definition
++            then
++               Write_Str_With_Col_Check ("null or ");
++            end if;
++
+             Sprint_Node (Type_Definition (Node));
+             Write_Char (';');
+ 
+-- 
+2.47.3
+

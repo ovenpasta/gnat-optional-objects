@@ -1,0 +1,465 @@
+From 020d73e83780bdb952807016781d253b98166585 Mon Sep 17 00:00:00 2001
+From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
+Date: Sun, 27 Dec 2026 16:18:25 +0100
+Subject: [PATCH 079/102] ada: Check the predicate of an optional subtype
+ before assignments
+
+The predicate of a subtype of "null or T" was checked for parameters and
+initializations, but not for most assignments, aggregates and defaults of
+components.  Check it before the target is changed.
+---
+ gcc/ada/exp_aggr.adb         |  21 ++++
+ gcc/ada/exp_ch5.adb          |  48 ++++++++-
+ gcc/ada/optional_objects.adb | 199 +++++++++++++++++++++++++++--------
+ gcc/ada/optional_objects.ads |   9 ++
+ 4 files changed, 228 insertions(+), 49 deletions(-)
+
+diff --git a/gcc/ada/exp_aggr.adb b/gcc/ada/exp_aggr.adb
+index c0c30f13fc..f0bfa67d95 100644
+--- a/gcc/ada/exp_aggr.adb
++++ b/gcc/ada/exp_aggr.adb
+@@ -1407,6 +1407,17 @@ package body Exp_Aggr is
+                then
+                   null;
+ 
++               --  GNAT extension (AI22-0152-1): a value or null converted to
++               --  an optional subtype with a predicate. The assignment to the
++               --  component analyzes and checks it, as for an iterated
++               --  component association: it would not be checked if it was
++               --  built in place.
++
++               elsif Is_Optional_Wrapper (Comp_Typ)
++                 and then Predicate_Enabled (Comp_Typ)
++               then
++                  null;
++
+                --  For mutably tagged class-wide type components that have an
+                --  initializing qualified expression, the expression must be
+                --  analyzed and resolved using the type of the qualified
+@@ -9372,6 +9383,16 @@ package body Exp_Aggr is
+          Aggr_Code := Build_Record_Aggr_Code (N, Typ, Target);
+       end if;
+ 
++      --  GNAT extension (AI22-0152-1): the default value of a component of an
++      --  optional subtype with a predicate
++
++      if Is_Optional_Wrapper (Typ)
++        and then Predicate_Enabled (Typ)
++        and then Inside_Init_Proc
++      then
++         Append_To (Aggr_Code, Make_Default_Predicate_Check (Target, Typ));
++      end if;
++
+       --  Save the last assignment statement associated with the aggregate
+       --  when building a controlled object. This reference is utilized by
+       --  the finalization machinery when marking an object as successfully
+diff --git a/gcc/ada/exp_ch5.adb b/gcc/ada/exp_ch5.adb
+index 1cf71c6288..3d3c2c7373 100644
+--- a/gcc/ada/exp_ch5.adb
++++ b/gcc/ada/exp_ch5.adb
+@@ -2251,12 +2251,33 @@ package body Exp_Ch5 is
+       Ent : Entity_Id;
+       --  The entity of the left-hand side
+ 
++      procedure Mark_Optional_Assignment (Asn : Node_Id);
++      --  GNAT extension (AI22-0152-1): Asn is the assignment that replaces N.
++      --  If the target is of an optional subtype with a predicate, have Asn
++      --  processed as an assignment from the source, whose source is captured
++      --  if need be (see Optional_Objects.Capture_Assignment_Source): the
++      --  predicate is checked on X.L in X := @.L, and the pins of that check
++      --  must be removed before X is replaced.
++
+       function Replace_Target (N : Node_Id) return Traverse_Result;
+       --  Replace occurrences of the target name by the proper entity: either
+       --  the entity of the LHS in simple cases, or the formal of the
+       --  constructed procedure otherwise. Mark all nodes as Analyzed=False
+       --  so reanalysis will occur.
+ 
++      ------------------------------
++      -- Mark_Optional_Assignment --
++      ------------------------------
++
++      procedure Mark_Optional_Assignment (Asn : Node_Id) is
++      begin
++         if Is_Optional_Wrapper (LHS_Typ) and then Predicate_Enabled (LHS_Typ)
++         then
++            Set_Analyzed (Name (Asn), False);
++            Set_Comes_From_Source (Asn, True);
++         end if;
++      end Mark_Optional_Assignment;
++
+       --------------------
+       -- Replace_Target --
+       --------------------
+@@ -2275,6 +2296,7 @@ package body Exp_Ch5 is
+ 
+       --  Local variables
+ 
++      Asn     : Node_Id;
+       New_RHS : Node_Id;
+       Proc_Id : Entity_Id;
+ 
+@@ -2298,6 +2320,7 @@ package body Exp_Ch5 is
+            Make_Assignment_Statement (Loc,
+              Name       => Relocate_Node (LHS),
+              Expression => New_RHS));
++         Mark_Optional_Assignment (N);
+ 
+       --  The left-hand side is not a direct name, but is side-effect-free.
+       --  Capture its value in a temporary to avoid generating a procedure.
+@@ -2379,6 +2402,12 @@ package body Exp_Ch5 is
+          Ent := Make_Temporary (Loc, 'T');
+          Replace_Target_Name (New_RHS);
+ 
++         Asn :=
++           Make_Assignment_Statement (Loc,
++             Name       => New_Occurrence_Of (Ent, Loc),
++             Expression => New_RHS);
++         Mark_Optional_Assignment (Asn);
++
+          --  Generate:
+          --    procedure P (T : in out LHS_Typ) is
+          --    begin
+@@ -2404,10 +2433,7 @@ package body Exp_Ch5 is
+ 
+              Handled_Statement_Sequence =>
+                Make_Handled_Sequence_Of_Statements (Loc,
+-                 Statements => New_List (
+-                   Make_Assignment_Statement (Loc,
+-                     Name       => New_Occurrence_Of (Ent, Loc),
+-                     Expression => New_RHS)))));
++                 Statements => New_List (Asn))));
+ 
+          --  Generate:
+          --    P (LHS);
+@@ -2628,6 +2654,20 @@ package body Exp_Ch5 is
+ 
+             Apply_Predicate_Check (Rhs, Typ);
+ 
++            --  GNAT extension (AI22-0152-1): the default value of an optional
++            --  component is checked when it has been assigned. If the aggregate
++            --  is built in place, this is done by Exp_Aggr.Late_Expansion.
++
++            if Is_Optional_Wrapper (Typ)
++              and then Nkind (Rhs) = N_Aggregate
++              and then not Is_Delayed_Aggregate (Rhs)
++              and then Predicate_Enabled (Typ)
++              and then Inside_Init_Proc
++            then
++               Insert_Action_After
++                 (N, Make_Default_Predicate_Check (Lhs, Typ));
++            end if;
++
+             --  GNAT extension (AI22-0152-1): null or S, where S is a scalar
+             --  subtype
+ 
+diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
+index 10deace01e..337fa5ad7d 100644
+--- a/gcc/ada/optional_objects.adb
++++ b/gcc/ada/optional_objects.adb
+@@ -403,6 +403,18 @@ package body Optional_Objects is
+    function Is_Ancestor_Node (A, N : Node_Id) return Boolean;
+    --  True if node A is N or one of its ancestors
+ 
++   function Is_Captured_Source (E : Entity_Id; N : Node_Id) return Boolean;
++   --  True if E is the temporary built by Capture_Assignment_Source for the
++   --  source of the assignment that N replaces:
++
++   --    declare            --  replaces an assignment from the source
++   --       ...
++   --       E : W := Rhs;
++   --    begin
++   --       ...
++   --       N               --  Lhs := E
++   --    end;
++
+    function Is_Child_Of (Child, Par : Node_Id) return Boolean;
+    --  True if Child is a syntactic child of Par, a member of one of its
+    --  lists, or a member of the actions of Par held in a semantic field
+@@ -2706,7 +2718,12 @@ package body Optional_Objects is
+          begin
+             Set_Ignore_Errors (True);
+ 
+-            if Is_Optional_Wrapper (Typ) then
++            --  (the source of an assignment with target names has already been
++            --  converted to the type of an optional target)
++
++            if Is_Optional_Wrapper (Typ)
++              and then not Is_Optional_Aggregate (Rhs)
++            then
+                Preanalyze_And_Resolve
+                  (Rhs_Copy, Optional_Designated_Type (Typ));
+             else
+@@ -2743,7 +2760,12 @@ package body Optional_Objects is
+           and then Has_Pinnable_Part (Rhs_Copy, Typ, Lhs_Copy)
+           and then (not Has_No_Side_Effects (Rhs_Copy)
+                      or else Type_May_Run_User_Code (Typ, Copy_Op)
+-                     or else Type_May_Run_User_Code (Typ, Finalize_Op));
++                     or else Type_May_Run_User_Code (Typ, Finalize_Op)
++
++                     --  The predicate of the target is checked on the source
++
++                     or else (Is_Optional_Wrapper (Typ)
++                               and then Predicate_Enabled (Typ)));
+ 
+       --  Not for an assignment of an object to itself, which does nothing
+       --  (and pins no block that it releases)
+@@ -6787,6 +6809,11 @@ package body Optional_Objects is
+       --  Build the assignment statement Target := Expr, Target being a
+       --  component of a wrapper.
+ 
++      procedure Check_Predicate;
++      --  Insert the check of the predicate of the target, if any (RM 3.2.4,
++      --  5.2(11)): it comes before the assignment, so that the target keeps
++      --  its value if the check fails. Called when Rhs may be evaluated again.
++
+       procedure Defer_Abort;
+       --  Rewrite N, the expanded assignment, as a block where abort is
+       --  deferred (RM 9.8(11): an assignment operation to an object with a
+@@ -6814,6 +6841,47 @@ package body Optional_Objects is
+              Expression => Expr);
+       end Assign;
+ 
++      ---------------------
++      -- Check_Predicate --
++      ---------------------
++
++      procedure Check_Predicate is
++         Typ : constant Entity_Id := Etype (Lhs);
++         Arg : Node_Id;
++
++      begin
++         if not Predicate_Enabled (Typ)
++           or else not Predicate_Check_In_Scope (Rhs)
++           or else Suppress_Assignment_Checks (N)
++
++           --  The conversion to the subtype of the target has been checked
++
++           or else (Nkind (Rhs) = N_Type_Conversion
++                     and then Entity (Subtype_Mark (Rhs)) = Typ)
++
++           --  So has the declaration of the variable that holds the source
++           --  (see Capture_Assignment_Source)
++
++           or else (Is_Entity_Name (Rhs)
++                     and then Is_Captured_Source (Entity (Rhs), N)
++                     and then Etype (Entity (Rhs)) = Typ)
++         then
++            return;
++         end if;
++
++         --  The null literal is resolved again, as a parameter of the
++         --  predicate function.
++
++         if Nkind (Rhs) = N_Null then
++            Arg := Make_Null (Loc);
++         else
++            Arg := New_Copy_Tree (Rhs);
++         end if;
++
++         Insert_Action (N,
++           Make_Predicate_Check (Typ, Arg), Suppress => All_Checks);
++      end Check_Predicate;
++
+       -----------------
+       -- Defer_Abort --
+       -----------------
+@@ -6895,6 +6963,8 @@ package body Optional_Objects is
+       --    end if;
+ 
+       if Nkind (Rhs) = N_Null then
++         Check_Predicate;
++
+          if No_Ctrl_Actions (N) or else No_Finalize_Actions (N) then
+             Rewrite (N,
+               Assign (Make_Component_Ref (Relocate_Node (Lhs)),
+@@ -6950,6 +7020,7 @@ package body Optional_Objects is
+       --    end;
+ 
+       if Is_Statement_Temporary (Rhs, N) then
++         Check_Predicate;
+          Rewrite (N,
+            Make_Block_Statement (Loc,
+              Declarations               => New_List (
+@@ -6985,6 +7056,7 @@ package body Optional_Objects is
+             Remove_Side_Effects (Rhs);
+          end if;
+ 
++         Check_Predicate;
+          New_Id := Make_Temporary (Loc, 'N');
+ 
+          Blk :=
+@@ -8545,6 +8617,36 @@ package body Optional_Objects is
+       return False;
+    end Is_Ancestor_Node;
+ 
++   ------------------------
++   -- Is_Captured_Source --
++   ------------------------
++
++   function Is_Captured_Source (E : Entity_Id; N : Node_Id) return Boolean is
++      Blk  : Node_Id;
++      Decl : constant Node_Id := Parent (E);
++
++   begin
++      if Ekind (E) /= E_Variable
++        or else Comes_From_Source (E)
++        or else not Is_Optional_Wrapper (Etype (E))
++        or else Nkind (Decl) /= N_Object_Declaration
++        or else not Is_List_Member (Decl)
++        or else not Is_List_Member (N)
++      then
++         return False;
++      end if;
++
++      Blk := Parent (List_Containing (Decl));
++
++      return Nkind (Blk) = N_Block_Statement
++        and then Is_Rewrite_Substitution (Blk)
++        and then Nkind (Original_Node (Blk)) = N_Assignment_Statement
++        and then List_Containing (Decl) = Declarations (Blk)
++        and then Present (Handled_Statement_Sequence (Blk))
++        and then List_Containing (N) =
++                   Statements (Handled_Statement_Sequence (Blk));
++   end Is_Captured_Source;
++
+    -----------------
+    -- Is_Child_Of --
+    -----------------
+@@ -10478,48 +10580,6 @@ package body Optional_Objects is
+    function Is_Statement_Temporary (Obj : Node_Id; N : Node_Id)
+      return Boolean
+    is
+-      function Is_Captured_Source (E : Entity_Id) return Boolean;
+-      --  True if E is the temporary built by Capture_Assignment_Source for
+-      --  the source of the assignment that N replaces:
+-
+-      --    declare            --  replaces an assignment from the source
+-      --       ...
+-      --       E : W := Rhs;
+-      --    begin
+-      --       ...
+-      --       N               --  Lhs := E
+-      --    end;
+-
+-      ------------------------
+-      -- Is_Captured_Source --
+-      ------------------------
+-
+-      function Is_Captured_Source (E : Entity_Id) return Boolean is
+-         Blk  : Node_Id;
+-         Decl : constant Node_Id := Parent (E);
+-
+-      begin
+-         if Ekind (E) /= E_Variable
+-           or else Comes_From_Source (E)
+-           or else not Is_Optional_Wrapper (Etype (E))
+-           or else Nkind (Decl) /= N_Object_Declaration
+-           or else not Is_List_Member (Decl)
+-           or else not Is_List_Member (N)
+-         then
+-            return False;
+-         end if;
+-
+-         Blk := Parent (List_Containing (Decl));
+-
+-         return Nkind (Blk) = N_Block_Statement
+-           and then Is_Rewrite_Substitution (Blk)
+-           and then Nkind (Original_Node (Blk)) = N_Assignment_Statement
+-           and then List_Containing (Decl) = Declarations (Blk)
+-           and then Present (Handled_Statement_Sequence (Blk))
+-           and then List_Containing (N) =
+-                      Statements (Handled_Statement_Sequence (Blk));
+-      end Is_Captured_Source;
+-
+       --  Local variables
+ 
+       Decl : Node_Id;
+@@ -10556,7 +10616,7 @@ package body Optional_Objects is
+       elsif Is_Entity_Name (Obj) then
+          E := Entity (Obj);
+ 
+-         if Is_Captured_Source (E) then
++         if Is_Captured_Source (E, N) then
+             return True;
+ 
+          elsif Ekind (E) /= E_Variable
+@@ -11290,6 +11350,55 @@ package body Optional_Objects is
+       return Result;
+    end Make_Group_Pins;
+ 
++   ----------------------------------
++   -- Make_Default_Predicate_Check --
++   ----------------------------------
++
++   function Make_Default_Predicate_Check
++     (Target : Node_Id;
++      Typ    : Entity_Id) return Node_Id
++   is
++      Loc : constant Source_Ptr := Sloc (Target);
++      Arg : constant Node_Id    := New_Copy_Tree (Target);
++      Chk : Node_Id;
++
++   begin
++      --  Predicate_Check_In_Scope wants an expression from source
++
++      Set_Comes_From_Source (Arg, True);
++      Chk := Make_Predicate_Check (Typ, Arg);
++
++      if Restriction_Active (No_Exception_Propagation) then
++         return Chk;
++      end if;
++
++      --  Generate:
++      --    begin
++      --       pragma Check (Dynamic_Predicate, SPredicate (Target));
++      --    exception
++      --       when others =>
++      --          TNIF (Target);
++      --          raise;
++      --    end;
++
++      return
++        Make_Block_Statement (Loc,
++          Handled_Statement_Sequence =>
++            Make_Handled_Sequence_Of_Statements (Loc,
++              Statements         => New_List (Chk),
++              Exception_Handlers => New_List (
++                Make_Exception_Handler (Loc,
++                  Exception_Choices => New_List (Make_Others_Choice (Loc)),
++                  Statements        => New_List (
++                    Make_Procedure_Call_Statement (Loc,
++                      Name                   =>
++                        New_Occurrence_Of
++                          (Optional_Wrapper_Finalize (Base_Type (Typ)), Loc),
++                      Parameter_Associations => New_List (
++                        New_Copy_Tree (Target))),
++                    Make_Raise_Statement (Loc))))));
++   end Make_Default_Predicate_Check;
++
+    ----------------------------------
+    -- Make_Inherited_Actual_Checks --
+    ----------------------------------
+diff --git a/gcc/ada/optional_objects.ads b/gcc/ada/optional_objects.ads
+index a4b0e69341..021d7151f3 100644
+--- a/gcc/ada/optional_objects.ads
++++ b/gcc/ada/optional_objects.ads
+@@ -835,6 +835,15 @@ package Optional_Objects is
+    --  Wrapper) or inline (Is_Inline_Optional). Only name resolution and
+    --  legality may treat both forms alike.
+ 
++   function Make_Default_Predicate_Check
++     (Target : Node_Id;
++      Typ    : Entity_Id) return Node_Id;
++   --  Target denotes a component whose value, of optional subtype Typ held in
++   --  a block, has just been built in place by an initialization procedure.
++   --  Return the check of the predicate of Typ. If it fails, the value is
++   --  released, as the initialization procedure does not finalize the
++   --  component yet.
++
+    function Make_Inherited_Actual_Checks
+      (Ref  : Node_Id;
+       Typ  : Entity_Id;
+-- 
+2.47.3
+

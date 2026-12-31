@@ -1,0 +1,163 @@
+From 0c0cbb5849f10b95f0ac122c73f2426d1df2368b Mon Sep 17 00:00:00 2001
+From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
+Date: Tue, 29 Dec 2026 13:17:55 +0100
+Subject: [PATCH 094/102] ada: Image attributes of optional scalar objects
+
+The image of null is "NULL", otherwise it is the image of the value.
+---
+ gcc/ada/exp_attr.adb         |  6 +++++
+ gcc/ada/exp_put_image.adb    |  9 +++++--
+ gcc/ada/optional_objects.adb | 48 ++++++++++++++++++++++++++++++++++--
+ gcc/ada/optional_objects.ads | 11 ++++++---
+ 4 files changed, 67 insertions(+), 7 deletions(-)
+
+diff --git a/gcc/ada/exp_attr.adb b/gcc/ada/exp_attr.adb
+index 0147ae75bd..51d49008d6 100644
+--- a/gcc/ada/exp_attr.adb
++++ b/gcc/ada/exp_attr.adb
+@@ -6643,6 +6643,12 @@ package body Exp_Attr is
+                Analyze (N);
+                return;
+ 
++            --  GNAT extension (AI22-0152-1)
++
++            elsif Is_Inline_Optional (U_Type) then
++               Expand_Optional_Put_Image (N);
++               return;
++
+             --  For elementary types, we call the routine in System.Put_Images
+             --  directly.
+ 
+diff --git a/gcc/ada/exp_put_image.adb b/gcc/ada/exp_put_image.adb
+index 2853ffad38..7fc5558bd5 100644
+--- a/gcc/ada/exp_put_image.adb
++++ b/gcc/ada/exp_put_image.adb
+@@ -37,6 +37,7 @@ with Namet;          use Namet;
+ with Nlists;         use Nlists;
+ with Nmake;          use Nmake;
+ with Opt;            use Opt;
++with Optional_Objects; use Optional_Objects;
+ with Output;         use Output;
+ with Rtsfind;        use Rtsfind;
+ with Sem_Aux;        use Sem_Aux;
+@@ -291,9 +292,13 @@ package body Exp_Put_Image is
+          begin
+             --  For a one-dimensional array of elementary type, use
+             --  RE_Simple_Array_Between. The same applies to the last
+-            --  dimension of a multidimensional array.
++            --  dimension of a multidimensional array. A scalar optional has
++            --  the image of its value or "NULL", so treat it in the same way
++            --  (GNAT extension, AI22-0152-1).
+ 
+-            if Is_Elementary_Type (Ctyp) and then Dim = Ndim then
++            if (Is_Elementary_Type (Ctyp) or else Is_Inline_Optional (Ctyp))
++              and then Dim = Ndim
++            then
+                Between_Proc := RE_Simple_Array_Between;
+             else
+                Between_Proc := RE_Array_Between;
+diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
+index 30f52690f9..245a839ab6 100644
+--- a/gcc/ada/optional_objects.adb
++++ b/gcc/ada/optional_objects.adb
+@@ -701,8 +701,9 @@ package body Optional_Objects is
+    function Has_Default_Optional_Part
+      (Typ  : Entity_Id;
+       Attr : Attribute_Id) return Boolean;
+-   --  True if Typ is an optional wrapper type, or a record or array type with
+-   --  a component for which Has_Default_Optional_Part holds, unless image or
++   --  True if Typ is an optional wrapper type (for a scalar optional, only if
++   --  Attr is a stream attribute), or a record or array type with a component
++   --  for which Has_Default_Optional_Part holds, unless image or
+    --  stream attribute Attr (whose implementation calls itself recursively
+    --  on the components) is specified for Typ.
+ 
+@@ -7622,6 +7623,43 @@ package body Optional_Objects is
+       return True;
+    end Expand_Optional_Membership;
+ 
++   -------------------------------
++   -- Expand_Optional_Put_Image --
++   -------------------------------
++
++   procedure Expand_Optional_Put_Image (N : Node_Id) is
++      Loc  : constant Source_Ptr := Sloc (N);
++      Sink : constant Node_Id    := First (Expressions (N));
++      Item : constant Node_Id    := Next (Sink);
++
++   begin
++      Remove_Side_Effects (Sink);
++      Capture_Optional_Operand (Item);
++
++      Rewrite (N,
++        Make_If_Statement (Loc,
++          Condition       => Make_Inline_Has (New_Copy_Tree (Item)),
++          Then_Statements => New_List (
++            Make_Attribute_Reference (Loc,
++              Prefix         =>
++                New_Occurrence_Of (Optional_Value_Type (Etype (Item)), Loc),
++              Attribute_Name => Name_Put_Image,
++              Expressions    => New_List (
++                New_Copy_Tree (Sink),
++                Make_Inline_Value
++                  (New_Copy_Tree (Item), Checked => False)))),
++          Else_Statements => New_List (
++            Make_Procedure_Call_Statement (Loc,
++              Name                   =>
++                New_Occurrence_Of (RTE (RE_Put_UTF_8), Loc),
++              Parameter_Associations => New_List (
++                Convert_To
++                  (Class_Wide_Type (RTE (RE_Root_Buffer_Type)),
++                   New_Copy_Tree (Sink)),
++                Make_String_Literal (Loc, "NULL"))))));
++      Analyze (N);
++   end Expand_Optional_Put_Image;
++
+    ------------------------------
+    -- Expand_Optional_Equality --
+    ------------------------------
+@@ -8030,6 +8068,12 @@ package body Optional_Objects is
+       if No (T) then
+          return False;
+ 
++      elsif Is_Inline_Optional (T) then
++         return Attr in Attribute_Input
++                      | Attribute_Output
++                      | Attribute_Read
++                      | Attribute_Write;
++
+       elsif Is_Optional_Type (T) then
+          return True;
+ 
+diff --git a/gcc/ada/optional_objects.ads b/gcc/ada/optional_objects.ads
+index 105149e7f5..b18729f795 100644
+--- a/gcc/ada/optional_objects.ads
++++ b/gcc/ada/optional_objects.ads
+@@ -436,9 +436,10 @@ package Optional_Objects is
+    --    Input and Output of a type that has an optional part (or of an
+    --    optional object), unless the attribute is specified for the type or
+    --    for the enclosing types of that part: the default implementation
+-   --    would show or stream the internal pointer. In an instance, no error
+-   --    is reported and the attribute raises Program_Error (see
+-   --    Unsupported_Optional_Attribute).
++   --    would show or stream the internal pointer. The images of scalar
++   --    optionals are supported (see Expand_Optional_Put_Image). In an
++   --    instance, no error is reported and the attribute raises Program_Error
++   --    (see Unsupported_Optional_Attribute).
+ 
+    --  Return True otherwise.
+ 
+@@ -718,6 +719,10 @@ package Optional_Objects is
+    --  Expand node N, an equality operator whose operands are of an optional
+    --  wrapper type, possibly with one null operand.
+ 
++   procedure Expand_Optional_Put_Image (N : Node_Id);
++   --  N is T'Put_Image (S, X), where T is a scalar optional subtype, null or
++   --  V. Expand it as V'Put_Image if X is not null, otherwise put "NULL".
++
+    function Exclude_Optional_Null (Ind : Node_Id) return Boolean;
+    --  Ind is the subtype mark or subtype indication of a construct with a null
+    --  exclusion, "not null S [constraint]". If S is null or V for a scalar
+-- 
+2.47.3
+

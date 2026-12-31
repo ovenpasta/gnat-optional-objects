@@ -1,0 +1,47 @@
+From a424055805fcb039f3f91a1f943246c0eda06e76 Mon Sep 17 00:00:00 2001
+From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
+Date: Sat, 26 Dec 2026 16:02:38 +0100
+Subject: [PATCH 064/102] Optional objects: reject derivation from an optional
+ type
+
+The derived type was a record with the same pointer, copied without a call to
+Adjust, so that two objects owned the same value and one of them could refer
+to freed memory. A generic formal derived type is still accepted, because it
+denotes the actual itself in an instance.
+---
+ gcc/ada/sem_ch3.adb | 19 +++++++++++++++++++
+ 1 file changed, 19 insertions(+)
+
+diff --git a/gcc/ada/sem_ch3.adb b/gcc/ada/sem_ch3.adb
+index 4873f15399..1dfe31ec74 100644
+--- a/gcc/ada/sem_ch3.adb
++++ b/gcc/ada/sem_ch3.adb
+@@ -17984,6 +17984,25 @@ package body Sem_Ch3 is
+          Error_Msg_N
+            ("\the values would not be checked against its scalar subtype",
+             Indic);
++
++      --  The derived type would be a record with the same pointer, copied
++      --  without a call to Adjust: two objects would own the same value. In
++      --  an instance, Parent_Type may be the actual of a formal type. But a
++      --  formal derived type is not a new type: it denotes its actual in the
++      --  instance, i.e. the optional type itself.
++
++      elsif Is_Optional_Wrapper (Parent_Type)
++        and then not Is_Generic_Type (T)
++      then
++         Error_Msg_NE
++           ("derivation from & is not yet supported", Indic, Parent_Type);
++         Error_Msg_N
++           ("\its objects would share the value of the optional object",
++            Indic);
++
++         --  Processed below as an illegal parent, to avoid cascaded errors
++
++         Parent_Type := Any_Type;
+       end if;
+ 
+       --  Ada 2005 (AI-251): In case of interface derivation check that the
+-- 
+2.47.3
+

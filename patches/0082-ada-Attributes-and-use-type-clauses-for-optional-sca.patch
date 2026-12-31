@@ -1,0 +1,868 @@
+From cf4dda8fdc09ee896d90d0c0af390c8c081a6b2b Mon Sep 17 00:00:00 2001
+From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
+Date: Sun, 27 Dec 2026 19:41:30 +0100
+Subject: [PATCH 082/102] ada: Attributes and use type clauses for optional
+ scalar types
+
+The attributes of the values of a scalar type can be used with a subtype
+that includes null; a null operand raises Constraint_Error.  'Image of
+null is "NULL", and 'Value accepts "null".
+
+"use type T" for a type declared with a null inclusion also makes the
+operators of the type of its values visible.
+
+Also do not take the name of a convention in the pragmas External and
+Convention_Identifier for a type, and reject the use of such a type within
+its own definition.
+---
+ gcc/ada/exp_attr.adb         |  18 +-
+ gcc/ada/optional_objects.adb | 476 ++++++++++++++++++++++++++++++++++-
+ gcc/ada/optional_objects.ads |  46 +++-
+ gcc/ada/sem_attr.adb         |  47 +++-
+ gcc/ada/sem_ch8.adb          |  22 +-
+ 5 files changed, 582 insertions(+), 27 deletions(-)
+
+diff --git a/gcc/ada/exp_attr.adb b/gcc/ada/exp_attr.adb
+index dfb9aa7095..0147ae75bd 100644
+--- a/gcc/ada/exp_attr.adb
++++ b/gcc/ada/exp_attr.adb
+@@ -2525,7 +2525,13 @@ package body Exp_Attr is
+       --  (see Optional_Objects.Check_Optional_Attribute), raise Program_Error
+       --  in instances.
+ 
+-      if Unsupported_Optional_Attribute (N) then
++      if Is_Optional_Image_Or_Value (N)
++        and then Id not in Attribute_Wide_Value | Attribute_Wide_Wide_Value
++      then
++         Expand_Optional_Image_Or_Value (N);
++         return;
++
++      elsif Unsupported_Optional_Attribute (N) then
+          if Is_Procedure_Attribute_Name (Attribute_Name (N)) then
+             Rewrite (N,
+               Make_Raise_Statement (Loc,
+@@ -8662,7 +8668,10 @@ package body Exp_Attr is
+                Make_Function_Call (Loc,
+                  Name =>
+                    New_Occurrence_Of
+-                     (RTE (if Is_User_Defined_Enumeration_Type (Typ)
++                     (RTE (if Is_User_Defined_Enumeration_Type
++                                (if Is_Optional_Image_Or_Value (N)
++                                 then Optional_Value_Type (Typ)
++                                 else Typ)
+                            then RE_Enum_Wide_String_To_String
+                            else RE_Wide_String_To_String), Loc),
+ 
+@@ -8696,7 +8705,10 @@ package body Exp_Attr is
+                Make_Function_Call (Loc,
+                  Name                   =>
+                    New_Occurrence_Of
+-                     (RTE (if Is_User_Defined_Enumeration_Type (Typ)
++                     (RTE (if Is_User_Defined_Enumeration_Type
++                                (if Is_Optional_Image_Or_Value (N)
++                                 then Optional_Value_Type (Typ)
++                                 else Typ)
+                            then RE_Enum_Wide_Wide_String_To_String
+                            else RE_Wide_Wide_String_To_String), Loc),
+ 
+diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
+index ae0b926d6c..c27cb31e28 100644
+--- a/gcc/ada/optional_objects.adb
++++ b/gcc/ada/optional_objects.adb
+@@ -119,6 +119,10 @@ package body Optional_Objects is
+    --       _v : Typ;
+    --    end record
+ 
++   function Is_Value_Attribute (Attr : Attribute_Id) return Boolean;
++   --  True if attribute Attr of a scalar subtype describes or operates on its
++   --  values, and not its objects
++
+    function Is_Inline_Candidate (Typ : Entity_Id) return Boolean;
+    --  True if null or Typ is represented by an inline wrapper, i.e. Typ is a
+    --  scalar type for every unit that can see it. A private type whose full
+@@ -979,6 +983,77 @@ package body Optional_Objects is
+       return Present (Pool) and then not Is_Safe_Run_Time_Entity (Pool);
+    end Allocator_May_Run_User_Code;
+ 
++   -----------------------------
++   -- Add_Optional_Use_Clause --
++   -----------------------------
++
++   procedure Add_Optional_Use_Clause (N : Node_Id) is
++      Mark : constant Node_Id    := Subtype_Mark (N);
++      T    : constant Entity_Id  := Entity (Mark);
++      Next_N   : Node_Id;
++      New_Mark : Node_Id;
++      Other    : Entity_Id;
++
++   begin
++      if not Null_Inclusions_Used
++        or else not Comes_From_Source (N)
++        or else not Is_Type (T)
++        or else Is_Generic_Actual_Type (T)
++      then
++         return;
++
++      --  The type of null or V is V for the user
++
++      elsif Is_Inline_Optional (T) then
++         Other := Base_Type (Optional_Value_Type (T));
++
++      --  not null T, for a type T declared with a null inclusion
++
++      else
++         Other := Declared_Optional_Type (T);
++      end if;
++
++      if No (Other) or else Other = Any_Type then
++         return;
++      end if;
++
++      --  The formals of a generic unit are matched one by one with those of
++      --  its instances.
++
++      if Nkind (Parent (N)) in N_Generic_Declaration
++        and then List_Containing (N) =
++                   Generic_Formal_Declarations (Parent (N))
++      then
++         if Present (Declared_Optional_Type (T)) then
++            Error_Msg_N
++              ("use type clause is not yet supported in a generic formal part "
++               & "for a type that includes null", Mark);
++         end if;
++
++         return;
++      end if;
++
++      --  N may be analyzed again, for example with the body of a package
++
++      Next_N := Next (N);
++
++      if Nkind (Next_N) = N_Use_Type_Clause
++        and then not Comes_From_Source (Next_N)
++        and then Is_Entity_Name (Subtype_Mark (Next_N))
++        and then Entity (Subtype_Mark (Next_N)) = Other
++      then
++         return;
++      end if;
++
++      New_Mark := New_Copy_Tree (Mark);
++      Set_Entity (New_Mark, Other);
++      Set_Etype  (New_Mark, Other);
++      Insert_After (N,
++        Make_Use_Type_Clause (Sloc (N),
++          Subtype_Mark => New_Mark,
++          All_Present  => All_Present (N)));
++   end Add_Optional_Use_Clause;
++
+    ----------------------------
+    -- Analyze_Move_Attribute --
+    ----------------------------
+@@ -3911,10 +3986,31 @@ package body Optional_Objects is
+          return True;
+       end if;
+ 
+-      --  A type declared with a null inclusion: most attributes are those of
+-      --  the type of its values.
++      --  The attributes of the values have been dealt with by Use_Optional_
++      --  Value_Prefix, unless the subtype has a predicate of its own, which
++      --  would be lost.
++
++      if Is_Optional_Image_Or_Value (N) then
++         return True;
+ 
+-      if Is_Entity_Name (Prefix (N))
++      elsif Is_Value_Attribute (Attr)
++        and then Is_Entity_Name (Prefix (N))
++        and then Present (Entity (Prefix (N)))
++        and then Is_Type (Entity (Prefix (N)))
++        and then Is_Inline_Optional (Entity (Prefix (N)))
++        and then Has_Predicates (Entity (Prefix (N)))
++        and then not In_Instance
++      then
++         Error_Msg_Name_1 := Attribute_Name (N);
++         Error_Msg_N
++           ("attribute % is not yet supported for an optional subtype with a "
++            & "predicate", N);
++         return False;
++
++      --  A type declared with a null inclusion: the other attributes, except
++      --  those that describe the objects
++
++      elsif Is_Entity_Name (Prefix (N))
+         and then Present (Entity (Prefix (N)))
+         and then Is_Type (Entity (Prefix (N)))
+         and then Is_Inline_Optional (Entity (Prefix (N)))
+@@ -6041,6 +6137,131 @@ package body Optional_Objects is
+       end if;
+    end Hoist_Allocator_Calls;
+ 
++   ------------------------------------
++   -- Expand_Optional_Image_Or_Value --
++   ------------------------------------
++
++   procedure Expand_Optional_Image_Or_Value (N : Node_Id) is
++      Loc  : constant Source_Ptr := Sloc (N);
++      Typ  : constant Entity_Id  := Etype (N);
++      V    : constant Entity_Id  :=
++        Optional_Value_Type (Entity (Prefix (N)));
++      Expr : constant Node_Id    := First (Expressions (N));
++
++      function Make_Value_Attribute (Arg : Node_Id) return Node_Id is
++        (Make_Attribute_Reference (Loc,
++           Prefix         => New_Occurrence_Of (V, Loc),
++           Attribute_Name => Attribute_Name (N),
++           Expressions    => New_List (Arg)));
++      --  Return V'Attr (Arg), Attr being the attribute of N
++
++      Idx : Entity_Id;
++      Str : Entity_Id;
++      Tmp : Entity_Id;
++
++   begin
++      --  Generate:
++
++      --    Tmp : constant T := X;
++      --    Str : constant String :=
++      --            (if Tmp._h then V'Image (Tmp._v) else "NULL");
++
++      --  and replace N with Str. N cannot be the if expression itself: in an
++      --  aggregate, the expansion of a conditional expression of type String
++      --  is delayed until that of the aggregate, but the component subtype is
++      --  checked before that, once N is resolved. This check would capture the
++      --  value of the unexpanded expression, whose actions would be lost (the
++      --  branches of a conditional expression from source are checked instead).
++
++      if Attribute_Name (N) /= Name_Value then
++         Tmp := Make_Temporary (Loc, 'R', Expr);
++         Insert_Action (N,
++           Make_Object_Declaration (Loc,
++             Defining_Identifier => Tmp,
++             Constant_Present    => True,
++             Object_Definition   =>
++               New_Occurrence_Of (Base_Type (Entity (Prefix (N))), Loc),
++             Expression          => Relocate_Node (Expr)));
++
++         Str := Make_Temporary (Loc, 'S');
++         Insert_Action (N,
++           Make_Object_Declaration (Loc,
++             Defining_Identifier => Str,
++             Constant_Present    => True,
++             Object_Definition   => New_Occurrence_Of (Typ, Loc),
++             Expression          =>
++               Make_If_Expression (Loc,
++                 Expressions => New_List (
++                   Make_Inline_Has (New_Occurrence_Of (Tmp, Loc)),
++                   Make_Value_Attribute
++                     (Make_Inline_Value
++                       (New_Occurrence_Of (Tmp, Loc), Checked => False)),
++                   Make_String_Literal (Loc, "NULL")))));
++
++         Rewrite (N, New_Occurrence_Of (Str, Loc));
++
++      --  The string is compared with "null" (ignoring the case, and leading
++      --  and trailing spaces) as with the image of the only literal of an
++      --  enumeration type (see Exp_Imgv.Expand_Valid_Value_Attribute).
++      --  Generate:
++
++      --    Idx : constant array (0 .. 1) of Integer_8 := (1, 5);
++
++      --    (if Valid_Value_Enumeration_8
++      --          ("NULL", Idx'Address, null, 0, False, Str)
++      --     then null
++      --     else V'(V'Value (Str)))
++
++      else
++         Remove_Side_Effects (Expr);
++         Idx := Make_Temporary (Loc, 'I');
++
++         Insert_Action (N,
++           Make_Object_Declaration (Loc,
++             Defining_Identifier => Idx,
++             Constant_Present    => True,
++             Object_Definition   =>
++               Make_Constrained_Array_Definition (Loc,
++                 Discrete_Subtype_Definitions => New_List (
++                   Make_Range (Loc,
++                     Low_Bound  => Make_Integer_Literal (Loc, 0),
++                     High_Bound => Make_Integer_Literal (Loc, 1))),
++                 Component_Definition         =>
++                   Make_Component_Definition (Loc,
++                     Subtype_Indication =>
++                       New_Occurrence_Of (Standard_Integer_8, Loc))),
++             Expression          =>
++               Make_Aggregate (Loc,
++                 Expressions => New_List (
++                   Make_Integer_Literal (Loc, 1),
++                   Make_Integer_Literal (Loc, 5)))));
++
++         Rewrite (N,
++           Make_If_Expression (Loc,
++             Expressions => New_List (
++               Make_Function_Call (Loc,
++                 Name                   =>
++                   New_Occurrence_Of
++                     (RTE (RE_Valid_Value_Enumeration_8), Loc),
++                 Parameter_Associations => New_List (
++                   Make_String_Literal (Loc, "NULL"),
++                   Make_Attribute_Reference (Loc,
++                     Prefix         => New_Occurrence_Of (Idx, Loc),
++                     Attribute_Name => Name_Address),
++                   Make_Null (Loc),
++                   Make_Integer_Literal (Loc, 0),
++                   New_Occurrence_Of (Standard_False, Loc),
++                   New_Copy_Tree (Expr))),
++               Make_Null (Loc),
++               Make_Qualified_Expression (Loc,
++                 Subtype_Mark => New_Occurrence_Of (V, Loc),
++                 Expression   =>
++                   Make_Value_Attribute (New_Copy_Tree (Expr))))));
++      end if;
++
++      Analyze_And_Resolve (N, Typ);
++   end Expand_Optional_Image_Or_Value;
++
+    -----------------------------------------
+    -- Finalize_Declare_Expression_Objects --
+    -----------------------------------------
+@@ -7825,6 +8046,21 @@ package body Optional_Objects is
+       end case;
+    end Has_No_Side_Effects;
+ 
++   --------------------------------
++   -- Has_Effective_Optional_Use --
++   --------------------------------
++
++   function Has_Effective_Optional_Use (N : Node_Id) return Boolean is
++      Next_N : constant Node_Id :=
++        (if Is_List_Member (N) then Next (N) else Empty);
++   begin
++      return Null_Inclusions_Used
++        and then Nkind (N) = N_Use_Type_Clause
++        and then Nkind (Next_N) = N_Use_Type_Clause
++        and then not Comes_From_Source (Next_N)
++        and then Is_Effective_Use_Clause (Next_N);
++   end Has_Effective_Optional_Use;
++
+    -----------------
+    -- Has_Actions --
+    -----------------
+@@ -9564,6 +9800,31 @@ package body Optional_Objects is
+       return Nkind (Expr) = N_Null;
+    end Is_Null_Actual;
+ 
++   --------------------------------
++   -- Is_Optional_Image_Or_Value --
++   --------------------------------
++
++   function Is_Optional_Image_Or_Value (N : Node_Id) return Boolean is
++      P : constant Node_Id := Prefix (N);
++
++   begin
++      return Null_Inclusions_Used
++        and then Get_Attribute_Id (Attribute_Name (N)) in
++                   Attribute_Image
++                 | Attribute_Value
++                 | Attribute_Wide_Image
++                 | Attribute_Wide_Value
++                 | Attribute_Wide_Wide_Image
++                 | Attribute_Wide_Wide_Value
++        and then Is_Entity_Name (P)
++        and then Present (Entity (P))
++        and then Is_Type (Entity (P))
++        and then Is_Inline_Optional (Entity (P))
++        and then Is_Scalar_Type (Optional_Value_Type (Entity (P)))
++        and then not Has_Predicates (Entity (P))
++        and then not Is_Generic_Actual_Type (Entity (P));
++   end Is_Optional_Image_Or_Value;
++
+    ------------------------------
+    -- Is_Optional_Primitive_Of --
+    ------------------------------
+@@ -9731,6 +9992,86 @@ package body Optional_Objects is
+         or else (Present (Val) and then Is_OK_Static_Expression (Val));
+    end Is_Static_Optional_Aggregate;
+ 
++   ------------------------
++   -- Is_Value_Attribute --
++   ------------------------
++
++   function Is_Value_Attribute (Attr : Attribute_Id) return Boolean is
++        (Attr in Attribute_Adjacent
++               | Attribute_Aft
++               | Attribute_Base
++               | Attribute_Ceiling
++               | Attribute_Compose
++               | Attribute_Copy_Sign
++               | Attribute_Delta
++               | Attribute_Denorm
++               | Attribute_Digits
++               | Attribute_Emax
++               | Attribute_Enum_Rep
++               | Attribute_Enum_Val
++               | Attribute_Epsilon
++               | Attribute_Exponent
++               | Attribute_First
++               | Attribute_First_Valid
++               | Attribute_Fixed_Value
++               | Attribute_Floor
++               | Attribute_Fore
++               | Attribute_Fraction
++               | Attribute_Image
++               | Attribute_Integer_Value
++               | Attribute_Large
++               | Attribute_Last
++               | Attribute_Last_Valid
++               | Attribute_Leading_Part
++               | Attribute_Machine
++               | Attribute_Machine_Emax
++               | Attribute_Machine_Emin
++               | Attribute_Machine_Mantissa
++               | Attribute_Machine_Overflows
++               | Attribute_Machine_Radix
++               | Attribute_Machine_Rounding
++               | Attribute_Machine_Rounds
++               | Attribute_Mantissa
++               | Attribute_Max
++               | Attribute_Min
++               | Attribute_Mod
++               | Attribute_Model
++               | Attribute_Model_Emin
++               | Attribute_Model_Epsilon
++               | Attribute_Model_Mantissa
++               | Attribute_Model_Small
++               | Attribute_Modulus
++               | Attribute_Pos
++               | Attribute_Pred
++               | Attribute_Range
++               | Attribute_Range_Length
++               | Attribute_Remainder
++               | Attribute_Round
++               | Attribute_Rounding
++               | Attribute_Safe_Emax
++               | Attribute_Safe_First
++               | Attribute_Safe_Large
++               | Attribute_Safe_Last
++               | Attribute_Safe_Small
++               | Attribute_Scale
++               | Attribute_Scaling
++               | Attribute_Signed_Zeros
++               | Attribute_Small
++               | Attribute_Small_Denominator
++               | Attribute_Small_Numerator
++               | Attribute_Succ
++               | Attribute_Truncation
++               | Attribute_Unbiased_Rounding
++               | Attribute_Val
++               | Attribute_Value
++               | Attribute_Wide_Image
++               | Attribute_Wide_Value
++               | Attribute_Wide_Wide_Image
++               | Attribute_Wide_Wide_Value
++               | Attribute_Wide_Wide_Width
++               | Attribute_Wide_Width
++               | Attribute_Width);
++
+    --------------------------
+    -- Is_Volatile_Optional --
+    --------------------------
+@@ -19868,10 +20209,40 @@ package body Optional_Objects is
+       Loc  : constant Source_Ptr := Sloc (T);
+       Prev : constant Entity_Id  := Current_Entity_In_Scope (T);
+ 
++      function Check_Name (Nod : Node_Id) return Traverse_Result;
++      --  Report an error if Nod is a use of the name of T
++
++      ----------------
++      -- Check_Name --
++      ----------------
++
++      function Check_Name (Nod : Node_Id) return Traverse_Result is
++      begin
++         if Nkind (Nod) = N_Identifier
++           and then Chars (Nod) = Chars (T)
++           and then not
++             (Nkind (Parent (Nod)) in N_Expanded_Name
++                                    | N_Parameter_Association
++                                    | N_Selected_Component
++               and then Selector_Name (Parent (Nod)) = Nod)
++         then
++            Error_Msg_NE
++              ("type& cannot be used before end of its declaration", Nod, T);
++         end if;
++
++         return OK;
++      end Check_Name;
++
++      procedure Check_Names is new Traverse_Proc (Check_Name);
++
++      --  Local variables
++
+       Asp    : Node_Id;
+       V_Decl : Node_Id;
+       V_Id   : Entity_Id;
+ 
++   --  Start of processing for Split_Optional_Type_Declaration
++
+    begin
+       --  Two cases in which the null inclusion is ignored after the error
+ 
+@@ -19919,6 +20290,14 @@ package body Optional_Objects is
+ 
+       Null_Inclusions_Used := True;
+ 
++      --  T is not declared yet when the definition is analyzed: another entity
++      --  with this name would be found. (There is no name in an enumeration
++      --  type definition, but its End_Label.)
++
++      if Nkind (Type_Definition (N)) /= N_Enumeration_Type_Definition then
++         Check_Names (Type_Definition (N));
++      end if;
++
+       V_Id :=
+         Make_Defining_Identifier (Loc, New_External_Name (Chars (T), "NV"));
+       V_Decl :=
+@@ -20009,8 +20388,8 @@ package body Optional_Objects is
+       begin
+          if Prag_Id not in Pragma_Component_Alignment
+                          | Pragma_Convention
+-                         | Pragma_Convention_Identifier
+                          | Pragma_Export
++                         | Pragma_External
+                          | Pragma_Import
+                          | Pragma_Interface
+                          | Pragma_Suppress
+@@ -20053,6 +20432,7 @@ package body Optional_Objects is
+                   | Pragma_Check
+                   | Pragma_Check_Name
+                   | Pragma_Check_Policy
++                  | Pragma_Convention_Identifier
+                   | Pragma_Debug_Policy
+                   | Pragma_Default_Scalar_Storage_Order
+                   | Pragma_Elaboration_Checks
+@@ -26461,6 +26841,94 @@ package body Optional_Objects is
+       return S;
+    end Wrapper_Scope;
+ 
++   -------------------------------
++   -- Use_Optional_Value_Prefix --
++   -------------------------------
++
++   function Use_Optional_Value_Prefix (N : Node_Id) return Boolean is
++      P    : constant Node_Id      := Prefix (N);
++      Attr : constant Attribute_Id := Get_Attribute_Id (Attribute_Name (N));
++      Par  : constant Node_Id      := Parent (N);
++      V    : Entity_Id;
++
++   begin
++      if not Null_Inclusions_Used
++        or else not Comes_From_Source (N)
++        or else not Is_Value_Attribute (Attr)
++        or else not Is_Entity_Name (P)
++        or else No (Entity (P))
++        or else not Is_Type (Entity (P))
++        or else not Is_Optional_Type (Entity (P))
++        or else Is_Generic_Actual_Type (Entity (P))
++        or else Has_Predicates (Entity (P))
++      then
++         return False;
++      end if;
++
++      V := Excluded_Null_Subtype (Entity (P));
++
++      if No (V) or else not Is_Scalar_Type (V) then
++         return False;
++      end if;
++
++      case Attr is
++
++         --  Whether T'Base includes null is an open question: only its values
++         --  are used in T'Base'First.
++
++         when Attribute_Base =>
++            if Nkind (Par) /= N_Attribute_Reference
++              or else Prefix (Par) /= N
++              or else not Is_Value_Attribute
++                            (Get_Attribute_Id (Attribute_Name (Par)))
++              or else Get_Attribute_Id (Attribute_Name (Par)) in
++                        Attribute_Base
++                      | Attribute_Image
++                      | Attribute_Value
++                      | Attribute_Wide_Image
++                      | Attribute_Wide_Value
++                      | Attribute_Wide_Wide_Image
++                      | Attribute_Wide_Wide_Value
++            then
++               return False;
++            end if;
++
++         --  The image of null is defined, but T'Image (3) is that of V, which
++         --  may be static.
++
++         when Attribute_Image
++            | Attribute_Wide_Image
++            | Attribute_Wide_Wide_Image
++         =>
++            if No (Expressions (N))
++              or else not Has_Compatible_Type (First (Expressions (N)), V)
++            then
++               return False;
++            end if;
++
++         --  The value may be null
++
++         when Attribute_Value
++            | Attribute_Wide_Value
++            | Attribute_Wide_Wide_Value
++         =>
++            return False;
++
++         when others =>
++            null;
++      end case;
++
++      --  A predicate given later to the subtype would be ignored
++
++      Append_New_Elmt (Entity (P), Bypassed_Subtypes);
++
++      --  As in Exclude_Optional_Null, the name does not change
++
++      Set_Entity (P, V);
++      Set_Etype  (P, V);
++      return True;
++   end Use_Optional_Value_Prefix;
++
+    ------------------------
+    -- Volatile_Copy_Back --
+    ------------------------
+diff --git a/gcc/ada/optional_objects.ads b/gcc/ada/optional_objects.ads
+index 641e47210f..91c1801ffb 100644
+--- a/gcc/ada/optional_objects.ads
++++ b/gcc/ada/optional_objects.ads
+@@ -115,9 +115,13 @@
+ --  Optional_Wrapper denotes T): "not null T" is TNV, and "null or (subtype of
+ --  TNV)" is a subtype of T, with all that is said above. The enumeration
+ --  literals belong to TNV. The user must never see TNV (see Errout), nor lose
+---  what is specified for T: aspects, representation clauses, pragmas, use type
+---  clauses and most attributes are rejected. Sem_Aux.Declared_Optional_Type
+---  returns T for a subtype of T or of TNV.
++--  what is specified for T: aspects, representation clauses, pragmas and some
++--  attributes are rejected. Sem_Aux.Declared_Optional_Type returns T for a
++--  subtype of T or of TNV.
++
++--  The attributes of a subtype null or V that concern its values, such as
++--  First or Succ, are those of V (Use_Optional_Value_Prefix), and a use type
++--  clause for it also applies to V (Add_Optional_Use_Clause).
+ 
+ --  Supported for now: scalar subtypes, nonlimited record and array types,
+ --  specific tagged types (not class-wide, interface or abstract types), and
+@@ -173,6 +177,15 @@ package Optional_Objects is
+    --  with the operators of all the optional types visible, whatever the use
+    --  clauses (see Sem_Ch4.Find_Optional_Equality)
+ 
++   procedure Add_Optional_Use_Clause (N : Node_Id);
++   --  Called by Sem_Ch8.Analyze_Use_Type for use type clause N, whose subtype
++   --  mark has been analyzed. For the user, "null or V" and V are subtypes of
++   --  the same type, and so are T and "not null T" if T is declared with a null
++   --  inclusion. If the mark denotes null or V, insert after N the same clause
++   --  for V, which the caller of Analyze_Use_Type then analyzes, and if it
++   --  denotes "not null T", the same clause for T. (The equality of null or V,
++   --  V being declared without a null inclusion, needs no use clause.)
++
+    function Analyze_Move_Attribute (N : Node_Id) return Boolean;
+    --  Called by Sem_Attr.Analyze_Attribute for N, a reference to attribute
+    --  Move (AI22-0164-3) without expressions, whose prefix has been
+@@ -679,6 +692,12 @@ package Optional_Objects is
+    --       Lhs := Tmp;                    --  standard protocol
+    --    end;                              --  Tmp is finalized
+ 
++   procedure Expand_Optional_Image_Or_Value (N : Node_Id);
++   --  Expand attribute reference N, for which Is_Optional_Image_Or_Value is
++   --  True, and which is not Wide_Value nor Wide_Wide_Value (which are first
++   --  expanded into Value by Exp_Attr). The image of null is "NULL", and null
++   --  is the value of the strings that match "null", ignoring the case.
++
+    procedure Expand_Optional_Equality (N : Node_Id);
+    --  Expand node N, an equality operator whose operands are of an optional
+    --  wrapper type, possibly with one null operand.
+@@ -708,6 +727,10 @@ package Optional_Objects is
+    --  the expansion (for example the regions of the interference check) may
+    --  have moved calls
+ 
++   function Has_Effective_Optional_Use (N : Node_Id) return Boolean;
++   --  True if the use clause that Add_Optional_Use_Clause has inserted after
++   --  use clause N is effective: N has an effect, although it is not marked
++
+    function Has_Inherited_Optional (Subp : Entity_Id) return Boolean;
+    --  True if Subp is inherited and its result or one of its formals is of the
+    --  optional wrapper of the derived type, or designates it (see Defer_
+@@ -843,6 +866,14 @@ package Optional_Objects is
+    --  True if the derivation of the subprograms of Derived_Type has been
+    --  deferred and has begun (see Defer_Derivation).
+ 
++   function Is_Optional_Image_Or_Value (N : Node_Id) return Boolean;
++   --  True if N is a reference to an image or value attribute (Image, Value and
++   --  their wide variants) whose prefix denotes an inline optional subtype,
++   --  without predicate of its own. The prefix is not replaced by the subtype
++   --  of the values (see Use_Optional_Value_Prefix), as null is a value too.
++   --  False for the actual of a generic formal type, whose image attributes
++   --  are not supported yet (see Unsupported_Optional_Attribute).
++
+    function Is_Optional_Primitive_Of
+      (T    : Entity_Id;
+       E    : Entity_Id;
+@@ -1471,4 +1502,13 @@ package Optional_Objects is
+    --  of the value (Checks.Insert_Valid_Check), whose copy back to the copy of
+    --  the object is made by Exp_Ch6.Expand_Actuals.
+ 
++   function Use_Optional_Value_Prefix (N : Node_Id) return Boolean;
++   --  Called by Sem_Attr.Analyze_Attribute for attribute reference N, whose
++   --  prefix and expressions have been analyzed. If the prefix denotes a scalar
++   --  optional subtype "null or V", and the attribute describes or operates on
++   --  the values of V (First, Succ, Pos..., also Base in T'Base'First), make
++   --  the prefix denote V and return True. N is then processed as V'Attr (X): a
++   --  null check applies to X, and N is static if V'Attr (X) is. Otherwise, or
++   --  if the subtype has a predicate of its own, return False.
++
+ end Optional_Objects;
+diff --git a/gcc/ada/sem_attr.adb b/gcc/ada/sem_attr.adb
+index 377e528f18..8b684f31e6 100644
+--- a/gcc/ada/sem_attr.adb
++++ b/gcc/ada/sem_attr.adb
+@@ -1599,7 +1599,14 @@ package body Sem_Attr is
+             end if;
+ 
+             Check_Image_Type (P_Type);
+-            Resolve (E1, P_Base_Type);
++
++            --  (P_Base_Type is not the type of P for an optional subtype)
++
++            Resolve
++              (E1,
++               (if Is_Optional_Image_Or_Value (N)
++                then Base_Type (Etype (P))
++                else P_Base_Type));
+             Validate_Non_Static_Attribute_Function_Call;
+          end if;
+ 
+@@ -3445,13 +3452,28 @@ package body Sem_Attr is
+          P := Original_Node (P_Old);
+       end if;
+ 
+-      --  GNAT extension (AI22-0152-1): attributes that are not supported for
+-      --  optional objects.
++      --  GNAT extension (AI22-0152-1): most attributes of an optional scalar
++      --  subtype are those of the subtype of its values.
++
++      if Use_Optional_Value_Prefix (N) then
++         P_Type      := Etype (P);
++         P_Base_Type := Base_Type (P_Type);
++      end if;
++
++      --  Attributes that are not supported for optional objects
+ 
+       if not Check_Optional_Attribute (N, P_Type) then
+          raise Bad_Attribute;
+       end if;
+ 
++      --  The image and value attributes, for which null is a value, keep their
++      --  prefix, but the rules for the type of the values apply.
++
++      if Is_Optional_Image_Or_Value (N) then
++         P_Type      := Optional_Value_Type (P_Type);
++         P_Base_Type := Base_Type (P_Type);
++      end if;
++
+       --  Remaining processing depends on attribute
+ 
+       case Attr_Id is
+@@ -4368,7 +4390,16 @@ package body Sem_Attr is
+                 Prefix         => Relocate_Node (Prefix (N)),
+                 Attribute_Name => Name_Val,
+                 Expressions    => New_List (Relocate_Node (E1))));
+-            Analyze_And_Resolve (N, P_Base_Type);
++
++            --  GNAT extension (AI22-0152-1): where an optional type is
++            --  expected, the value is converted when N is resolved by the
++            --  caller, which has no effect on a node resolved here.
++
++            if Optional_Objects_Used then
++               Analyze (N);
++            else
++               Analyze_And_Resolve (N, P_Base_Type);
++            end if;
+ 
+          --  Non-standard representation case (enumeration with holes)
+ 
+@@ -7914,7 +7945,13 @@ package body Sem_Attr is
+          --  expression may require enclosing type. Note that the type
+          --  returned by 'Value is the base type of the prefix type.
+ 
+-         Set_Etype (N, P_Base_Type);
++         --  For an optional subtype, the result may be null.
++
++         Set_Etype
++           (N,
++            (if Is_Optional_Image_Or_Value (N)
++             then Base_Type (Etype (P))
++             else P_Base_Type));
+          Validate_Non_Static_Attribute_Function_Call;
+ 
+          --  Check restriction No_Fixed_IO
+diff --git a/gcc/ada/sem_ch8.adb b/gcc/ada/sem_ch8.adb
+index 54e83d8b6e..febb39fe84 100644
+--- a/gcc/ada/sem_ch8.adb
++++ b/gcc/ada/sem_ch8.adb
+@@ -4584,6 +4584,10 @@ package body Sem_Ch8 is
+       end if;
+       E := Base_Type (Entity (Id));
+ 
++      --  GNAT extension (AI22-0152-1)
++
++      Add_Optional_Use_Clause (N);
++
+       --  There are many cases where a use_type_clause may be reanalyzed due to
+       --  manipulation of the scope stack so we much guard against those cases
+       --  here, otherwise, we must add the new use_type_clause to the previous
+@@ -10437,6 +10441,7 @@ package body Sem_Ch8 is
+             if Check_Unreferenced
+               and then Comes_From_Source (Curr)
+               and then not Is_Effective_Use_Clause (Curr)
++              and then not Has_Effective_Optional_Use (Curr)
+               and then not In_Instance
+               and then not In_Inlined_Body
+             then
+@@ -11152,18 +11157,6 @@ package body Sem_Ch8 is
+       if Ekind (T) = E_Incomplete_Type then
+          Error_Msg_N ("premature usage of incomplete type", Id);
+ 
+-      --  GNAT extension (AI22-0152-1): the operators of the hidden type of
+-      --  the values of T would remain invisible (they are those of a subtype
+-      --  "not null T", which is accepted).
+-
+-      elsif Is_Inline_Optional (T)
+-        and then Present (Declared_Optional_Type (T))
+-        and then not In_Instance
+-      then
+-         Error_Msg_N
+-           ("use type clause is not yet supported for a type that includes "
+-            & "null", Id);
+-
+       elsif In_Open_Scopes (Scope (T)) then
+          null;
+ 
+@@ -11269,6 +11262,11 @@ package body Sem_Ch8 is
+         and then not Spec_Reloaded_For_Body
+         and then not In_Instance
+         and then not In_Inlined_Body
++
++        --  Nor for a clause made by Add_Optional_Use_Clause
++
++        and then (Comes_From_Source (Parent (Id))
++                   or else not Optional_Objects_Used)
+       then
+          --  The type already has a use clause
+ 
+-- 
+2.47.3
+

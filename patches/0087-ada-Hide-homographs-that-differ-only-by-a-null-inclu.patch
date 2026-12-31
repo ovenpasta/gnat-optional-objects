@@ -1,0 +1,636 @@
+From 671f2e546db23254879adc94bf6ea6ff8a2a042f Mon Sep 17 00:00:00 2001
+From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
+Date: Mon, 28 Dec 2026 12:03:44 +0100
+Subject: [PATCH 087/102] ada: Hide homographs that differ only by a null
+ inclusion
+
+A subprogram, entry or enumeration literal now hides an outer or inherited
+one whose profile differs only by "null or": the outer one was called
+silently if the actuals matched its profile exactly.  If both are only
+use-visible, a call that both accept is ambiguous.
+
+Tagged types and declarations in the same region are treated as before.
+---
+ gcc/ada/optional_objects.adb |  16 ++-
+ gcc/ada/optional_objects.ads |   6 +-
+ gcc/ada/sem_ch3.adb          |   6 +
+ gcc/ada/sem_ch6.adb          |  41 +++++-
+ gcc/ada/sem_ch8.adb          |   9 ++
+ gcc/ada/sem_res.adb          |  23 ++++
+ gcc/ada/sem_type.adb         | 253 +++++++++++++++++++++++++++++------
+ gcc/ada/sem_type.ads         |  36 ++++-
+ 8 files changed, 334 insertions(+), 56 deletions(-)
+
+diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
+index c165ea6593..7733552947 100644
+--- a/gcc/ada/optional_objects.adb
++++ b/gcc/ada/optional_objects.adb
+@@ -50,6 +50,7 @@ with Rtsfind;        use Rtsfind;
+ with Sem;            use Sem;
+ with Sem_Aux;        use Sem_Aux;
+ with Sem_Cat;        use Sem_Cat;
++with Sem_Ch6;        use Sem_Ch6;
+ with Sem_Ch8;        use Sem_Ch8;
+ with Sem_Ch13;       use Sem_Ch13;
+ with Sem_Eval;       use Sem_Eval;
+@@ -18899,6 +18900,17 @@ package body Optional_Objects is
+    -------------------------------
+ 
+    function Same_Profile_Without_Null (E1, E2 : Entity_Id) return Boolean is
++      function Conform (T1, T2 : Entity_Id) return Boolean is
++        (T1 = T2
++          or else Same_Type_Without_Null (T1, T2)
++          or else (if Ekind (T1) = E_Anonymous_Access_Type
++                     and then Ekind (T2) = E_Anonymous_Access_Type
++                   then Same_Type_Without_Null
++                          (Designated_Type (T1), Designated_Type (T2))
++                   else Conforming_Types (T1, T2, Type_Conformant)));
++      --  T1 and T2 are the types of the results or of formals. The result of
++      --  a procedure or entry is Standard_Void_Type.
++
+       F1 : Entity_Id;
+       F2 : Entity_Id;
+ 
+@@ -18906,14 +18918,14 @@ package body Optional_Objects is
+       if Ekind (E1) = E_Operator then
+          return Operator_Matches_Spec (E1, E2, Ignore_Null => True);
+ 
+-      elsif not Same_Type_Without_Null (Etype (E1), Etype (E2)) then
++      elsif not Conform (Etype (E1), Etype (E2)) then
+          return False;
+       end if;
+ 
+       F1 := First_Formal (E1);
+       F2 := First_Formal (E2);
+       while Present (F1) and then Present (F2) loop
+-         if not Same_Type_Without_Null (Etype (F1), Etype (F2)) then
++         if not Conform (Etype (F1), Etype (F2)) then
+             return False;
+          end if;
+ 
+diff --git a/gcc/ada/optional_objects.ads b/gcc/ada/optional_objects.ads
+index 01e63d6b86..ce13bfc642 100644
+--- a/gcc/ada/optional_objects.ads
++++ b/gcc/ada/optional_objects.ads
+@@ -1087,8 +1087,10 @@ package Optional_Objects is
+    --  (an optional scalar type if Inline_Only is True)
+ 
+    function Same_Profile_Without_Null (E1, E2 : Entity_Id) return Boolean;
+-   --  E2 is a user-defined operator, E1 another one or a predefined operator.
+-   --  True if their profiles are type conformant apart from null inclusions.
++   --  E1 and E2 are subprograms, entries or enumeration literals (E1 may also
++   --  be a predefined operator). True if their profiles are type conformant
++   --  apart from null inclusions: T, not null T and null or T are subtypes of
++   --  the same type (RM 6.3.1(15)).
+ 
+    function Same_Type_Without_Null (T1, T2 : Entity_Id) return Boolean;
+    --  True if optional objects are used and T1 and T2 have the same base type
+diff --git a/gcc/ada/sem_ch3.adb b/gcc/ada/sem_ch3.adb
+index 781f890181..30ea4e8d22 100644
+--- a/gcc/ada/sem_ch3.adb
++++ b/gcc/ada/sem_ch3.adb
+@@ -17579,6 +17579,12 @@ package body Sem_Ch3 is
+             if Ekind (Subp) = E_Enumeration_Literal then
+                null;
+ 
++            --  GNAT extension (AI22-0152-1): likewise for an operation that
++            --  is overridden by one whose profile differs by null inclusions.
++
++            elsif Is_Overridden_Without_Null (Subp) then
++               null;
++
+             --  The actual is a direct descendant and the common primitive
+             --  operations appear in the same order.
+ 
+diff --git a/gcc/ada/sem_ch6.adb b/gcc/ada/sem_ch6.adb
+index c5583ffc22..8cf0eddb62 100644
+--- a/gcc/ada/sem_ch6.adb
++++ b/gcc/ada/sem_ch6.adb
+@@ -3518,9 +3518,10 @@ package body Sem_Ch6 is
+       procedure Verify_Overriding_Indicator is
+       begin
+          if Must_Override (Body_Spec) then
+-            if Nkind (Spec_Id) = N_Defining_Operator_Symbol
+-              and then Operator_Matches_Spec
+-                         (Spec_Id, Spec_Id, Ignore_Null => True)
++            if (Nkind (Spec_Id) = N_Defining_Operator_Symbol
++                 and then Operator_Matches_Spec
++                            (Spec_Id, Spec_Id, Ignore_Null => True))
++              or else Present (Inherited_Homograph (Spec_Id))
+             then
+                null;
+ 
+@@ -3551,7 +3552,9 @@ package body Sem_Ch6 is
+             end if;
+ 
+          elsif Must_Not_Override (Body_Spec) then
+-            if Present (Overridden_Operation (Spec_Id)) then
++            if Present (Overridden_Operation (Spec_Id))
++              or else Present (Inherited_Homograph (Spec_Id))
++            then
+                Error_Msg_NE
+                  ("subprogram& overrides inherited operation",
+                   Body_Spec, Spec_Id);
+@@ -6950,6 +6953,9 @@ package body Sem_Ch6 is
+             Style.Missing_Overriding (Decl, Subp);
+          end if;
+ 
++      --  GNAT extension (AI22-0152-1): the profile of the inherited operation
++      --  may differ by null inclusions.
++
+       --  If Subp is an operator, it may override a predefined operation, if
+       --  it is defined in the same scope as the type to which it applies.
+       --  In that case Overridden_Subp is empty because of our implicit
+@@ -6961,6 +6967,15 @@ package body Sem_Ch6 is
+       --  predefined signature, because we know already that there is no
+       --  explicit overridden operation.
+ 
++      elsif (Must_Override (Spec) or else Must_Not_Override (Spec))
++        and then Present (Inherited_Homograph (Subp))
++      then
++         if Must_Not_Override (Spec) then
++            Error_Msg_Sloc := Sloc (Inherited_Homograph (Subp));
++            Error_Msg_NE
++              ("subprogram & overrides inherited operation #", Spec, Subp);
++         end if;
++
+       elsif Chars (Subp) in Any_Operator_Name then
+          if Must_Not_Override (Spec) then
+ 
+@@ -13023,7 +13038,23 @@ package body Sem_Ch6 is
+          --  On exit, we know that S is a new entity
+ 
+          Enter_Overloaded_Entity (S);
+-         Check_For_Primitive_Subprogram (Is_Primitive_Subp);
++
++         --  GNAT extension (AI22-0152-1): S may still override an inherited
++         --  operation whose profile differs by null inclusions, which is then
++         --  hidden by Sem_Type. This makes it primitive in any declarative
++         --  part.
++
++         if Comes_From_Source (S)
++           and then No (Overridden_Subp)
++           and then Present (Inherited_Homograph (S))
++         then
++            Set_Overridden_Operation (S, Alias (Inherited_Homograph (S)));
++            Check_For_Primitive_Subprogram
++              (Is_Primitive_Subp, Is_Overriding => True);
++         else
++            Check_For_Primitive_Subprogram (Is_Primitive_Subp);
++         end if;
++
+          Check_Overriding_Indicator
+            (S, Overridden_Subp, Is_Primitive => Is_Primitive_Subp);
+ 
+diff --git a/gcc/ada/sem_ch8.adb b/gcc/ada/sem_ch8.adb
+index 9c885df776..98d77a0820 100644
+--- a/gcc/ada/sem_ch8.adb
++++ b/gcc/ada/sem_ch8.adb
+@@ -8215,6 +8215,15 @@ package body Sem_Ch8 is
+             Get_Next_Interp (Ind, It);
+          end loop;
+ 
++         --  GNAT extension (AI22-0152-1): homographs that differ by null
++
++         if Old_S /= Any_Id
++           and then No (Enclosing_Instance)
++           and then Optional_Ambiguous_Name (Nam, Old_S)
++         then
++            return Report_Overload;
++         end if;
++
+          Old_S := Checked (Old_S);
+          Set_Entity (Nam, Old_S);
+ 
+diff --git a/gcc/ada/sem_res.adb b/gcc/ada/sem_res.adb
+index 406bed67d9..a34579f242 100644
+--- a/gcc/ada/sem_res.adb
++++ b/gcc/ada/sem_res.adb
+@@ -3082,6 +3082,18 @@ package body Sem_Res is
+ 
+             Get_Next_Interp (I, It);
+          end loop Interp_Loop;
++
++         --  GNAT extension (AI22-0152-1): an enumeration literal and a
++         --  function without parameters, homographs that differ by null
++
++         if Found
++           and then Is_Entity_Name (N)
++           and then not In_Instance
++           and then Optional_Ambiguous_Name (N, Seen, Call => N)
++         then
++            Error_Msg_N ("ambiguous name, possible interpretations:", N);
++            List_Interps (N, N);
++         end if;
+       end if;
+ 
+       --  At this stage Found indicates whether or not an acceptable
+@@ -7078,6 +7090,17 @@ package body Sem_Res is
+       --  one being called or not.
+ 
+       if Is_Overloaded (Subp) then
++
++         --  GNAT extension (AI22-0152-1): homographs that differ by null
++
++         if not In_Instance
++           and then Optional_Ambiguous_Name (Subp, Nam, Call => N)
++         then
++            Error_Msg_N
++              ("ambiguous call, possible interpretations:", N);
++            List_Interps (Subp, N);
++         end if;
++
+          Normalize_Actuals (N, Nam, False, Norm_OK);
+          pragma Assert (Norm_OK);
+       end if;
+diff --git a/gcc/ada/sem_type.adb b/gcc/ada/sem_type.adb
+index 8f16cbd47f..ff08d4b1cd 100644
+--- a/gcc/ada/sem_type.adb
++++ b/gcc/ada/sem_type.adb
+@@ -208,12 +208,6 @@ package body Sem_Type is
+       --  not hidden by previous one, and remove previous one if hidden by
+       --  new one.
+ 
+-      function Is_Overridden_Without_Null (Op : Entity_Id) return Boolean;
+-      --  True if Op is an inherited operator, and a visible operator declared
+-      --  explicitly in the same scope has the same profile apart from the
+-      --  null inclusions. It overrides Op, but both are in the homonym chain,
+-      --  as their profiles are not type conformant.
+-
+       function Is_Universal_Operation (Op : Entity_Id) return Boolean;
+       --  True if the entity is a predefined operator and the operands have
+       --  a universal Interpretation.
+@@ -322,39 +316,6 @@ package body Sem_Type is
+          All_Interp.Append (No_Interp);
+       end Add_Entry;
+ 
+-      --------------------------------
+-      -- Is_Overridden_Without_Null --
+-      --------------------------------
+-
+-      function Is_Overridden_Without_Null (Op : Entity_Id) return Boolean is
+-         H : Entity_Id;
+-
+-      begin
+-         if Ekind (Op) /= E_Function
+-           or else Chars (Op) not in Any_Operator_Name
+-           or else not Is_Inherited_Operation (Op)
+-         then
+-            return False;
+-         end if;
+-
+-         H := Current_Entity (Op);
+-         while Present (H) loop
+-            if H /= Op
+-              and then Scope (H) = Scope (Op)
+-              and then Ekind (H) = E_Function
+-              and then (Is_Immediately_Visible (H) or else not Is_Hidden (H))
+-              and then not Is_Inherited_Operation (H)
+-              and then Same_Profile_Without_Null (H, Op)
+-            then
+-               return True;
+-            end if;
+-
+-            H := Homonym (H);
+-         end loop;
+-
+-         return False;
+-      end Is_Overridden_Without_Null;
+-
+       ----------------------------
+       -- Is_Universal_Operation --
+       ----------------------------
+@@ -479,7 +440,7 @@ package body Sem_Type is
+       elsif Is_RACW_Stub_Type_Operation (E) then
+          return;
+ 
+-      elsif Optional_Objects_Used and then Is_Overridden_Without_Null (E) then
++      elsif Is_Overridden_Without_Null (E) then
+          return;
+       end if;
+ 
+@@ -600,9 +561,16 @@ package body Sem_Type is
+    begin
+       return Type_Conformant (E1, E2)
+         or else (Optional_Objects_Used
+-                  and then Chars (E1) in Any_Operator_Name
+-                  and then Ekind (E1) = E_Function
+-                  and then Ekind (E2) = E_Function
++                  and then Ekind (E1) in E_Entry
++                                       | E_Enumeration_Literal
++                                       | E_Function
++                                       | E_Procedure
++                  and then Ekind (E2) in E_Entry
++                                       | E_Enumeration_Literal
++                                       | E_Function
++                                       | E_Procedure
++                  and then (Scope (E1) /= Scope (E2)
++                             or else Chars (E1) in Any_Operator_Name)
+                   and then Same_Profile_Without_Null (E1, E2));
+    end Are_Homographs;
+ 
+@@ -636,6 +604,11 @@ package body Sem_Type is
+       H            : Entity_Id;
+       First_Interp : Interp_Index;
+ 
++      function Hidden_In_Generic (Outer, Inner : Entity_Id) return Boolean;
++      --  Within an instance, Inner and Outer are homographs. True if their
++      --  profiles differ by null inclusions and Inner hides Outer in the
++      --  generic unit, i.e. no difference is due to a formal type.
++
+       function Within_Instance (E : Entity_Id) return Boolean;
+       --  Within an instance there can be spurious ambiguities between a local
+       --  entity and one declared outside of the instance. This can only happen
+@@ -643,6 +616,40 @@ package body Sem_Type is
+       --  one. For an overloadable entity, this predicate determines whether it
+       --  is a candidate within the instance, or must be ignored.
+ 
++      -----------------------
++      -- Hidden_In_Generic --
++      -----------------------
++
++      function Hidden_In_Generic (Outer, Inner : Entity_Id) return Boolean is
++         function Same_Status (T1, T2 : Entity_Id) return Boolean is
++           (Is_Generic_Actual_Type (Type_Without_Null (T1)) =
++              Is_Generic_Actual_Type (Type_Without_Null (T2)));
++
++         F1 : Entity_Id;
++         F2 : Entity_Id;
++
++      begin
++         if Scope (Outer) = Scope (Inner)
++           or else Type_Conformant (Outer, Inner)
++           or else not Same_Status (Etype (Outer), Etype (Inner))
++         then
++            return False;
++         end if;
++
++         F1 := First_Formal (Outer);
++         F2 := First_Formal (Inner);
++         while Present (F1) loop
++            if not Same_Status (Etype (F1), Etype (F2)) then
++               return False;
++            end if;
++
++            Next_Formal (F1);
++            Next_Formal (F2);
++         end loop;
++
++         return True;
++      end Hidden_In_Generic;
++
+       ---------------------
+       -- Within_Instance --
+       ---------------------
+@@ -737,6 +744,8 @@ package body Sem_Type is
+                      if Within_Instance (H)
+                        and then H /= Renamed_Entity (Ent)
+                        and then not Is_Inherited_Operation (H)
++                       and then not Hidden_In_Generic
++                                      (H, All_Interp.Table (J).Nam)
+                      then
+                         All_Interp.Table (All_Interp.Last) :=
+                           (H, Etype (H), Empty, Empty);
+@@ -2690,6 +2699,36 @@ package body Sem_Type is
+       Interp_Map.Reset;
+    end Init_Interp_Tables;
+ 
++   -------------------------
++   -- Inherited_Homograph --
++   -------------------------
++
++   function Inherited_Homograph (Subp : Entity_Id) return Entity_Id is
++      E : Entity_Id;
++
++   begin
++      if Optional_Objects_Used then
++         E := Current_Entity (Subp);
++         while Present (E) loop
++            if E /= Subp
++              and then Scope (E) = Scope (Subp)
++              and then Ekind (E) in E_Enumeration_Literal
++                                  | E_Function
++                                  | E_Procedure
++              and then Is_Inherited_Operation (E)
++              and then not Is_Dispatching_Operation (E)
++              and then Same_Profile_Without_Null (Subp, E)
++            then
++               return E;
++            end if;
++
++            E := Homonym (E);
++         end loop;
++      end if;
++
++      return Empty;
++   end Inherited_Homograph;
++
+    -----------------------------------
+    -- Interface_Present_In_Ancestor --
+    -----------------------------------
+@@ -3118,6 +3157,43 @@ package body Sem_Type is
+       return Implements_Interface (Typ, Iface, Exclude_Parents => True);
+    end Is_Progenitor;
+ 
++   --------------------------------
++   -- Is_Overridden_Without_Null --
++   --------------------------------
++
++   function Is_Overridden_Without_Null (E : Entity_Id) return Boolean is
++      H : Entity_Id;
++
++   begin
++      if not Optional_Objects_Used
++        or else Ekind (E) not in E_Enumeration_Literal
++                               | E_Function
++                               | E_Procedure
++        or else not Is_Inherited_Operation (E)
++        or else (Is_Dispatching_Operation (E)
++                  and then Chars (E) not in Any_Operator_Name)
++      then
++         return False;
++      end if;
++
++      H := Current_Entity (E);
++      while Present (H) loop
++         if H /= E
++           and then Scope (H) = Scope (E)
++           and then Ekind (H) in E_Function | E_Procedure
++           and then (Is_Immediately_Visible (H) or else not Is_Hidden (H))
++           and then not Is_Inherited_Operation (H)
++           and then Same_Profile_Without_Null (H, E)
++         then
++            return True;
++         end if;
++
++         H := Homonym (H);
++      end loop;
++
++      return False;
++   end Is_Overridden_Without_Null;
++
+    -------------------
+    -- Is_Subtype_Of --
+    -------------------
+@@ -3407,6 +3483,97 @@ package body Sem_Type is
+       end if;
+    end Operator_Matches_Spec;
+ 
++   -----------------------------
++   -- Optional_Ambiguous_Name --
++   -----------------------------
++
++   function Optional_Ambiguous_Name
++     (N    : Node_Id;
++      E    : Entity_Id;
++      Call : Node_Id := Empty) return Boolean
++   is
++      function Accepts_Call (Subp : Entity_Id) return Boolean;
++      --  True if Subp, a homograph of E, may be called by Call. This modifies
++      --  the chain of the named actuals.
++
++      ------------------
++      -- Accepts_Call --
++      ------------------
++
++      function Accepts_Call (Subp : Entity_Id) return Boolean is
++         Actual : Node_Id;
++         F      : Entity_Id;
++         OK     : Boolean;
++
++      begin
++         if Nkind (Call) not in N_Entry_Call_Statement | N_Subprogram_Call then
++            return Ekind (Subp) = E_Enumeration_Literal
++              or else Needs_No_Actuals (Subp);
++         end if;
++
++         Normalize_Actuals (Call, Subp, Report => False, Success => OK);
++
++         if not OK then
++            return False;
++         end if;
++
++         --  The types are those of E, but null is only acceptable for some
++         --  formals. An omitted actual has a default expression.
++
++         F      := First_Formal (Subp);
++         Actual := First_Actual (Call);
++         while Present (F) and then Present (Actual) loop
++            if Nkind (Parent (Actual)) /= N_Parameter_Association
++              or else Chars (Selector_Name (Parent (Actual))) = Chars (F)
++            then
++               if Nkind (Actual) = N_Null
++                 and then not Has_Compatible_Type (Actual, Etype (F))
++               then
++                  return False;
++               end if;
++
++               Next_Actual (Actual);
++            end if;
++
++            Next_Formal (F);
++         end loop;
++
++         return True;
++      end Accepts_Call;
++
++      --  Local variables
++
++      I  : Interp_Index;
++      It : Interp;
++
++   --  Start of processing for Optional_Ambiguous_Name
++
++   begin
++      if not Optional_Objects_Used
++        or else not Is_Overloaded (N)
++        or else not Is_Overloadable (E)
++      then
++         return False;
++      end if;
++
++      Get_First_Interp (N, I, It);
++      while Present (It.Nam) loop
++         if It.Nam /= E
++           and then Is_Overloadable (It.Nam)
++           and then Scope (It.Nam) /= Scope (E)
++           and then Are_Homographs (It.Nam, E)
++           and then not Type_Conformant (It.Nam, E)
++           and then (No (Call) or else Accepts_Call (It.Nam))
++         then
++            return True;
++         end if;
++
++         Get_Next_Interp (I, It);
++      end loop;
++
++      return False;
++   end Optional_Ambiguous_Name;
++
+    ----------------------------------
+    -- Optional_Entity_Matches_Spec --
+    ----------------------------------
+diff --git a/gcc/ada/sem_type.ads b/gcc/ada/sem_type.ads
+index 3bdd3ad921..c865706ce9 100644
+--- a/gcc/ada/sem_type.ads
++++ b/gcc/ada/sem_type.ads
+@@ -136,10 +136,12 @@ package Sem_Type is
+ 
+    function Are_Homographs (E1, E2 : Entity_Id) return Boolean;
+    --  True if the profiles of overloadable entities E1 and E2, which have the
+-   --  same name, are type conformant. The null inclusions are ignored in those
+-   --  of user-defined operators, so "+" for T and "+" for null or T are
+-   --  homographs. A predefined operator is not concerned: that of an array
+-   --  type stands for all its concatenations, not only for that of the arrays.
++   --  same name, are type conformant. The null inclusions are ignored, as T
++   --  and null or T are subtypes of the same type (RM 6.3.1(15), 8.3(8)). But
++   --  predefined operators are not concerned: that of an array type stands for
++   --  all its concatenations, not only for that of the arrays. Nor are named
++   --  subprograms of the same declarative region: such declarations should be
++   --  illegal, but are accepted, and calls are resolved by the exact types.
+ 
+    procedure Get_First_Interp
+      (N  : Node_Id;
+@@ -191,6 +193,20 @@ package Sem_Type is
+    --  renamed, New_S has an explicit signature. If Old_S is a subprogram, as
+    --  opposed to an operator, type and mode conformance are required.
+ 
++   function Optional_Ambiguous_Name
++     (N    : Node_Id;
++      E    : Entity_Id;
++      Call : Node_Id := Empty) return Boolean;
++   --  N is a name and E the interpretation chosen for it. True if N has some
++   --  other interpretation that is a homograph of E, from which it differs by
++   --  null inclusions: neither hides the other (both are use-visible), so the
++   --  name is ambiguous although only the profile of E matches. Two homographs
++   --  of the same declarative region are not concerned. If N is the name of a
++   --  call or is itself one without actuals, Call is this call, and the other
++   --  interpretation must be acceptable for it (the names of the formals and
++   --  the default expressions may differ). Not to be used in an
++   --  instance, where the ambiguity may be spurious (RM 8.3(26)).
++
+    function Optional_Entity_Matches_Spec
+      (Old_S : Entity_Id;
+       New_S : Entity_Id) return Boolean;
+@@ -200,6 +216,18 @@ package Sem_Type is
+    --  extension, AI22-0152-1). Old_S may hide the predefined operator then,
+    --  but is not an acceptable choice.
+ 
++   function Inherited_Homograph (Subp : Entity_Id) return Entity_Id;
++   --  Subp is declared explicitly. Return an operation inherited by a derived
++   --  type (untagged) in the same scope, whose profile differs from that of
++   --  Subp by null inclusions only: Subp overrides it. Return Empty if none.
++
++   function Is_Overridden_Without_Null (E : Entity_Id) return Boolean;
++   --  True if E is an inherited operation, and a visible subprogram declared
++   --  explicitly in the same scope has the same profile apart from the null
++   --  inclusions. It overrides E, but both are in the homonym chain, as their
++   --  profiles are not type conformant. For a tagged type, only operators are
++   --  concerned: the other operations keep their place in the dispatch table.
++
+    function Find_Unique_Type (L : Node_Id; R : Node_Id) return Entity_Id;
+    --  Used in type resolution for equality and comparison nodes. L and R are
+    --  the operands, whose type is known to be correct or Any_Type in case of
+-- 
+2.47.3
+

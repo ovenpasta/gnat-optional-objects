@@ -1,8 +1,8 @@
 From 17b4ae2bc4c2f39d7ea53c87094bf9eb754b1dd1 Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Sat, 5 Dec 2026 22:13:10 +0100
-Subject: [PATCH 34/58] Ada: optional objects, the verifier judges the lifetime
- of every reference
+Subject: [PATCH 034/102] Ada: optional objects, the verifier judges the
+ lifetime of every reference
 
 Review 8 finding 1: the verifier trusted elisions recorded by the expander
 (E5 "sequenced operand", copy-in, null check, fresh temporary, facts), and

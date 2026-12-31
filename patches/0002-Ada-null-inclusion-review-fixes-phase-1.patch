@@ -1,7 +1,7 @@
 From 6c993dccb987e8a5c2fc19de2787e06fbcf42360 Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Fri, 4 Dec 2026 12:00:37 +0100
-Subject: [PATCH 02/58] Ada: null inclusion review fixes (phase 1)
+Subject: [PATCH 002/102] Ada: null inclusion review fixes (phase 1)
 
 - P_Null_Inclusion: never return True when ACCESS or ARRAY follows, also
   after "null or not null", so Null_Inclusion_Present is never set on a

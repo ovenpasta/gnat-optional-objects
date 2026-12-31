@@ -1,0 +1,29 @@
+From 26f47ffe13adc581af20e7d9d7a2619b42f4d4c8 Mon Sep 17 00:00:00 2001
+From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
+Date: Sun, 27 Dec 2026 16:18:26 +0100
+Subject: [PATCH 080/102] ada: Restore an error message for renamings without
+ optional types
+
+The check of the null exclusion of a renamed function was skipped for
+scalar types, also in programs that do not use optional objects.
+---
+ gcc/ada/sem_ch8.adb | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/gcc/ada/sem_ch8.adb b/gcc/ada/sem_ch8.adb
+index cb7c3e4bd6..f61bfa7311 100644
+--- a/gcc/ada/sem_ch8.adb
++++ b/gcc/ada/sem_ch8.adb
+@@ -2235,7 +2235,8 @@ package body Sem_Ch8 is
+               --  GNAT extension (AI22-0152-1): not null S is a scalar subtype,
+               --  which excludes null, as that of the renamed subprogram.
+ 
+-              and then not Is_Scalar_Type (Etype (Renaming))
++              and then not (Optional_Objects_Used
++                             and then Is_Scalar_Type (Etype (Renaming)))
+               and then
+                 not (Has_Null_Exclusion (Parent (Renamed))
+                       or else (Can_Never_Be_Null (Etype (Renamed))
+-- 
+2.47.3
+

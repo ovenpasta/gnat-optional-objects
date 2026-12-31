@@ -1,0 +1,406 @@
+From bc249761ecd4b1474b32dc003978964fac2156e8 Mon Sep 17 00:00:00 2001
+From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
+Date: Mon, 28 Dec 2026 13:55:36 +0100
+Subject: [PATCH 090/102] ada: Aspects of scalar types declared with a null
+ inclusion
+
+Predicates, Predicate_Failure, Default_Value, Small, Machine_Radix and
+enumeration representation clauses of "type T is null or ..." apply to the
+type of the values.  Null satisfies every predicate, and Default_Value is
+only used for objects that exclude null.
+
+The other aspects and clauses are still rejected.
+---
+ gcc/ada/optional_objects.adb | 164 ++++++++++++++++++++++++++++++-----
+ gcc/ada/optional_objects.ads |  23 +++--
+ gcc/ada/sem_ch13.adb         |  35 ++++++--
+ gcc/ada/sem_util.adb         |  10 ++-
+ 4 files changed, 196 insertions(+), 36 deletions(-)
+
+diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
+index e7383b2a3d..34e84a4422 100644
+--- a/gcc/ada/optional_objects.adb
++++ b/gcc/ada/optional_objects.adb
+@@ -832,6 +832,13 @@ package body Optional_Objects is
+    --  scalar subtype) and satisfies the predicate of S. Copies of Ref are
+    --  used.
+ 
++   procedure Rename_Current_Instance (N : Node_Id; T, V : Entity_Id);
++   --  N is an aspect expression or a pragma, not analyzed, that concerns the
++   --  values of T, a type declared with a null inclusion in the current scope.
++   --  Replace the name of T, which denotes a value in a predicate, by that of
++   --  V, the type of the values. (Its entity is set, as V is not always made
++   --  visible again when the expression is analyzed at the freeze point.)
++
+    function Representation_Difference (W1, W2 : Entity_Id) return String;
+    --  W1 and W2 are the optional wrappers of a derived type and of one of its
+    --  ancestors, which are frozen. Return the null string if an object of one
+@@ -4933,7 +4940,8 @@ package body Optional_Objects is
+    ----------------------------------------
+ 
+    procedure Complete_Optional_Type_Declaration (T : Entity_Id) is
+-      V : Entity_Id;
++      Clause : Node_Id;
++      V      : Entity_Id;
+ 
+    begin
+       Set_Is_Inline_Optional (T);
+@@ -4941,8 +4949,23 @@ package body Optional_Objects is
+ 
+       --  Any_Type after an error in the type definition
+ 
+-      if V /= Any_Type then
+-         Set_Optional_Wrapper (V, T);
++      if V = Any_Type then
++         return;
++      end if;
++
++      Set_Optional_Wrapper (V, T);
++
++      --  The aspects of T that concern its values. The clauses made for them
++      --  are inserted after the declaration of V, before that of T.
++
++      if Present (Aspect_Specifications (Parent (V))) then
++         Analyze_Aspect_Specifications (Parent (V), V);
++
++         Clause := Next (Parent (V));
++         while Present (Clause) and then Clause /= Parent (T) loop
++            Analyze (Clause);
++            Next (Clause);
++         end loop;
+       end if;
+    end Complete_Optional_Type_Declaration;
+ 
+@@ -18935,6 +18958,56 @@ package body Optional_Objects is
+       return False;
+    end Replace_Optional_Target_Names;
+ 
++   -----------------------------
++   -- Rename_Current_Instance --
++   -----------------------------
++
++   procedure Rename_Current_Instance (N : Node_Id; T, V : Entity_Id) is
++
++      function Is_Name_Of
++        (Nod  : Node_Id;
++         Nam  : Name_Id;
++         Scop : Entity_Id) return Boolean
++      is
++        (if Nkind (Nod) = N_Selected_Component
++         then Chars (Selector_Name (Nod)) = Nam
++                and then Is_Name_Of (Prefix (Nod), Chars (Scop), Scope (Scop))
++         else Nkind (Nod) = N_Identifier and then Chars (Nod) = Nam);
++      --  True if Nod is the direct name, or an expanded name, of the entity
++      --  Nam declared in Scop. (The scope of T may not be set yet.)
++
++      function Rename (Nod : Node_Id) return Traverse_Result;
++      --  Replace Nod if it is a name of T
++
++      ------------
++      -- Rename --
++      ------------
++
++      function Rename (Nod : Node_Id) return Traverse_Result is
++         Par : constant Node_Id := Parent (Nod);
++
++      begin
++         if Is_Name_Of (Nod, Chars (T), Scope (V))
++           and then not
++             (Nkind (Par) in N_Parameter_Association | N_Selected_Component
++               and then Selector_Name (Par) = Nod)
++         then
++            Rewrite (Nod, New_Occurrence_Of (V, Sloc (Nod)));
++            Set_Comes_From_Source (Nod);
++            return Skip;
++         end if;
++
++         return OK;
++      end Rename;
++
++      procedure Rename_All is new Traverse_Proc (Rename);
++
++   --  Start of processing for Rename_Current_Instance
++
++   begin
++      Rename_All (N);
++   end Rename_Current_Instance;
++
+    -------------------------------
+    -- Representation_Difference --
+    -------------------------------
+@@ -20546,9 +20619,10 @@ package body Optional_Objects is
+ 
+       --  Local variables
+ 
+-      Asp    : Node_Id;
+-      V_Decl : Node_Id;
+-      V_Id   : Entity_Id;
++      Asp      : Node_Id;
++      Next_Asp : Node_Id;
++      V_Decl   : Node_Id;
++      V_Id     : Entity_Id;
+ 
+    --  Start of processing for Split_Optional_Type_Declaration
+ 
+@@ -20581,22 +20655,6 @@ package body Optional_Objects is
+          Set_Discriminant_Specifications (N, No_List);
+       end if;
+ 
+-      --  Some aspects apply to the values and others to the objects. On the
+-      --  wrong type of the two, they could be ignored without an error.
+-
+-      if Present (Aspect_Specifications (N)) then
+-         Asp := First (Aspect_Specifications (N));
+-         while Present (Asp) loop
+-            Error_Msg_Name_1 := Chars (Identifier (Asp));
+-            Error_Msg_N
+-              ("aspect % is not yet supported for a type that includes null",
+-               Asp);
+-            Next (Asp);
+-         end loop;
+-
+-         Set_Aspect_Specifications (N, No_List);
+-      end if;
+-
+       Null_Inclusions_Used := True;
+ 
+       --  T is not declared yet when the definition is analyzed: another entity
+@@ -20619,6 +20677,43 @@ package body Optional_Objects is
+       Set_Is_Internal (V_Id);
+ 
+       Set_Type_Definition (N, Make_Inline_Definition (V_Id, Loc));
++
++      --  Some aspects apply to the values: move them to V_Decl, to be analyzed
++      --  once T is declared (see Complete_Optional_Type_Declaration). The
++      --  others are, or could be, about the objects. On the wrong type of the
++      --  two, they could be ignored without an error.
++
++      if No (Aspect_Specifications (N)) then
++         return;
++      end if;
++
++      Asp := First (Aspect_Specifications (N));
++      while Present (Asp) loop
++         Next_Asp := Next (Asp);
++
++         if Get_Aspect_Id (Asp) in Aspect_Default_Value
++                                 | Aspect_Dynamic_Predicate
++                                 | Aspect_Machine_Radix
++                                 | Aspect_Predicate
++                                 | Aspect_Predicate_Failure
++                                 | Aspect_Small
++                                 | Aspect_Static_Predicate
++         then
++            Rename_Current_Instance (Expression (Asp), T, V_Id);
++
++         else
++            Error_Msg_Name_1 := Chars (Identifier (Asp));
++            Error_Msg_N
++              ("aspect % is not yet supported for a type that includes null",
++               Asp);
++            Remove (Asp);
++         end if;
++
++         Asp := Next_Asp;
++      end loop;
++
++      Set_Aspect_Specifications (V_Decl, Aspect_Specifications (N));
++      Set_Aspect_Specifications (N, No_List);
+    end Split_Optional_Type_Declaration;
+ 
+    ------------------------------------
+@@ -20662,6 +20757,9 @@ package body Optional_Objects is
+    ---------------------------------
+ 
+    function Unsupported_Optional_Clause (Nam : Node_Id) return Boolean is
++      Clause : constant Node_Id := Parent (Nam);
++      V      : Entity_Id;
++
+    begin
+       if Is_Entity_Name (Nam)
+         and then Present (Entity (Nam))
+@@ -20669,6 +20767,18 @@ package body Optional_Objects is
+         and then Is_Inline_Optional (Entity (Nam))
+         and then Present (Declared_Optional_Type (Entity (Nam)))
+       then
++         if Declared_Optional_Type (Entity (Nam)) = Entity (Nam)
++           and then
++             (Nkind (Clause) = N_Enumeration_Representation_Clause
++               or else (Nkind (Clause) = N_Attribute_Definition_Clause
++                         and then Chars (Clause) in Name_Machine_Radix
++                                                  | Name_Small))
++         then
++            V := Optional_Value_Type (Entity (Nam));
++            Rewrite (Nam, New_Occurrence_Of (V, Sloc (Nam)));
++            return V = Any_Type;
++         end if;
++
+          Error_Msg_N
+            ("representation clause is not yet supported for a type that "
+             & "includes null", Nam);
+@@ -20791,6 +20901,16 @@ package body Optional_Objects is
+               and then Is_Inline_Optional (E)
+               and then Declared_Optional_Type (E) = E
+             then
++               --  A predicate applies to the values, like the aspect
++
++               if Prag_Id in Pragma_Predicate | Pragma_Predicate_Failure
++                 and then Arg = First (Pragma_Argument_Associations (N))
++                 and then Optional_Value_Type (E) /= Any_Type
++               then
++                  Rename_Current_Instance (N, E, Optional_Value_Type (E));
++                  return False;
++               end if;
++
+                Error_Msg_Name_1 := Pragma_Name (N);
+                Error_Msg_N
+                  ("pragma % is not yet supported for a type that includes "
+diff --git a/gcc/ada/optional_objects.ads b/gcc/ada/optional_objects.ads
+index baef3c982b..6e314e4103 100644
+--- a/gcc/ada/optional_objects.ads
++++ b/gcc/ada/optional_objects.ads
+@@ -115,9 +115,12 @@
+ --  Optional_Wrapper denotes T): "not null T" is TNV, and "null or (subtype of
+ --  TNV)" is a subtype of T, with all that is said above. The enumeration
+ --  literals belong to TNV. The user must never see TNV (see Errout), nor lose
+---  what is specified for T: aspects, representation clauses, pragmas and some
+---  attributes are rejected. Sem_Aux.Declared_Optional_Type returns T for a
+---  subtype of T or of TNV.
++--  what is specified for T. The predicates, Default_Value (that of "not null
++--  T"), Small, Machine_Radix and the representation of the literals concern
++--  the values, and are given to TNV, whose name replaces that of T in these
++--  specifications. All other aspects, representation clauses and pragmas, and
++--  some attributes, are rejected. Sem_Aux.Declared_Optional_Type returns T for
++--  a subtype of T or of TNV.
+ 
+ --  The attributes of a subtype null or V that concern its values, such as
+ --  First or Succ, are those of V (Use_Optional_Value_Prefix), and a use type
+@@ -467,7 +470,8 @@ package Optional_Objects is
+    procedure Complete_Optional_Type_Declaration (T : Entity_Id);
+    --  Called by Sem_Ch3.Analyze_Full_Type_Declaration for a declaration made
+    --  by Split_Optional_Type_Declaration, once its type T is declared: record
+-   --  that T is the optional type of the type of its values.
++   --  that T is the optional type of the type of its values, and analyze the
++   --  aspects of the latter.
+ 
+    procedure Convert_Inherited_Optional_Actual
+      (Actual : Node_Id;
+@@ -1477,18 +1481,21 @@ package Optional_Objects is
+    --  "type T is null or <scalar type definition>" that is not analyzed yet.
+    --  Declare the type of the values before N, and make N the declaration of
+    --  a record type (see the beginning of this package). Report an error for
+-   --  what is not supported: aspects, and the completion of a private or
+-   --  incomplete type (the null inclusion is then ignored).
++   --  what is not supported: the aspects that do not concern the values, and
++   --  the completion of a private or incomplete type (the null inclusion is
++   --  then ignored).
+ 
+    function Unsupported_Optional_Clause (Nam : Node_Id) return Boolean;
+    --  Nam is the analyzed name of a representation clause. If it denotes a
+    --  type declared with a null inclusion, or a subtype of such a type, report
+-   --  an error and return True.
++   --  an error and return True. A clause that concerns the values of the type
++   --  is supported: replace Nam by the name of the type of the values.
+ 
+    function Unsupported_Optional_Pragma (N : Node_Id) return Boolean;
+    --  If an argument of pragma N is the name of a type declared with a null
+    --  inclusion in the current scope, report an error and return True, unless
+-   --  the pragma only concerns warnings or external tools.
++   --  the pragma only concerns warnings or external tools. A predicate of the
++   --  type is supported: it becomes that of the type of the values.
+ 
+    function Unsupported_Optional_Attribute (N : Node_Id) return Boolean;
+    --  True if attribute reference N, which has been analyzed, is one of the
+diff --git a/gcc/ada/sem_ch13.adb b/gcc/ada/sem_ch13.adb
+index 98d7885f7e..b83e622bf2 100644
+--- a/gcc/ada/sem_ch13.adb
++++ b/gcc/ada/sem_ch13.adb
+@@ -6676,11 +6676,16 @@ package body Sem_Ch13 is
+       end if;
+ 
+       Analyze (Nam);
++
++      --  GNAT extension (AI22-0152-1), may change the entity of Nam
++
++      if Unsupported_Optional_Clause (Nam) then
++         return;
++      end if;
++
+       Ent := Entity (Nam);
+ 
+-      if Rep_Item_Too_Early (Ent, N)
+-        or else Unsupported_Optional_Clause (Nam)
+-      then
++      if Rep_Item_Too_Early (Ent, N) then
+          return;
+       end if;
+ 
+@@ -8675,7 +8680,9 @@ package body Sem_Ch13 is
+       then
+          return;
+       else
+-         Enumtype := Underlying_Type (Enumtype);
++         --  The entity of Ident may have been changed by the last test
++
++         Enumtype := Underlying_Type (Entity (Ident));
+       end if;
+ 
+       if not Is_Enumeration_Type (Enumtype) then
+@@ -16822,7 +16829,13 @@ package body Sem_Ch13 is
+         --  renamed internal entity, but we still want to be able to set copies
+         --  of attribute values such as Size/Alignment.
+ 
+-        and then Comes_From_Source (T)
++        --  GNAT extension (AI22-0152-1): the hidden type of the values of T,
++        --  for "type T is null or range ..", stands for T here.
++
++        and then (Comes_From_Source (T)
++                   or else (Optional_Objects_Used
++                             and then Is_Type (T)
++                             and then Present (Declared_Optional_Type (T))))
+       then
+          --  A self-referential aspect is illegal if it forces freezing the
+          --  entity before the corresponding pragma has been analyzed.
+@@ -17029,6 +17042,18 @@ package body Sem_Ch13 is
+             if Chars (N) /= TName then
+                if Present (Current_Entity (N))
+                  and then Is_Type (Current_Entity (N))
++
++                 --  GNAT extension (AI22-0152-1): N may have the name of the
++                 --  optional type of T but another meaning, for example that
++                 --  of a selector. This type cannot be frozen before T, the
++                 --  type of its component.
++
++                 and then not
++                   (Optional_Objects_Used
++                     and then Is_First_Subtype (T)
++                     and then Present (Optional_Wrapper (T))
++                     and then Base_Type (Optional_Wrapper (T)) =
++                                Base_Type (Current_Entity (N)))
+                then
+                   Freeze_Before (Freeze_Node (T), Current_Entity (N));
+                end if;
+diff --git a/gcc/ada/sem_util.adb b/gcc/ada/sem_util.adb
+index a3001290af..1729925e80 100644
+--- a/gcc/ada/sem_util.adb
++++ b/gcc/ada/sem_util.adb
+@@ -17275,7 +17275,15 @@ package body Sem_Util is
+             if Nkind (P) in N_Full_Type_Declaration
+                           | N_Private_Type_Declaration
+                           | N_Subtype_Declaration
+-              and then Comes_From_Source (P)
++
++              --  GNAT extension (AI22-0152-1): the hidden type of the values
++              --  of T, for "type T is null or range ..", has the aspects of T.
++
++              and then (Comes_From_Source (P)
++                         or else (Optional_Objects_Used
++                                   and then Present
++                                     (Declared_Optional_Type
++                                        (Defining_Entity (P)))))
+ 
+               --  If the type has a previous incomplete declaration, the
+               --  reference in the type definition may have the incomplete
+-- 
+2.47.3
+

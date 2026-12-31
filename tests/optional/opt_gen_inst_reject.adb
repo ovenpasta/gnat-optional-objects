@@ -41,10 +41,10 @@ end Opt_Gen_Inst_Reject;
 --  EXPECT: opt_gen_inst_reject.adb:25:04: error: instantiation error at line 11
 --  EXPECT: opt_gen_inst_reject.adb:25:04: error: null inclusion is not yet supported for elementary types
 --  EXPECT: opt_gen_inst_reject.adb:26:04: error: null inclusion is not yet supported for class-wide types
---  EXPECT: opt_gen_inst_reject.adb:27:04: error: null inclusion of a constrained subtype is not yet supported
---  EXPECT: opt_gen_inst_reject.adb:28:04: error: null inclusion is not yet supported for a subtype other than a first subtype
+--  NOT-EXPECT: opt_gen_inst_reject.adb:27:
+--  NOT-EXPECT: opt_gen_inst_reject.adb:28:
 --  NOT-EXPECT: opt_gen_inst_reject.adb:32:
 --  NOT-EXPECT: opt_gen_inst_reject.adb:33:
 --  NOT-EXPECT: opt_gen_inst_reject.adb:34:
 --  NOT-EXPECT: opt_gen_inst_reject.adb:35:
---  ERRORS: 8
+--  ERRORS: 4

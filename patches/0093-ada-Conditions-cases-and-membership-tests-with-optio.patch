@@ -1,0 +1,1354 @@
+From e577b218257212f576b171707f643f5b83cbfe98 Mon Sep 17 00:00:00 2001
+From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
+Date: Tue, 29 Dec 2026 13:17:54 +0100
+Subject: [PATCH 093/102] ada: Conditions, cases and membership tests with
+ optional scalars
+
+A null condition, operand of a short-circuit form or case selector raises
+Constraint_Error.  A null value is in a subtype only if the subtype includes
+null; no predicate is evaluated for it.
+---
+ gcc/ada/exp_ch4.adb          |   8 +
+ gcc/ada/optional_objects.adb | 760 ++++++++++++++++++++++++-----------
+ gcc/ada/optional_objects.ads |  41 +-
+ gcc/ada/sem_ch4.adb          | 138 ++++---
+ gcc/ada/sem_ch5.adb          |   3 +-
+ gcc/ada/sem_res.adb          |  17 +
+ 6 files changed, 655 insertions(+), 312 deletions(-)
+
+diff --git a/gcc/ada/exp_ch4.adb b/gcc/ada/exp_ch4.adb
+index cb4a5ecd79..89d63fca03 100644
+--- a/gcc/ada/exp_ch4.adb
++++ b/gcc/ada/exp_ch4.adb
+@@ -6838,6 +6838,10 @@ package body Exp_Ch4 is
+    --  Start of processing for Expand_N_In
+ 
+    begin
++      if Optional_Objects_Used and then Expand_Optional_Membership (N) then
++         return;
++      end if;
++
+       --  If set membership case, expand with separate procedure
+ 
+       if Present (Alternatives (N)) then
+@@ -7886,6 +7890,10 @@ package body Exp_Ch4 is
+       Cfs : constant Boolean    := Comes_From_Source (N);
+ 
+    begin
++      if Optional_Objects_Used and then Expand_Optional_Membership (N) then
++         return;
++      end if;
++
+       Rewrite (N,
+         Make_Op_Not (Loc,
+           Right_Opnd =>
+diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
+index cd01aa64be..30f52690f9 100644
+--- a/gcc/ada/optional_objects.adb
++++ b/gcc/ada/optional_objects.adb
+@@ -50,6 +50,7 @@ with Rtsfind;        use Rtsfind;
+ with Sem;            use Sem;
+ with Sem_Aux;        use Sem_Aux;
+ with Sem_Cat;        use Sem_Cat;
++with Sem_Ch4;        use Sem_Ch4;
+ with Sem_Ch6;        use Sem_Ch6;
+ with Sem_Ch8;        use Sem_Ch8;
+ with Sem_Ch13;       use Sem_Ch13;
+@@ -58,6 +59,7 @@ with Sem_Mech;       use Sem_Mech;
+ with Sem_Res;        use Sem_Res;
+ with Sem_Type;       use Sem_Type;
+ with Sem_Util;       use Sem_Util;
++with Sem_Warn;       use Sem_Warn;
+ with Sinfo.Nodes;    use Sinfo.Nodes;
+ with Sinfo.Utils;    use Sinfo.Utils;
+ with Sinput;         use Sinput;
+@@ -213,16 +215,6 @@ package body Optional_Objects is
+    function Make_Inline_Has (Pref : Node_Id) return Node_Id;
+    --  Build Pref._h
+ 
+-   function Make_Inline_Subtype_Test
+-     (Pref    : Node_Id;
+-      S       : Entity_Id;
+-      Null_In : Boolean) return Node_Id;
+-   --  Build the test that the value of the scalar optional Pref belongs to
+-   --  the scalar subtype S (its range and its predicate): Pref._h and then
+-   --  Pref._v in S. The subtype of Pref is not relied upon, because its checks
+-   --  may have been suppressed or its predicate ignored. If Null_In, build
+-   --  not Pref._h or else Pref._v in S.
+-
+    function Make_Inline_Value
+      (Pref    : Node_Id;
+       Checked : Boolean := True) return Node_Id;
+@@ -4589,46 +4581,6 @@ package body Optional_Objects is
+       end if;
+    end Check_Optional_Renaming;
+ 
+-   ----------------------------------
+-   -- Check_Optional_Short_Circuit --
+-   ----------------------------------
+-
+-   function Check_Optional_Short_Circuit (N : Node_Id) return Boolean is
+-      function Is_Optional_Only (Op : Node_Id) return Boolean;
+-      --  True if operand Op is a scalar optional and cannot be a Boolean
+-
+-      ----------------------
+-      -- Is_Optional_Only --
+-      ----------------------
+-
+-      function Is_Optional_Only (Op : Node_Id) return Boolean is
+-      begin
+-         return Has_Optional_Interp (Op, Inline_Only => True)
+-           and then (not Is_Overloaded (Op)
+-                      or else not Has_Compatible_Type (Op, Standard_Boolean));
+-      end Is_Optional_Only;
+-
+-   --  Start of processing for Check_Optional_Short_Circuit
+-
+-   begin
+-      --  The forms built by the compiler (conjunction of predicates) are
+-      --  resolved as the conditions of the program
+-
+-      if Comes_From_Source (N)
+-        and then (Is_Optional_Only (Left_Opnd (N))
+-                   or else Is_Optional_Only (Right_Opnd (N)))
+-      then
+-         Error_Msg_N
+-           ((if Nkind (N) = N_And_Then
+-             then "short-circuit form ""and then"""
+-             else "short-circuit form ""or else""")
+-            & " is not yet supported for optional scalar objects", N);
+-         return True;
+-      end if;
+-
+-      return False;
+-   end Check_Optional_Short_Circuit;
+-
+    ----------------------------
+    -- Check_Out_Formal_Value --
+    ----------------------------
+@@ -7445,6 +7397,231 @@ package body Optional_Objects is
+       Analyze (N);
+    end Expand_Optional_Assignment;
+ 
++   --------------------------------
++   -- Expand_Optional_Membership --
++   --------------------------------
++
++   function Expand_Optional_Membership (N : Node_Id) return Boolean is
++      Loc : constant Source_Ptr := Sloc (N);
++      L   : constant Node_Id    := Left_Opnd (N);
++      Alt : Node_Id;
++      Res : Node_Id := Empty;
++
++      function Choice_Test (C : Node_Id) return Node_Id;
++      --  Build the test of L against choice C
++
++      function Is_Optional (E : Node_Id) return Boolean is
++        (Is_Inline_Optional (Etype (E)));
++      --  True if E is a scalar optional or the name of a subtype of one
++
++      function L_Test (Test : Node_Id) return Node_Id;
++      --  Build L._h and then Test, or Test if L is not optional
++
++      function L_Value return Node_Id is
++        (if Is_Optional (L)
++         then Make_Inline_Value (New_Copy_Tree (L), Checked => False)
++         else New_Copy_Tree (L));
++      --  Build a reference to the value of L, under a test that it is not null
++
++      -----------------
++      -- Choice_Test --
++      -----------------
++
++      function Choice_Test (C : Node_Id) return Node_Id is
++         Acts : constant List_Id := New_List;
++
++         function Capture (E : Node_Id) return Node_Id;
++         --  Return a copy of E, or if E has side effects a reference to a
++         --  constant initialized with it, whose declaration is added to Acts:
++         --  E is evaluated once, even if L is null.
++
++         -------------
++         -- Capture --
++         -------------
++
++         function Capture (E : Node_Id) return Node_Id is
++            Tmp : Entity_Id;
++
++         begin
++            if Side_Effect_Free (E) and then not Is_Volatile_Optional (E) then
++               return New_Copy_Tree (E);
++            end if;
++
++            Tmp := Make_Temporary (Loc, 'C');
++            Append_To (Acts,
++              Make_Object_Declaration (Loc,
++                Defining_Identifier => Tmp,
++                Constant_Present    => True,
++                Object_Definition   =>
++                  New_Occurrence_Of (Base_Type (Etype (E)), Loc),
++                Expression          => New_Copy_Tree (E)));
++            return New_Occurrence_Of (Tmp, Loc);
++         end Capture;
++
++         --  Local variables
++
++         Lo   : Node_Id;
++         Sub  : Entity_Id;
++         Test : Node_Id;
++         Val  : Node_Id;
++
++      --  Start of processing for Choice_Test
++
++      begin
++         if Nkind (C) = N_Null then
++            return
++              Make_Op_Not (Loc,
++                Right_Opnd => Make_Inline_Has (New_Copy_Tree (L)));
++
++         elsif Is_Entity_Name (C) and then Is_Type (Entity (C)) then
++            Sub := Entity (C);
++
++            if not Is_Optional (C) then
++               return L_Test (Make_In (Loc, L_Value, Relocate_Node (C)));
++            end if;
++
++            Test :=
++              Make_In (Loc,
++                Left_Opnd  => L_Value,
++                Right_Opnd =>
++                  New_Occurrence_Of (Optional_Value_Subtype (Sub), Loc));
++
++            if Is_Optional (L) then
++               Test :=
++                 Make_Or_Else (Loc,
++                   Left_Opnd  =>
++                     Make_Op_Not (Loc,
++                       Right_Opnd => Make_Inline_Has (New_Copy_Tree (L))),
++                   Right_Opnd => Test);
++            end if;
++
++            --  A predicate of Sub itself, and not of the subtype of its
++            --  values, applies to optional objects (as in Sub /= null).
++
++            if Has_Predicates (Sub) then
++               if No (Predicate_Function (Sub)) then
++                  Error_Msg_NE
++                    ("membership test of an optional object in subtype& is "
++                     & "not yet supported before the subtype is frozen",
++                     N, Sub);
++                  return Test;
++               end if;
++
++               Val := New_Copy_Tree (L);
++
++               if not Is_Optional (L) then
++                  Val :=
++                    Make_Type_Conversion (Loc,
++                      Subtype_Mark =>
++                        New_Occurrence_Of (Base_Type (Sub), Loc),
++                      Expression   => Val);
++               end if;
++
++               Test :=
++                 Make_And_Then (Loc,
++                   Left_Opnd  => Test,
++                   Right_Opnd => Make_Optional_Predicate_Test (Val, Sub));
++            end if;
++
++            return Test;
++
++         elsif Nkind (C) = N_Range then
++            Lo   := Capture (Low_Bound (C));
++            Test :=
++              L_Test
++                (Make_In (Loc,
++                   Left_Opnd  => L_Value,
++                   Right_Opnd =>
++                     Make_Range (Loc, Lo, Capture (High_Bound (C)))));
++
++         --  A membership test uses the predefined equality (RM 4.5.2(28.1/3))
++
++         elsif not Is_Optional (C) then
++            Test := L_Test (Make_Op_Eq (Loc, L_Value, Capture (C)));
++
++         elsif Is_Optional (L) then
++            Test :=
++              Make_Inline_Equality
++                (Base_Type (Etype (L)), New_Copy_Tree (L), Capture (C));
++
++         else
++            Val  := Capture (C);
++            Test :=
++              Make_And_Then (Loc,
++                Left_Opnd  => Make_Inline_Has (Val),
++                Right_Opnd =>
++                  Make_Op_Eq (Loc,
++                    Left_Opnd  => L_Value,
++                    Right_Opnd =>
++                      Make_Inline_Value
++                        (New_Copy_Tree (Val), Checked => False)));
++         end if;
++
++         if Is_Empty_List (Acts) then
++            return Test;
++         else
++            return
++              Make_Expression_With_Actions (Loc,
++                Actions    => Acts,
++                Expression => Test);
++         end if;
++      end Choice_Test;
++
++      ------------
++      -- L_Test --
++      ------------
++
++      function L_Test (Test : Node_Id) return Node_Id is
++        (if Is_Optional (L)
++         then Make_And_Then (Loc,
++                Left_Opnd  => Make_Inline_Has (New_Copy_Tree (L)),
++                Right_Opnd => Test)
++         else Test);
++
++   --  Start of processing for Expand_Optional_Membership
++
++   begin
++      if No (Etype (L)) or else Etype (L) = Any_Type then
++         return False;
++
++      elsif No (Alternatives (N)) then
++         if not Is_Optional (L) and then not Is_Optional (Right_Opnd (N)) then
++            return False;
++         end if;
++
++      elsif not Is_Optional (L) then
++         Alt := First (Alternatives (N));
++         while Present (Alt) and then not Is_Optional (Alt) loop
++            Next (Alt);
++         end loop;
++
++         if No (Alt) then
++            return False;
++         end if;
++      end if;
++
++      Capture_Optional_Operand (L);
++
++      if No (Alternatives (N)) then
++         Res := Choice_Test (Right_Opnd (N));
++
++      else
++         Alt := First (Alternatives (N));
++         while Present (Alt) loop
++            Evolve_Or_Else (Res, Choice_Test (Alt));
++            Next (Alt);
++         end loop;
++      end if;
++
++      if Nkind (N) = N_Not_In then
++         Res := Make_Op_Not (Loc, Right_Opnd => Res);
++      end if;
++
++      Rewrite (N, Res);
++      Analyze_And_Resolve (N, Standard_Boolean);
++      return True;
++   end Expand_Optional_Membership;
++
+    ------------------------------
+    -- Expand_Optional_Equality --
+    ------------------------------
+@@ -8046,6 +8223,37 @@ package body Optional_Objects is
+       return False;
+    end Has_Optional_Interp;
+ 
++   -------------------------------
++   -- Has_Other_Optional_Interp --
++   -------------------------------
++
++   function Has_Other_Optional_Interp
++     (N     : Node_Id;
++      Typ   : Entity_Id;
++      Found : Entity_Id) return Boolean
++   is
++      I  : Interp_Index;
++      It : Interp;
++
++   begin
++      if Optional_Objects_Used then
++         Get_First_Interp (N, I, It);
++         while Present (It.Typ) loop
++            if Is_Inline_Optional (It.Typ)
++              and then Optional_Types_Compatible (Typ, It.Typ)
++              and then Base_Type (Optional_Value_Type (It.Typ)) /=
++                         Base_Type (Found)
++            then
++               return True;
++            end if;
++
++            Get_Next_Interp (I, It);
++         end loop;
++      end if;
++
++      return False;
++   end Has_Other_Optional_Interp;
++
+    -------------------------
+    -- Has_No_Side_Effects --
+    -------------------------
+@@ -12304,36 +12512,6 @@ package body Optional_Objects is
+           Selector_Name => Make_Identifier (Sloc (Pref), Name_Find ("_h")));
+    end Make_Inline_Has;
+ 
+-   ------------------------------
+-   -- Make_Inline_Subtype_Test --
+-   ------------------------------
+-
+-   function Make_Inline_Subtype_Test
+-     (Pref    : Node_Id;
+-      S       : Entity_Id;
+-      Null_In : Boolean) return Node_Id
+-   is
+-      Loc  : constant Source_Ptr := Sloc (Pref);
+-      Has  : constant Node_Id    := Make_Inline_Has (New_Copy_Tree (Pref));
+-      Test : constant Node_Id    :=
+-        Make_In (Loc,
+-          Left_Opnd  => Make_Inline_Value (Pref, Checked => False),
+-          Right_Opnd => New_Occurrence_Of (S, Loc));
+-
+-   begin
+-      if Null_In then
+-         return
+-           Make_Or_Else (Loc,
+-             Left_Opnd  => Make_Op_Not (Loc, Right_Opnd => Has),
+-             Right_Opnd => Test);
+-      else
+-         return
+-           Make_And_Then (Loc,
+-             Left_Opnd  => Has,
+-             Right_Opnd => Test);
+-      end if;
+-   end Make_Inline_Subtype_Test;
+-
+    -----------------------
+    -- Make_Inline_Value --
+    -----------------------
+@@ -19420,9 +19598,21 @@ package body Optional_Objects is
+       if Nkind (N) in N_Case_Expression | N_If_Expression | N_Range
+         and then not Analyzed (N)
+       then
++         --  A condition or the selector of a case gives only a class of types
++
++         if Typ in Any_Boolean | Any_Discrete then
++            Source_Typ :=
++              (if Is_Overloaded (N)
++               then Optional_Interp (Typ, N)
++               else Etype (N));
++            Source_Sub := Base_Type (Optional_Value_Type (Source_Typ));
++         else
++            Source_Sub := Typ;
++         end if;
++
+          Set_Is_Overloaded (N, False);
+-         Set_Etype (N, Typ);
+-         Resolve (N, Typ);
++         Set_Etype (N, Source_Sub);
++         Resolve (N, Source_Sub);
+          return;
+       end if;
+ 
+@@ -19707,6 +19897,246 @@ package body Optional_Objects is
+       end if;
+    end Check_Static_Null_Operand;
+ 
++   ---------------------------------
++   -- Resolve_Optional_Membership --
++   ---------------------------------
++
++   function Resolve_Optional_Membership (N : Node_Id) return Boolean is
++      L : constant Node_Id := Left_Opnd (N);
++      R : constant Node_Id := Right_Opnd (N);
++
++      Alt : Node_Id;
++      Typ : Entity_Id := Empty;
++      --  The type of the test, without null
++
++      function Check_Node (E : Node_Id) return Traverse_Result is
++        (if Nkind (E) in N_Subexpr
++           and then Has_Optional_Interp (E, Inline_Only => True)
++         then Abandon
++         else OK);
++
++      function Check_Tree is new Traverse_Func (Check_Node);
++      --  Return Abandon if there is a scalar optional in a tree
++
++      function Is_Mark (E : Node_Id) return Boolean is
++        (Is_Entity_Name (E)
++          and then Present (Entity (E))
++          and then Is_Type (Entity (E)));
++
++      function Is_Match (T : Entity_Id) return Boolean is
++        (Covers (Typ, Operand_Type_Without_Null (T))
++          or else Covers (Operand_Type_Without_Null (T), Typ));
++      --  True if T is the type of the test, apart from a null inclusion
++
++      procedure Resolve_Choice (C : Node_Id);
++      --  Resolve choice C
++
++      procedure Resolve_Operand (E : Node_Id);
++      --  Resolve E, the left operand or a value, with its own type if it is
++      --  optional.
++
++      procedure Set_Test_Type (E : Node_Id);
++      --  Set Typ, if not done yet, according to operand E. The type of L has
++      --  been set by the analysis if it is overloaded.
++
++      procedure Wrap_Checks (E : Node_Id);
++      --  E is a value or a bound of a choice. In a list, the null checks of
++      --  its operands must come after the evaluation of L, and only if no
++      --  previous choice holds: provide a place for them, as for the operand
++      --  of a short circuit.
++
++      --------------------
++      -- Resolve_Choice --
++      --------------------
++
++      procedure Resolve_Choice (C : Node_Id) is
++      begin
++         if Nkind (C) = N_Null and then Is_Inline_Optional (Etype (L)) then
++            Set_Etype (C, Base_Type (Etype (L)));
++
++         elsif Nkind (C) = N_Range then
++            Wrap_Checks (Low_Bound (C));
++            Wrap_Checks (High_Bound (C));
++            Resolve (C, Typ);
++
++         elsif not Is_Mark (C) then
++            Resolve_Operand (C);
++
++         elsif Is_Match (Etype (C)) then
++            Freeze_Expression (C);
++
++         else
++            Error_Msg_N ("incompatible types", N);
++         end if;
++      end Resolve_Choice;
++
++      ---------------------
++      -- Resolve_Operand --
++      ---------------------
++
++      procedure Resolve_Operand (E : Node_Id) is
++         Found : Entity_Id := Empty;
++         I     : Interp_Index;
++         It    : Interp;
++
++      begin
++         if not Is_Overloaded (E) then
++            if Is_Match (Etype (E)) then
++               Found := Etype (E);
++            end if;
++
++         else
++            Get_First_Interp (E, I, It);
++            while Present (It.Typ) loop
++               if Is_Match (It.Typ) then
++                  if Present (Found)
++                    and then Base_Type (Found) /= Base_Type (It.Typ)
++                  then
++                     Ambiguous_Operands (N);
++                     return;
++                  end if;
++
++                  Found := It.Typ;
++               end if;
++
++               Get_Next_Interp (I, It);
++            end loop;
++         end if;
++
++         if No (Found) then
++            Error_Msg_N ("incompatible types", N);
++            return;
++         end if;
++
++         --  An interpretation of the left operand gives the type of a test
++         --  against literals.
++
++         if E = L and then not Is_Universal_Numeric_Type (Found) then
++            Typ := Base_Type (Operand_Type_Without_Null (Found));
++         end if;
++
++         --  This must come after the choice of the interpretation, since it
++         --  leaves only one type to E if it is overloaded.
++
++         if E /= L then
++            Wrap_Checks (E);
++         end if;
++
++         --  A universal value is not converted to the type of a subtype mark:
++         --  it may be out of its range (see Resolve_Membership_Op).
++
++         if Is_Inline_Optional (Found)
++           or else (Is_Universal_Numeric_Type (Found) and then Present (R))
++         then
++            Resolve (E, Base_Type (Found));
++         else
++            Resolve (E, Typ);
++         end if;
++
++         Check_Unset_Reference (E);
++      end Resolve_Operand;
++
++      -------------------
++      -- Set_Test_Type --
++      -------------------
++
++      procedure Set_Test_Type (E : Node_Id) is
++         T : constant Entity_Id := Operand_Type_Without_Null (Etype (E));
++
++      begin
++         if Nkind (E) /= N_Null
++           and then (E = L or else not Is_Overloaded (E))
++           and then (No (Typ) or else Is_Universal_Numeric_Type (Typ))
++         then
++            Typ := Base_Type (T);
++         end if;
++      end Set_Test_Type;
++
++      -----------------
++      -- Wrap_Checks --
++      -----------------
++
++      procedure Wrap_Checks (E : Node_Id) is
++         Expr : Node_Id;
++
++      begin
++         if Expander_Active
++           and then No (R)
++           and then Nkind (E) /= N_Expression_With_Actions
++           and then Check_Tree (E) = Abandon
++         then
++            Expr := Relocate_Node (E);
++            Save_Interps (E, Expr);
++            Rewrite (E,
++              Make_Expression_With_Actions (Sloc (E),
++                Actions    => New_List,
++                Expression => Expr));
++            Analyze (E);
++         end if;
++      end Wrap_Checks;
++
++   --  Start of processing for Resolve_Optional_Membership
++
++   begin
++      if Etype (L) = Any_Type then
++         return False;
++
++      elsif Present (R) then
++         if Etype (R) = Any_Type
++           or else not (Has_Optional_Interp (L, Inline_Only => True)
++                         or else (Is_Mark (R)
++                                   and then Is_Inline_Optional (Etype (R))))
++         then
++            return False;
++         end if;
++
++         --  The interpretation of L has been chosen for a range
++
++         if Is_Mark (R) then
++            Set_Test_Type (R);
++         else
++            Set_Test_Type (L);
++            Set_Test_Type (R);
++         end if;
++
++         Resolve_Operand (L);
++         Resolve_Choice (R);
++         return True;
++      end if;
++
++      if not Has_Optional_Interp (L, Inline_Only => True) then
++         Alt := First (Alternatives (N));
++         while Present (Alt) and then Check_Tree (Alt) /= Abandon loop
++            Next (Alt);
++         end loop;
++
++         if No (Alt) then
++            return False;
++         end if;
++      end if;
++
++      Set_Test_Type (L);
++      Alt := First (Alternatives (N));
++      while Present (Alt) loop
++         if Etype (Alt) = Any_Type then
++            return False;
++         end if;
++
++         Set_Test_Type (Alt);
++         Next (Alt);
++      end loop;
++
++      Resolve_Operand (L);
++
++      Alt := First (Alternatives (N));
++      while Present (Alt) loop
++         Resolve_Choice (Alt);
++         Next (Alt);
++      end loop;
++
++      return True;
++   end Resolve_Optional_Membership;
++
+    -------------------------------
+    -- Resolve_Optional_Operands --
+    -------------------------------
+@@ -20336,125 +20766,23 @@ package body Optional_Objects is
+       Loc : constant Source_Ptr := Sloc (N);
+       Des : Entity_Id;
+       Sub : Entity_Id;
+-      W   : Entity_Id;
+-
+-      procedure Rewrite_Test (S : Entity_Id; Null_In : Boolean);
+-      --  L is a scalar optional: rewrite N as the test that the value of L
+-      --  belongs to subtype S, or is null if Null_In.
+-
+-      ------------------
+-      -- Rewrite_Test --
+-      ------------------
+-
+-      procedure Rewrite_Test (S : Entity_Id; Null_In : Boolean) is
+-         Actions : List_Id := No_List;
+-         Pred    : Node_Id := Empty;
+-         Ref     : Node_Id;
+-         Test    : Node_Id;
+-         Tmp     : Entity_Id;
+-
+-      begin
+-         --  L is evaluated once. Generate:
+-         --    do Tmp : constant W := L; in <test of Tmp> end
+-
+-         if Side_Effect_Free (L) then
+-            Ref := New_Copy_Tree (L);
+-         else
+-            Tmp     := Make_Temporary (Loc, 'R', L);
+-            Actions := New_List (
+-              Make_Object_Declaration (Loc,
+-                Defining_Identifier => Tmp,
+-                Constant_Present    => True,
+-                Object_Definition   => New_Occurrence_Of (W, Loc),
+-                Expression          => Relocate_Node (L)));
+-            Ref     := New_Occurrence_Of (Tmp, Loc);
+-         end if;
+-
+-         if Null_In then
+-            Pred := Make_Optional_Predicate_Test (Ref, Sub);
+-         end if;
+-
+-         Test := Make_Inline_Subtype_Test (Ref, S, Null_In);
+-
+-         if Present (Pred) then
+-            Test :=
+-              Make_And_Then (Loc,
+-                Left_Opnd  => Test,
+-                Right_Opnd => Pred);
+-         end if;
+-
+-         if Nkind (N) = N_Not_In then
+-            Test := Make_Op_Not (Loc, Right_Opnd => Test);
+-         end if;
+-
+-         if Present (Actions) then
+-            Test :=
+-              Make_Expression_With_Actions (Loc,
+-                Actions    => Actions,
+-                Expression => Test);
+-         end if;
+-
+-         Rewrite (N, Test);
+-         Analyze (N);
+-      end Rewrite_Test;
+-
+-   --  Start of processing for Rewrite_Optional_Membership
+-
+    begin
+       if Is_Overloaded (L)
+         or else No (Etype (L))
+         or else not Is_Optional_Type (Base_Type (Etype (L)))
++        or else Is_Inline_Optional (Etype (L))
+       then
+          return False;
+       end if;
+ 
+-      W   := Base_Type (Etype (L));
+-      Des := Optional_Value_Type (W);
++      Des := Optional_Designated_Type (Etype (L));
+       Sub := Entity (R);
+ 
+-      --  X in null or S
+-
+-      if Is_Inline_Optional (W) and then Base_Type (Sub) = W then
+-
+-         --  The test calls the predicate function, which exists when Sub is
+-         --  frozen. In a preanalysis, wait for the analysis that follows.
+-
+-         if Has_Predicates (Sub) and then not Inside_A_Generic then
+-            Freeze_Expression (R);
+-
+-            if No (Predicate_Function (Sub)) then
+-               if Full_Analysis then
+-                  Error_Msg_NE
+-                    ("membership test of an optional object in subtype& is "
+-                     & "not yet supported before the subtype is frozen",
+-                     N, Sub);
+-               end if;
+-
+-               Set_Etype (N, Standard_Boolean);
+-               return True;
+-            end if;
+-         end if;
+-
+-         Rewrite_Test (Optional_Value_Subtype (Sub), Null_In => True);
+-         return True;
+-
+-      elsif Base_Type (Sub) /= Base_Type (Des) then
++      if Base_Type (Sub) /= Base_Type (Des) then
+          return False;
+ 
+-      --  A scalar subtype may add a constraint without being marked as
+-      --  constrained: only the type itself yet, or the subtype of L. In an
+-      --  instance, the test has been accepted in the template, where L may
+-      --  have had another subtype.
+-
+-      elsif (Is_Inline_Optional (W)
+-                  and then not In_Instance
+-                  and then Sub /= Des
+-                  and then Sub /= Base_Type (Des)
+-                  and then not Subtypes_Statically_Match
+-                                 (Sub, Optional_Value_Subtype (Etype (L))))
+-        or else (not Is_Inline_Optional (W) and then Has_Predicates (Sub))
+-        or else (not Is_Inline_Optional (W)
+-                  and then Sub /= Des
++      elsif Has_Predicates (Sub)
++        or else (Sub /= Des
+                   and then Sub /= Base_Type (Des)
+                   and then Is_Constrained (Sub)
+                   and then not Is_Constrained (Des))
+@@ -20466,11 +20794,6 @@ package body Optional_Objects is
+          return True;
+       end if;
+ 
+-      if Is_Inline_Optional (W) then
+-         Rewrite_Test (Sub, Null_In => False);
+-         return True;
+-      end if;
+-
+       if Nkind (N) = N_In then
+          Rewrite (N,
+            Make_Op_Ne (Loc,
+@@ -20499,7 +20822,6 @@ package body Optional_Objects is
+       Expr : Node_Id := Empty;
+       Has  : Boolean := False;
+       Test : Node_Id;
+-      W    : Entity_Id;
+ 
+       function Is_Designated_Mark (A : Node_Id) return Boolean is
+         (Is_Entity_Name (A)
+@@ -20513,12 +20835,12 @@ package body Optional_Objects is
+         or else Is_Overloaded (L)
+         or else No (Etype (L))
+         or else not Is_Optional_Type (Base_Type (Etype (L)))
++        or else Is_Inline_Optional (Etype (L))
+       then
+          return False;
+       end if;
+ 
+-      W   := Base_Type (Etype (L));
+-      Des := Optional_Value_Type (W);
++      Des := Optional_Designated_Type (Etype (L));
+ 
+       Alt := First (Alternatives (N));
+       while Present (Alt) loop
+@@ -20533,23 +20855,6 @@ package body Optional_Objects is
+          Next (Alt);
+       end loop;
+ 
+-      --  Only the choices null and the subtype for scalar optionals yet
+-
+-      if Is_Inline_Optional (W) then
+-         Alt := First (Alternatives (N));
+-         while Present (Alt) loop
+-            if Nkind (Alt) /= N_Null and then not Is_Designated_Mark (Alt) then
+-               Error_Msg_N
+-                 ("membership test of an optional scalar object in values is "
+-                  & "not yet supported", Alt);
+-               Set_Etype (N, Standard_Boolean);
+-               return True;
+-            end if;
+-
+-            Next (Alt);
+-         end loop;
+-      end if;
+-
+       if not Has then
+          return False;
+       end if;
+@@ -20568,17 +20873,8 @@ package body Optional_Objects is
+       Alt := First (Alternatives (N));
+       while Present (Alt) loop
+          if Is_Designated_Mark (Alt) then
+-            if (not Is_Inline_Optional (W)
+-                 and then Has_Predicates (Entity (Alt)))
+-              or else (Is_Inline_Optional (W)
+-                        and then not In_Instance
+-                        and then Entity (Alt) /= Des
+-                        and then Entity (Alt) /= Base_Type (Des)
+-                        and then not Subtypes_Statically_Match
+-                                       (Entity (Alt),
+-                                        Optional_Value_Subtype (Etype (L))))
+-              or else (not Is_Inline_Optional (W)
+-                        and then Entity (Alt) /= Des
++            if Has_Predicates (Entity (Alt))
++              or else (Entity (Alt) /= Des
+                         and then Entity (Alt) /= Base_Type (Des)
+                         and then Is_Constrained (Entity (Alt))
+                         and then not Is_Constrained (Des))
+@@ -20590,16 +20886,10 @@ package body Optional_Objects is
+                return True;
+             end if;
+ 
+-            if Is_Inline_Optional (W) then
+-               Test :=
+-                 Make_Inline_Subtype_Test
+-                   (New_Copy_Tree (L), Entity (Alt), Null_In => False);
+-            else
+-               Test :=
+-                 Make_Op_Ne (Loc,
+-                   Left_Opnd  => New_Copy_Tree (L),
+-                   Right_Opnd => Make_Null (Loc));
+-            end if;
++            Test :=
++              Make_Op_Ne (Loc,
++                Left_Opnd  => New_Copy_Tree (L),
++                Right_Opnd => Make_Null (Loc));
+ 
+          elsif Nkind (Alt) = N_Null then
+             Test :=
+diff --git a/gcc/ada/optional_objects.ads b/gcc/ada/optional_objects.ads
+index 5c0f513b2a..105149e7f5 100644
+--- a/gcc/ada/optional_objects.ads
++++ b/gcc/ada/optional_objects.ads
+@@ -412,11 +412,6 @@ package Optional_Objects is
+    --  such a part. Renaming the optional object itself, or an optional
+    --  component of an object that is not optional, is allowed.
+ 
+-   function Check_Optional_Short_Circuit (N : Node_Id) return Boolean;
+-   --  Called by Sem_Ch4.Analyze_Short_Circuit, the operands being analyzed.
+-   --  If one of them is a scalar optional (not supported yet), report an
+-   --  error and return True.
+-
+    procedure Check_Optional_Conformance (Designator : Entity_Id);
+    --  Called when no declaration has been found for the body of subprogram
+    --  Designator. If a declaration of the same scope without completion
+@@ -630,6 +625,14 @@ package Optional_Objects is
+    --  Expand assignment statement N, "X := null" where X is of an inline
+    --  wrapper type, as X._h := False.
+ 
++   function Expand_Optional_Membership (N : Node_Id) return Boolean;
++   --  N is a resolved membership test. If it involves a scalar optional (see
++   --  Resolve_Optional_Membership), expand it and return True. The tested
++   --  value X is evaluated once, then the choices in order, as long as none of
++   --  them holds (RM 4.5.2(27.1/4)). A null X belongs to the choice null, to
++   --  the optional choices that are null and to the subtypes that include
++   --  null, whose predicate is not evaluated (AI22-0152-1, 4.5.2(28)).
++
+    procedure Expand_Move_Attribute (N : Node_Id);
+    --  Expand N, a reference X'Move to attribute Move whose prefix X is of an
+    --  optional wrapper type W (see Analyze_Move_Attribute), as a call to the
+@@ -1118,6 +1121,14 @@ package Optional_Objects is
+    --  True if N, which may be Empty, has an interpretation of an optional type
+    --  (an optional scalar type if Inline_Only is True)
+ 
++   function Has_Other_Optional_Interp
++     (N     : Node_Id;
++      Typ   : Entity_Id;
++      Found : Entity_Id) return Boolean;
++   --  N is overloaded, its context accepts the types covered by Typ and its
++   --  interpretation of type Found has been chosen. True if N may also be a
++   --  scalar optional whose values are of another acceptable type.
++
+    function Same_Profile_Without_Null (E1, E2 : Entity_Id) return Boolean;
+    --  E1 and E2 are subprograms, entries or enumeration literals (E1 may also
+    --  be a predefined operator). True if their profiles are type conformant
+@@ -1428,6 +1439,12 @@ package Optional_Objects is
+    --  but the check at run time, in an instance and where N may be not
+    --  evaluated, such as (if C = null then 0 else C + 1).
+ 
++   function Resolve_Optional_Membership (N : Node_Id) return Boolean;
++   --  N is an analyzed membership test. If its left operand or a choice (value
++   --  or subtype mark) is a scalar optional, or if one of several choices has
++   --  such an operand, resolve the operands and return True: an optional one
++   --  is resolved with its own type, the others with the type of its values.
++
+    procedure Resolve_Optional_Operands (N : Node_Id);
+    --  N is a predefined operator other than "=" and "/=" that is about to be
+    --  resolved: replace the operands that are scalar optionals by their value
+@@ -1487,7 +1504,7 @@ package Optional_Objects is
+    function Rewrite_Optional_Membership (N : Node_Id) return Boolean;
+    --  N is a membership test whose left operand has been analyzed and whose
+    --  right operand is a subtype mark. If the left operand is of an optional
+-   --  wrapper type and the subtype mark denotes the designated type (or a
++   --  type that is not scalar and the mark denotes the designated type (or a
+    --  subtype of it without constraint or predicate), rewrite N as L /= null
+    --  (L = null for not in), analyze it and return True: the subtype
+    --  excludes null and every value of the designated type satisfies it (AI22-
+@@ -1496,12 +1513,12 @@ package Optional_Objects is
+ 
+    function Rewrite_Optional_Set_Membership (N : Node_Id) return Boolean;
+    --  N is a membership test with several choices whose left operand has
+-   --  been analyzed. If the left operand is of an optional wrapper type and
+-   --  a choice is a subtype mark that denotes its designated type (as for
+-   --  Rewrite_Optional_Membership), rewrite N as the disjunction of the
+-   --  tests of its choices (L /= null for such a subtype mark, L = null for
+-   --  null, L = C for another choice C), negated for not in, analyze it and
+-   --  return True. Otherwise return False.
++   --  been analyzed. If the left operand is of an optional type that is not
++   --  scalar and a choice is a subtype mark that denotes its designated type
++   --  (as for Rewrite_Optional_Membership), rewrite N as the disjunction of
++   --  the tests of its choices (L /= null for such a subtype mark, L = null
++   --  for null, L = C for another choice C), negated for not in, analyze it
++   --  and return True. Otherwise return False.
+ 
+    function Source_May_Be_Owned (N : Node_Id) return Boolean;
+    --  N is an assignment statement whose target is of a type with optional
+diff --git a/gcc/ada/sem_ch4.adb b/gcc/ada/sem_ch4.adb
+index db3df694ce..bd8280f040 100644
+--- a/gcc/ada/sem_ch4.adb
++++ b/gcc/ada/sem_ch4.adb
+@@ -235,14 +235,15 @@ package body Sem_Ch4 is
+    --  True if Opnd has not the type of Formal, a formal of user-defined
+    --  operator Op_Id, but can be converted to it, to or from an optional type
+ 
+-   function Is_Index_Value (Exp : Node_Id; Typ : Entity_Id) return Boolean
++   function Is_Operand_Value (Exp : Node_Id; Typ : Entity_Id) return Boolean
+    is (Has_Compatible_Type (Exp, Typ)
+         or else (Optional_Objects_Used
+                   and then Has_Optional_Interp (Exp, Inline_Only => True)
+                   and then Optional_Conversion_OK
+                              (Typ, Exp, Overloaded_Val => True)));
+-   --  True if Exp may be an index of type Typ: the value of a scalar optional
+-   --  is converted to the index type.
++   --  True if Exp may be an index of type Typ, or an operand of a short
++   --  circuit or a choice of a membership test of this type: the value of a
++   --  scalar optional is converted to it.
+ 
+    procedure Set_Optional_Operator_Type (N : Node_Id);
+    --  N is an operator or a call of one. Remove the predefined operators that
+@@ -1863,35 +1864,8 @@ package body Sem_Ch4 is
+    --  Start of processing for Analyze_Case_Expression
+ 
+    begin
+-      --  GNAT extension (AI22-0152-1): case on an optional object is not
+-      --  supported yet. A scalar optional would otherwise be converted to
+-      --  its value by the resolution below (the other ones are rejected by
+-      --  it as not discrete).
+-
+-      if Optional_Objects_Used then
+-         Analyze (Expr);
+-
+-         if not Is_Overloaded (Expr)
+-           and then Present (Etype (Expr))
+-           and then Is_Inline_Optional (Etype (Expr))
+-         then
+-            Error_Msg_N
+-              ("case on an optional object is not yet supported", Expr);
+-            Set_Etype (N, Any_Type);
+-            return;
+-         end if;
+-      end if;
+-
+       Analyze_And_Resolve (Expr, Any_Discrete);
+ 
+-      --  An overloaded selector converted to the value of a scalar optional
+-
+-      if Optional_Objects_Used and then Is_Inline_Value (Expr) then
+-         Error_Msg_N ("case on an optional object is not yet supported", Expr);
+-         Set_Etype (N, Any_Type);
+-         return;
+-      end if;
+-
+       Check_Unset_Reference (Expr);
+       Exp_Type := Etype (Expr);
+       Exp_Btype := Base_Type (Exp_Type);
+@@ -3030,7 +3004,7 @@ package body Sem_Ch4 is
+                Analyze (Exp);
+                Set_Etype (N, Any_Type);
+ 
+-               if not Is_Index_Value (Exp, Entry_Index_Type (Pent)) then
++               if not Is_Operand_Value (Exp, Entry_Index_Type (Pent)) then
+                   Error_Msg_N ("invalid index type in entry name", N);
+ 
+                elsif Present (Next (Exp)) then
+@@ -3092,7 +3066,7 @@ package body Sem_Ch4 is
+ 
+             Index := First_Index (Array_Type);
+             while Present (Index) and then Present (Exp) loop
+-               if not Is_Index_Value (Exp, Etype (Index)) then
++               if not Is_Operand_Value (Exp, Etype (Index)) then
+                   Wrong_Type (Exp, Etype (Index));
+                   Set_Etype (N, Any_Type);
+                   return;
+@@ -3194,7 +3168,7 @@ package body Sem_Ch4 is
+                Found := True;
+                Exp := First (Exprs);
+                while Present (Index) and then Present (Exp) loop
+-                  if Is_Index_Value (Exp, Etype (Index)) then
++                  if Is_Operand_Value (Exp, Etype (Index)) then
+                      null;
+                   else
+                      Found := False;
+@@ -3485,6 +3459,13 @@ package body Sem_Ch4 is
+          Candidate_Interps : Node_Id;
+          Common_Type       : Entity_Id := Empty;
+ 
++         function Is_Compatible (E : Node_Id; Typ : Entity_Id) return Boolean
++         is (Has_Compatible_Type (E, Typ)
++              or else Is_Operand_Value
++                        (E, Operand_Type_Without_Null (Typ)));
++         --  True if E can be tested against type Typ, apart from null
++         --  inclusions.
++
+       begin
+          Analyze (L);
+          Candidate_Interps := L;
+@@ -3496,8 +3477,8 @@ package body Sem_Ch4 is
+             while Present (Alt) loop
+                Analyze (Alt);
+ 
+-               if not Has_Compatible_Type (Alt, Common_Type) then
+-                  Wrong_Type (Alt, Common_Type);
++               if not Is_Compatible (Alt, Common_Type) then
++                  Wrong_Type (Alt, Operand_Type_Without_Null (Common_Type));
+                end if;
+ 
+                Next (Alt);
+@@ -3507,15 +3488,21 @@ package body Sem_Ch4 is
+             Alt := First (Alternatives (N));
+             while Present (Alt) loop
+                Analyze (Alt);
+-               if not Is_Overloaded (Alt) then
++
++               --  Null gives no type if L may be optional
++
++               if Nkind (Alt) = N_Null
++                 and then Has_Optional_Interp (L, Inline_Only => True)
++               then
++                  null;
++
++               elsif not Is_Overloaded (Alt) then
+                   Common_Type := Etype (Alt);
+ 
+                else
+                   Get_First_Interp (Alt, Index, It);
+                   while Present (It.Typ) loop
+-                     if not
+-                       Has_Compatible_Type (Candidate_Interps, It.Typ)
+-                     then
++                     if not Is_Compatible (Candidate_Interps, It.Typ) then
+                         Remove_Interp (Index);
+                      end if;
+ 
+@@ -3687,7 +3674,17 @@ package body Sem_Ch4 is
+          return Covers (T1 => T1, T2 => T2)
+            or else Covers (T1 => T2, T2 => T1)
+            or else Is_User_Defined_Literal (L, T2)
+-           or else Is_User_Defined_Literal (R, T1);
++           or else Is_User_Defined_Literal (R, T1)
++
++           --  Scalar optionals are tested without regard to null inclusions
++           --  (GNAT extension, AI22-0152-1).
++
++           or else (Operand_Type_Without_Null (T1) /= T1
++                     and then Is_Valid_Pair
++                                (Operand_Type_Without_Null (T1), T2))
++           or else (Operand_Type_Without_Null (T2) /= T2
++                     and then Is_Valid_Pair
++                                (T1, Operand_Type_Without_Null (T2)));
+       end Is_Valid_Pair;
+ 
+       --  Local variables
+@@ -3770,6 +3767,23 @@ package body Sem_Ch4 is
+             end if;
+ 
+          elsif Ada_Version >= Ada_2012 and then Find_Interp then
++
++            --  GNAT extension (AI22-0152-1): a test with a scalar optional is
++            --  kept for its expansion, as a list of one choice.
++
++            if Nkind (R) /= N_Null
++              and then Optional_Objects_Used
++              and then Etype (L) /= Any_Type
++              and then Etype (R) /= Any_Type
++              and then (Has_Optional_Interp (L, Inline_Only => True)
++                         or else Has_Optional_Interp (R, Inline_Only => True))
++            then
++               Set_Right_Opnd (N, Empty);
++               Set_Alternatives (N, New_List (R));
++               Set_Etype (N, Standard_Boolean);
++               return;
++            end if;
++
+             Op := Make_Op_Eq (Loc, Left_Opnd => L, Right_Opnd => R);
+             Resolve_Membership_Equality (Op, Etype (L));
+ 
+@@ -5060,14 +5074,6 @@ package body Sem_Ch4 is
+       I1, I2   : Interp_Index;
+       It1, It2 : Interp;
+ 
+-      function Bound_Type (T : Entity_Id) return Entity_Id is
+-        (if Nkind (Parent (N)) in N_Membership_Test
+-         then T
+-         else Operand_Type_Without_Null (T));
+-      --  The type of a bound whose interpretation has type T: the bounds are
+-      --  converted to the type of the range, which does not include null (GNAT
+-      --  extension, AI22-0152-1). Not supported yet in a membership test.
+-
+       procedure Check_Common_Type (T1, T2 : Entity_Id);
+       --  Verify the compatibility of two types,  and choose the
+       --  non universal one if the other is universal.
+@@ -5111,11 +5117,11 @@ package body Sem_Ch4 is
+       procedure Check_High_Bound (T : Entity_Id) is
+       begin
+          if not Is_Overloaded (H) then
+-            Check_Common_Type (T, Bound_Type (Etype (H)));
++            Check_Common_Type (T, Operand_Type_Without_Null (Etype (H)));
+          else
+             Get_First_Interp (H, I2, It2);
+             while Present (It2.Typ) loop
+-               Check_Common_Type (T, Bound_Type (It2.Typ));
++               Check_Common_Type (T, Operand_Type_Without_Null (It2.Typ));
+                Get_Next_Interp (I2, It2);
+             end loop;
+          end if;
+@@ -5143,16 +5149,19 @@ package body Sem_Ch4 is
+       Analyze_Expression (L);
+       Analyze_Expression (H);
+ 
++      --  The bounds are converted to the type of the range, which does not
++      --  include null (GNAT extension, AI22-0152-1).
++
+       if Etype (L) = Any_Type or else Etype (H) = Any_Type then
+          return;
+ 
+       else
+          if not Is_Overloaded (L) then
+-            Check_High_Bound (Bound_Type (Etype (L)));
++            Check_High_Bound (Operand_Type_Without_Null (Etype (L)));
+          else
+             Get_First_Interp (L, I1, It1);
+             while Present (It1.Typ) loop
+-               Check_High_Bound (Bound_Type (It1.Typ));
++               Check_High_Bound (Operand_Type_Without_Null (It1.Typ));
+                Get_Next_Interp (I1, It1);
+             end loop;
+          end if;
+@@ -6556,33 +6565,34 @@ package body Sem_Ch4 is
+       R   : constant Node_Id := Right_Opnd (N);
+       Ind : Interp_Index;
+       It  : Interp;
++      T   : Entity_Id;
+ 
+    begin
+       Set_Etype (N, Any_Type);
+       Analyze_Expression (L);
+       Analyze_Expression (R);
+ 
+-      --  GNAT extension (AI22-0152-1): the resolution of the operands below
+-      --  would convert a scalar optional to its value
+-
+-      if Optional_Objects_Used and then Check_Optional_Short_Circuit (N) then
+-         return;
+-      end if;
++      --  An operand may be an optional Boolean (GNAT extension, AI22-0152-1),
++      --  whose value is taken when it is resolved, with a null check.
+ 
+       if not Is_Overloaded (L) then
+-         if Root_Type (Etype (L)) = Standard_Boolean
+-           and then Has_Compatible_Type (R, Etype (L))
++         T := Operand_Type_Without_Null (Etype (L));
++
++         if Root_Type (T) = Standard_Boolean
++           and then Is_Operand_Value (R, T)
+          then
+-            Add_One_Interp (N, Etype (L), Etype (L));
++            Add_One_Interp (N, T, T);
+          end if;
+ 
+       else
+          Get_First_Interp (L, Ind, It);
+          while Present (It.Typ) loop
+-            if Root_Type (It.Typ) = Standard_Boolean
+-              and then Has_Compatible_Type (R, It.Typ)
++            T := Operand_Type_Without_Null (It.Typ);
++
++            if Root_Type (T) = Standard_Boolean
++              and then Is_Operand_Value (R, T)
+             then
+-               Add_One_Interp (N, It.Typ, It.Typ);
++               Add_One_Interp (N, T, T);
+             end if;
+ 
+             Get_Next_Interp (Ind, It);
+diff --git a/gcc/ada/sem_ch5.adb b/gcc/ada/sem_ch5.adb
+index 1a73c58ea0..2895de928e 100644
+--- a/gcc/ada/sem_ch5.adb
++++ b/gcc/ada/sem_ch5.adb
+@@ -1633,7 +1633,8 @@ package body Sem_Ch5 is
+       --  the type of the selecting expression is not discrete).
+ 
+       elsif All_Extensions_Allowed
+-         and then not Is_Discrete_Type (Etype (Exp))
++         and then not Is_Discrete_Type
++                        (Operand_Type_Without_Null (Etype (Exp)))
+       then
+          Resolve (Exp, Etype (Exp));
+          Exp_Type := Etype (Exp);
+diff --git a/gcc/ada/sem_res.adb b/gcc/ada/sem_res.adb
+index 55aab80369..2009c0183f 100644
+--- a/gcc/ada/sem_res.adb
++++ b/gcc/ada/sem_res.adb
+@@ -3105,6 +3105,18 @@ package body Sem_Res is
+          then
+             Error_Msg_N ("ambiguous name, possible interpretations:", N);
+             List_Interps (N, N);
++
++         --  Likewise for a condition or the selector of a case that may also
++         --  be an optional of another type.
++
++         elsif Found
++           and then Typ in Any_Boolean | Any_Discrete
++           and then not In_Instance
++           and then Has_Other_Optional_Interp (N, Typ, Expr_Type)
++         then
++            Error_Msg_N
++              ("ambiguous expression, possible interpretations:", N);
++            List_Interps (N, N);
+          end if;
+       end if;
+ 
+@@ -10650,6 +10662,11 @@ package body Sem_Res is
+    begin
+       if L = Error or else R = Error then
+          return;
++
++      --  GNAT extension (AI22-0152-1)
++
++      elsif Optional_Objects_Used and then Resolve_Optional_Membership (N) then
++         return;
+       end if;
+ 
+       if Present (Alternatives (N)) then
+-- 
+2.47.3
+

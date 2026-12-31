@@ -1,0 +1,78 @@
+From 9189c922263a85ac0dce193ae5d5dec09ee0f0c6 Mon Sep 17 00:00:00 2001
+From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
+Date: Thu, 31 Dec 2026 15:37:24 +0100
+Subject: [PATCH 098/102] ada: Components of the current instance in predicates
+ in generics
+
+---
+ gcc/ada/optional_objects.adb | 29 +++++++++++++++++++++++++++++
+ gcc/ada/sem_ch8.adb          |  6 +++++-
+ 2 files changed, 34 insertions(+), 1 deletion(-)
+
+diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
+index 710ad95a3e..06aeb0d163 100644
+--- a/gcc/ada/optional_objects.adb
++++ b/gcc/ada/optional_objects.adb
+@@ -20475,6 +20475,19 @@ package body Optional_Objects is
+ 
+    procedure Rewrite_Optional_Prefix (P : Node_Id) is
+    begin
++      --  The current instance of an optional subtype in its predicate, which
++      --  is analyzed there for a template or for the pragma: a dereference
++      --  would be saved, with a type name as its prefix. The expression is
++      --  analyzed again with the parameter of the predicate function.
++
++      if Is_Entity_Name (P)
++        and then Is_Type (Entity (P))
++        and then Is_Current_Instance (P)
++      then
++         Set_Etype (P, Optional_Designated_Type (Etype (P)));
++         return;
++      end if;
++
+       Undo_Inline_Check (P);
+       Rewrite (P, Make_Designated_Ref (Relocate_Node (P)));
+       Analyze (P);
+@@ -28158,6 +28171,22 @@ package body Optional_Objects is
+       V    : Entity_Id;
+ 
+    begin
++      --  The current instance of an optional array subtype in its predicate
++
++      if Attr in Attribute_First
++              | Attribute_Last
++              | Attribute_Length
++              | Attribute_Range
++        and then Is_Entity_Name (P)
++        and then Present (Entity (P))
++        and then Is_Type (Entity (P))
++        and then Is_Optional_Wrapper (Base_Type (Entity (P)))
++        and then Is_Current_Instance (P)
++      then
++         Rewrite_Optional_Prefix (P);
++         return True;
++      end if;
++
+       if not Null_Inclusions_Used
+         or else not Comes_From_Source (N)
+         or else not Is_Value_Attribute (Attr)
+diff --git a/gcc/ada/sem_ch8.adb b/gcc/ada/sem_ch8.adb
+index 459bee624f..2fd42e8ae3 100644
+--- a/gcc/ada/sem_ch8.adb
++++ b/gcc/ada/sem_ch8.adb
+@@ -8754,7 +8754,11 @@ package body Sem_Ch8 is
+                   Comp : Entity_Id;
+ 
+                begin
+-                  Comp := First_Entity (Entity (P));
++                  Comp :=
++                    First_Entity
++                      (if Is_Optional_Wrapper (Base_Type (Entity (P)))
++                       then Optional_Designated_Type (Entity (P))
++                       else Entity (P));
+                   while Present (Comp) loop
+                      if Chars (Comp) = Chars (Selector_Name (N)) then
+                         Set_Entity (N, Comp);
+-- 
+2.47.3
+

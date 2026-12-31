@@ -1,7 +1,7 @@
-From deb4a656a77def4a0360acc8e137ba80b29285f2 Mon Sep 17 00:00:00 2001
+From f674fbc1e3863fa21096ed5db8bfb575af216d72 Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Fri, 25 Dec 2026 19:23:59 +0100
-Subject: [PATCH 59/66] Optional objects: check type invariants of optional
+Subject: [PATCH 059/102] Optional objects: check type invariants of optional
  results and parameters
 
 ---

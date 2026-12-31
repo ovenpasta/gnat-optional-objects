@@ -222,15 +222,11 @@ begin
       Y := Unk.Next (Y);
       Put_Line ("unknown" & Unk.Sum (Y)'Image);
       Y := Unk.Next (Y);
-      declare
-         use Unk;
-      begin
-         Put_Line ("unknown " & Boolean'Image (Y = null));
-      end;
+      Put_Line ("unknown " & Boolean'Image (Y = null));
    end;
 
    declare
-      use Disc;
+      use type Disc.T;
       X : null or Disc.T := Disc.Mk (3, Disc.Mk (5, Disc.Mk (0)));
       Y : constant null or Disc.T := X;
    begin

@@ -438,11 +438,7 @@ begin
    Check_Pub ("pub");
    Put_Line ("rest" & Before.Sum (O)'Image);
    O := Before.Rest (O);
-   declare
-      use Before;
-   begin
-      Put_Line ("rest " & Boolean'Image (O = null));
-   end;
+   Put_Line ("rest " & Boolean'Image (O = null));
 end Opt_Rec_Private;
 
 --  TEST: run -gnatX0 -gnata

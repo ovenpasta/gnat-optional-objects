@@ -1,6 +1,6 @@
 --  Predicate of an actual that is the value, or a part of the value, of an
 --  optional object: names with indexes, calls in conditions and declarations,
---  a callee that releases the object, and scalar components.
+--  a callee that releases the object, and scalar optionals.
 
 --  TEST: run -gnatX0
 --  VALGRIND
@@ -18,6 +18,11 @@
 --  OUTPUT: released by the callee: Program_Error, checks 1
 --  OUTPUT: FALSE
 --  OUTPUT: null: Constraint_Error, checks 0
+--  OUTPUT: even: passed, checks 1
+--  OUTPUT: odd: failed, checks 1
+--  OUTPUT: out odd: failed, checks 1
+--  OUTPUT: small: passed, checks 0
+--  OUTPUT: large: failed, checks 0
 --  OUTPUT: even part: passed, checks 2
 --  OUTPUT: odd part: failed, checks 1
 
@@ -36,6 +41,11 @@
 --  OUTPUT: released by the callee: Program_Error, checks 1
 --  OUTPUT: FALSE
 --  OUTPUT: null: Constraint_Error, checks 0
+--  OUTPUT: even: passed, checks 1
+--  OUTPUT: odd: failed, checks 1
+--  OUTPUT: out odd: failed, checks 1
+--  OUTPUT: small: passed, checks 0
+--  OUTPUT: large: failed, checks 0
 --  OUTPUT: even part: passed, checks 2
 --  OUTPUT: odd part: failed, checks 1
 
@@ -54,6 +64,11 @@
 --  OUTPUT: released by the callee: Program_Error, checks 1
 --  OUTPUT: FALSE
 --  OUTPUT: null: Constraint_Error, checks 0
+--  OUTPUT: even: passed, checks 1
+--  OUTPUT: odd: failed, checks 1
+--  OUTPUT: out odd: failed, checks 1
+--  OUTPUT: small: passed, checks 0
+--  OUTPUT: large: failed, checks 0
 --  OUTPUT: even part: passed, checks 2
 --  OUTPUT: odd part: failed, checks 1
 
@@ -84,6 +99,11 @@ procedure Opt_Predicate_Actual_2 is
 
    subtype Even is Integer
      with Dynamic_Predicate => Good (Even) and then Even mod 2 = 0;
+   subtype Small is Integer with Static_Predicate => Small in 0 .. 9;
+   type U is record
+      E : null or Even;
+      S : null or Small;
+   end record;
    type H is record
       I : Integer := 0;
       N : Even := 0;
@@ -94,6 +114,7 @@ procedure Opt_Predicate_Actual_2 is
 
    Y    : T := (L => V'(K => 1));
    A    : T_Arr := (others => V'(K => 1));
+   Z    : U := (E => 2, S => 3);
    B    : HH := (B => H'(1, 2));
    Idx  : Integer := 1;
    Runs : Natural := 0;
@@ -131,6 +152,11 @@ procedure Opt_Predicate_Actual_2 is
    begin
       X := X + D;
    end Add;
+
+   procedure Give (X : out Integer; D : Integer) is
+   begin
+      X := D;
+   end Give;
 
    procedure Show (Name : String) is
    begin
@@ -181,6 +207,11 @@ procedure Opt_Predicate_Actual_2 is
    begin
       Bump (X.L, 1);
    end Is_Null;
+   procedure Scalar_Even is begin Add (Z.E, 2); end Scalar_Even;
+   procedure Scalar_Odd  is begin Add (Z.E, 1); end Scalar_Odd;
+   procedure Scalar_Out  is begin Give (Z.E, 3); end Scalar_Out;
+   procedure Scalar_Small is begin Add (Z.S, 1); end Scalar_Small;
+   procedure Scalar_Large is begin Add (Z.S, 100); end Scalar_Large;
    procedure Part_Even is begin Add (B.B.N, 2); end Part_Even;
    procedure Part_Odd  is begin Add (B.B.N, 1); end Part_Odd;
 
@@ -197,6 +228,11 @@ begin
    Test ("released by the callee", Release'Access);
    Put_Line (Boolean'Image (Y.L = null));
    Test ("null", Is_Null'Access);
+   Test ("even", Scalar_Even'Access);
+   Test ("odd", Scalar_Odd'Access);
+   Test ("out odd", Scalar_Out'Access);
+   Test ("small", Scalar_Small'Access);
+   Test ("large", Scalar_Large'Access);
    Test ("even part", Part_Even'Access);
    Test ("odd part", Part_Odd'Access);
 end Opt_Predicate_Actual_2;

@@ -1,8 +1,8 @@
 From 2df18d77577ce5006d90abbfe4a152ba95bc716c Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Mon, 7 Dec 2026 20:59:39 +0100
-Subject: [PATCH 49/58] Interference check: fewer pins held across a call whose
- result is copied
+Subject: [PATCH 049/102] Interference check: fewer pins held across a call
+ whose result is copied
 
 Fuzz seed 6100114 (false positive, no interference): P1 (GL, F1 ((if C
 then 3 else GL.K), 1, Holder'(others => <>))), F1 returning an array

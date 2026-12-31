@@ -1,7 +1,7 @@
 From 78eeadc973a7c4796f152120414ef78936e666c2 Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Fri, 4 Dec 2026 20:46:37 +0100
-Subject: [PATCH 23/58] Ada: optional objects, no front-end inlining of calls
+Subject: [PATCH 023/102] Ada: optional objects, no front-end inlining of calls
  with pinned actuals
 
 GNAT extension, AI22-0152-1 (optional objects), review 6 item 4.

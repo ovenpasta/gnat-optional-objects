@@ -21,17 +21,15 @@ end Opt_Reject_Cascade;
 
 --  TEST: error -gnatX0
 --  EXPECT: opt_reject_cascade.ads:11:17: error: null inclusion is not yet supported for access types
---  EXPECT: opt_reject_cascade.ads:12:17: error: null inclusion is not yet supported for elementary types
---  EXPECT: opt_reject_cascade.ads:14:17: error: null inclusion is not yet supported for elementary types
+--  NOT-EXPECT: opt_reject_cascade.ads:12:
 --  EXPECT: opt_reject_cascade.ads:15:18: error: null inclusion is not yet supported for class-wide types
 --  NOT-EXPECT: opt_reject_cascade.ads:16:
---  EXPECT: opt_reject_cascade.ads:17:17: error: null inclusion is not yet supported for elementary types
 --  EXPECT: opt_reject_cascade.ads:18:35: error: null inclusion is not yet supported for class-wide types
 --  NOT-EXPECT: unconstrained subtype
 --  NOT-EXPECT: initialization required
 --  NOT-EXPECT: invalid use of type
 --  NOT-EXPECT: unknown discriminants
---  ERRORS: 6
+--  ERRORS: 3
 --  (X3, null or String, is accepted since step 3.4)
 
 --  X6 (System.Address, a private type whose full view is elementary) is

@@ -29,8 +29,8 @@ procedure Opt_Run_Edge is
       end Set;
    end Plant;
 
-   --  1. Wrapper created in a nested package, T unfrozen in the enclosing
-   --  subprogram: the specs are in P, the bodies at T's freeze point here
+   --  1. Wrapper created by a nested package, T unfrozen in the enclosing
+   --  subprogram: the specs are next to T, the bodies at its freeze point
    type T1 is record
       I : Integer;
    end record;
@@ -38,9 +38,9 @@ procedure Opt_Run_Edge is
       X : null or T1;
       subtype O1 is null or T1;
    end P;
-   Y1 : P.O1;          --  reuses the wrapper declared in P
+   Y1 : P.O1;          --  the wrapper used in P
 
-   --  2. Homonym types in two nested packages, wrappers in the same scope
+   --  2. Homonym types in two nested packages, with wrappers in each
    package Q1 is
       type H is record I : Integer; end record;
    end Q1;
@@ -170,14 +170,14 @@ end Opt_Run_Edge;
 --  OUTPUT: ok   completion of incomplete
 --  OUTPUT: opt_edge_pkg ok
 
---  The wrappers of the homonym types get distinct names; the procedures of
---  the wrapper declared in nested package P have their bodies at the freeze
---  point of T1, in the enclosing declarative part
+--  Each wrapper is declared next to its type: those of the homonym types are
+--  in their packages, and that of T1, first named in nested package P, is
+--  next to T1, with the bodies of its procedures at the freeze point of T1
 --  TEST: compile -gnatX0 -gnatG
 --  WITH: support/opt_edge_pkg.ads
---  EXPECT: type opt_run_edge__hNI is record
---  EXPECT: type opt_run_edge__hNI1 is record
---  EXPECT: procedure opt_run_edge__p__t1NIA (v : in out
+--  EXPECT: type opt_run_edge__q1__hNI is record
+--  EXPECT: type opt_run_edge__q2__hNI is record
+--  EXPECT: procedure opt_run_edge__t1NIA (v : in out
 --  EXPECT: freeze opt_run_edge__t1 [
---  EXPECT: freeze opt_run_edge__p__t1NIA []
+--  EXPECT: freeze opt_run_edge__t1NIA []
 --  NOT-EXPECT: : error:

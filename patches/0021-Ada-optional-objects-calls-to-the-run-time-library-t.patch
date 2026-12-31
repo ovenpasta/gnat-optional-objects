@@ -1,7 +1,7 @@
 From 4e7604fb04f902adcd7f6ae7014f3d821b4f149c Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Fri, 4 Dec 2026 20:40:15 +0100
-Subject: [PATCH 21/58] Ada: optional objects, calls to the run-time library
+Subject: [PATCH 021/102] Ada: optional objects, calls to the run-time library
  that may run user code
 
 GNAT extension, AI22-0152-1 (optional objects), review 6 item 2.

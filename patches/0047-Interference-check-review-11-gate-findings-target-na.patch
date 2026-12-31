@@ -1,7 +1,7 @@
 From 86a46793201c2296b6c732b709359f78467e0c84 Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Mon, 7 Dec 2026 20:25:45 +0100
-Subject: [PATCH 47/58] Interference check: review 11 gate findings, target
+Subject: [PATCH 047/102] Interference check: review 11 gate findings, target
  names with a call, mutable discriminants
 
 Gate at a5a342772 (fuzz seeds 3000000-3006999 and 4000000-4019999).

@@ -1,7 +1,7 @@
 From e5103daf8607c7ee052572c142698bb1ba792422 Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Sun, 6 Dec 2026 16:26:24 +0100
-Subject: [PATCH 46/58] Interference check: pins of a call removed after the
+Subject: [PATCH 046/102] Interference check: pins of a call removed after the
  copy of its composite result
 
 Fuzz seed 2002696 (false positive, no interference): in

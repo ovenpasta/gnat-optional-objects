@@ -1,0 +1,198 @@
+From 82f6716a0cc7ff1587a7a45496e81288e5104e92 Mon Sep 17 00:00:00 2001
+From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
+Date: Tue, 29 Dec 2026 11:00:18 +0100
+Subject: [PATCH 091/102] ada: Convert optional operands of intrinsic operators
+
+An operand of type "null or T" of an imported intrinsic subprogram, such as
+the operators of System.Storage_Elements, was used without its null check
+and conversion, which gave a wrong value.
+---
+ gcc/ada/optional_objects.adb | 51 ++++++++++++++++++++++++++++++++++++
+ gcc/ada/optional_objects.ads |  8 ++++++
+ gcc/ada/sem_intr.adb         | 37 ++++++++++++++++++++++++++
+ gcc/ada/sem_res.adb          | 19 ++++++++++++++
+ 4 files changed, 115 insertions(+)
+
+diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
+index 34e84a4422..ca9d26a670 100644
+--- a/gcc/ada/optional_objects.adb
++++ b/gcc/ada/optional_objects.adb
+@@ -19297,6 +19297,57 @@ package body Optional_Objects is
+       Analyze_And_Resolve (N, Etype (Nam));
+    end Rewrite_Call_Without_Null;
+ 
++   --------------------------------
++   -- Qualify_Intrinsic_Operands --
++   --------------------------------
++
++   procedure Qualify_Intrinsic_Operands (N : Node_Id; Nam : Entity_Id) is
++      Formal : Entity_Id := First_Formal (Nam);
++
++      procedure Qualify_Operand (Op : Node_Id);
++      --  Rewrite operand Op as T'(Op), T being the type of Formal, if it may
++      --  be optional, and set Formal to the next formal parameter
++
++      ---------------------
++      -- Qualify_Operand --
++      ---------------------
++
++      procedure Qualify_Operand (Op : Node_Id) is
++         Loc : constant Source_Ptr := Sloc (Op);
++      begin
++         if not Has_Optional_Interp (Op) then
++            null;
++
++         --  In a template, the operator must keep its entity, which would be
++         --  lost with a qualified operand (see Save_References_In_Operator in
++         --  Sem_Ch12). The operand is resolved, but resolved again with N.
++
++         elsif Inside_A_Generic then
++            Resolve (Op, Base_Type (Etype (Formal)));
++            Set_Analyzed (Op, False);
++
++         else
++            Rewrite (Op,
++              Make_Qualified_Expression (Loc,
++                Subtype_Mark =>
++                  New_Occurrence_Of (Base_Type (Etype (Formal)), Loc),
++                Expression   => Relocate_Node (Op)));
++            Analyze (Op);
++         end if;
++
++         Next_Formal (Formal);
++      end Qualify_Operand;
++
++   --  Start of processing for Qualify_Intrinsic_Operands
++
++   begin
++      if Nkind (N) in N_Binary_Op then
++         Qualify_Operand (Left_Opnd (N));
++      end if;
++
++      Qualify_Operand (Right_Opnd (N));
++   end Qualify_Intrinsic_Operands;
++
+    ---------------------------------
+    -- Resolve_Optional_Conversion --
+    ---------------------------------
+diff --git a/gcc/ada/optional_objects.ads b/gcc/ada/optional_objects.ads
+index 6e314e4103..9cdc9ab5d6 100644
+--- a/gcc/ada/optional_objects.ads
++++ b/gcc/ada/optional_objects.ads
+@@ -1392,6 +1392,14 @@ package Optional_Objects is
+    --  expansion of N must not take the result, if converted, for that of a
+    --  call, which would need no adjustment.
+ 
++   procedure Qualify_Intrinsic_Operands (N : Node_Id; Nam : Entity_Id);
++   --  N is an operator that denotes the intrinsic function Nam and is about to
++   --  be resolved. The operands of such an operator are converted without any
++   --  check of their types (see Resolve_Intrinsic_Operator in Sem_Res): first
++   --  qualify the optional ones by the types of the formal parameters, so that
++   --  they are values (with a null check). They are not resolved here, as the
++   --  resolution of N reports the operands whose type is not the right one.
++
+    procedure Resolve_Optional_Conversion (N : Node_Id; Typ : Entity_Id);
+    --  N is an expression and Typ the type expected for it. If Typ is an
+    --  optional wrapper type, rewrite N as the aggregate (_p => new T'(N)),
+diff --git a/gcc/ada/sem_intr.adb b/gcc/ada/sem_intr.adb
+index 0657ec7e72..164cec272d 100644
+--- a/gcc/ada/sem_intr.adb
++++ b/gcc/ada/sem_intr.adb
+@@ -32,6 +32,7 @@ with Errout;         use Errout;
+ with Lib;            use Lib;
+ with Namet;          use Namet;
+ with Opt;            use Opt;
++with Optional_Objects; use Optional_Objects;
+ with Sem_Aux;        use Sem_Aux;
+ with Sem_Eval;       use Sem_Eval;
+ with Sem_Util;       use Sem_Util;
+@@ -308,6 +309,30 @@ package body Sem_Intr is
+       Spec : constant Node_Id := Specification (Unit_Declaration_Node (E));
+       Nam  : Name_Id;
+ 
++      function Has_Optional_Profile return Boolean;
++      --  True if the result or a formal parameter of E is of an optional type
++
++      --------------------------
++      -- Has_Optional_Profile --
++      --------------------------
++
++      function Has_Optional_Profile return Boolean is
++         Formal : Entity_Id := First_Formal (E);
++
++      begin
++         while Present (Formal) loop
++            if Is_Optional_Type (Etype (Formal)) then
++               return True;
++            end if;
++
++            Next_Formal (Formal);
++         end loop;
++
++         return Is_Optional_Type (Etype (E));
++      end Has_Optional_Profile;
++
++   --  Start of processing for Check_Intrinsic_Subprogram
++
+    begin
+       if Present (Spec)
+         and then Present (Generic_Parent (Spec))
+@@ -336,6 +361,18 @@ package body Sem_Intr is
+       then
+          Check_Shift (E, N);
+ 
++      --  GNAT extension (AI22-0152-1): the operands and the result of an
++      --  intrinsic operator are values. This is checked here as the operators
++      --  imported by an aspect are not checked below.
++
++      elsif Optional_Objects_Used
++        and then Nkind (E) = N_Defining_Operator_Symbol
++        and then Has_Optional_Profile
++      then
++         Errint
++           ("intrinsic operator cannot have a null inclusion in its profile",
++            E, N);
++
+       --  We always allow intrinsic specifications in language defined units
+       --  and in expanded code. We assume that the GNAT implementors know what
+       --  they are doing, and do not write or generate junk use of intrinsic.
+diff --git a/gcc/ada/sem_res.adb b/gcc/ada/sem_res.adb
+index f0d2c7fd76..d21510f2d5 100644
+--- a/gcc/ada/sem_res.adb
++++ b/gcc/ada/sem_res.adb
+@@ -1749,6 +1749,13 @@ package body Sem_Res is
+          Act1 := Right_Opnd (Op_Node);
+       end if;
+ 
++      --  GNAT extension (AI22-0152-1): the operands of the operators that
++      --  denote an intrinsic function are values
++
++      if Optional_Objects_Used and then Ekind (Op_Id) = E_Function then
++         Qualify_Intrinsic_Operands (Op_Node, Op_Id);
++      end if;
++
+       --  If the operator is denoted by an expanded name, and the prefix is
+       --  not Standard, but the operator is a predefined one whose scope is
+       --  Standard, then this is an implicit_operator, inserted as an
+@@ -3501,6 +3508,18 @@ package body Sem_Res is
+             end if;
+          end if;
+ 
++         --  GNAT extension (AI22-0152-1): the operands of the operators that
++         --  denote an intrinsic function are values
++
++         if Optional_Objects_Used
++           and then Nkind (N) in N_Op
++           and then Present (Entity (N))
++           and then Ekind (Entity (N)) = E_Function
++           and then Is_Predefined_Op (Entity (N))
++         then
++            Qualify_Intrinsic_Operands (N, Entity (N));
++         end if;
++
+          --  A user-defined operator is transformed into a function call at
+          --  this point, so that further processing knows that operators are
+          --  really operators (i.e. are predefined operators). User-defined
+-- 
+2.47.3
+

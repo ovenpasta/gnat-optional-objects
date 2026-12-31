@@ -38,7 +38,7 @@ begin
              & Boolean'Image (F = G));
    G := F;
    F.B := E'Move;
-   Put_Line ("pair " & Boolean'Image (F = G));
+   Put_Line ("pair " & Boolean'Image (F = G) & " " & Boolean'Image (E = null));
 
    Put_Line ("W" & C.Sum (H)'Image);
    H := null;
@@ -64,7 +64,7 @@ end Opt_Rec_Private_Lib;
 --  OUTPUT: U 30
 --  OUTPUT: R 6 3
 --  OUTPUT: pair 5 3 FALSE
---  OUTPUT: pair TRUE
+--  OUTPUT: pair TRUE TRUE
 --  OUTPUT: W 18
 --  OUTPUT: instance 2 6
 --  OUTPUT: instance 1 4
@@ -82,7 +82,7 @@ end Opt_Rec_Private_Lib;
 --  OUTPUT: U 30
 --  OUTPUT: R 6 3
 --  OUTPUT: pair 5 3 FALSE
---  OUTPUT: pair TRUE
+--  OUTPUT: pair TRUE TRUE
 --  OUTPUT: W 18
 --  OUTPUT: instance 2 6
 --  OUTPUT: instance 1 4

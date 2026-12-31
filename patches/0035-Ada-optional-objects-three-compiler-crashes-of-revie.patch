@@ -1,8 +1,8 @@
 From 8c66c5385169f602d68a6429bc7d3ebb1e186a8b Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Sat, 5 Dec 2026 22:20:06 +0100
-Subject: [PATCH 35/58] Ada: optional objects, three compiler crashes of review
- 8
+Subject: [PATCH 035/102] Ada: optional objects, three compiler crashes of
+ review 8
 
 The wrapper of a type declared outside the body of a task or protected
 type, first needed by an object of that body, was declared in the body

@@ -1,6 +1,7 @@
 --  A type T and its optional wrapper are frozen together, T first, by a type
 --  with a component of type T before one of type null or T: the bodies of the
---  subprograms of the wrapper need its Finalize_Address procedure.
+--  subprograms of the wrapper need its Finalize_Address procedure. The body
+--  of an invariant procedure is analyzed out of the package of the type.
 
 --  TEST: run -gnatX0 -gnata
 --  WITH: support/opt_wrapper_order_p.ads
@@ -10,6 +11,7 @@
 --  OUTPUT: local 33 TRUE
 --  OUTPUT: private 44 FALSE
 --  OUTPUT: size 1
+--  OUTPUT: block 1 AE
 
 --  TEST: run -gnatX0 -O2 -gnatn -gnata
 --  WITH: support/opt_wrapper_order_p.ads
@@ -19,7 +21,9 @@
 --  OUTPUT: local 33 TRUE
 --  OUTPUT: private 44 FALSE
 --  OUTPUT: size 1
+--  OUTPUT: block 1 AE
 
+with Ada.Assertions;      use Ada.Assertions;
 with Ada.Text_IO;         use Ada.Text_IO;
 with Opt_Wrapper_Order_P; use Opt_Wrapper_Order_P;
 
@@ -122,4 +126,37 @@ begin
 
    Sized.Set (Z);
    Put_Line ("size" & Checks'Image);
+
+   declare
+      package B is
+         type E is private;
+         type T is private;
+         procedure Set (X : in out E; I : Integer);
+      private
+         type E is record
+            C : null or T;
+         end record;
+         type T is record
+            V : Values.Value;
+         end record;
+      end B;
+
+      X : B.E;
+
+      package body B is
+         procedure Set (X : in out E; I : Integer) is
+         begin
+            X.C := T'(V => Values.Make (I));
+            Checks := 0;
+         end Set;
+      end B;
+   begin
+      B.Set (X, 5);
+      Put ("block" & Checks'Image);
+      B.Set (X, -5);
+      Put_Line (" not checked");
+   exception
+      when Assertion_Error =>
+         Put_Line (" AE");
+   end;
 end Opt_Wrapper_Order;

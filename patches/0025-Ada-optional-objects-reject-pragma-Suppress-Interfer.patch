@@ -1,7 +1,7 @@
 From fc08d46812a6693e65087bd034589bc8ed0a71f0 Mon Sep 17 00:00:00 2001
 From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
 Date: Fri, 4 Dec 2026 21:28:29 +0100
-Subject: [PATCH 25/58] Ada: optional objects, reject pragma Suppress
+Subject: [PATCH 025/102] Ada: optional objects, reject pragma Suppress
  (Interference_Check, On => E)
 
 GNAT extension, AI22-0152-1 (optional objects), review 6 item 10. The

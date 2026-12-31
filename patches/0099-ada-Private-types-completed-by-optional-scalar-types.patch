@@ -1,0 +1,433 @@
+From 9966e2b47e51141eb7c867148fb2da305b7fd96c Mon Sep 17 00:00:00 2001
+From: Aldo Nicolas Bruno <ovenpasta@pizzahack.eu>
+Date: Thu, 31 Dec 2026 15:37:26 +0100
+Subject: [PATCH 099/102] ada: Private types completed by optional scalar types
+
+A private or incomplete type can be completed by "null or" a scalar
+definition, or by derivation from an optional scalar type.
+---
+ gcc/ada/exp_attr.adb         |  15 +++---
+ gcc/ada/exp_ch4.adb          |   9 ++++
+ gcc/ada/exp_put_image.adb    |   2 +
+ gcc/ada/optional_objects.adb | 102 ++++++++++++++++++++++-------------
+ gcc/ada/optional_objects.ads |  19 ++++---
+ gcc/ada/sem_ch3.adb          |  16 +++++-
+ gcc/ada/sem_ch7.adb          |  14 +++--
+ gcc/ada/sem_util.adb         |  12 ++++-
+ 8 files changed, 132 insertions(+), 57 deletions(-)
+
+diff --git a/gcc/ada/exp_attr.adb b/gcc/ada/exp_attr.adb
+index 51d49008d6..5ec16d60c9 100644
+--- a/gcc/ada/exp_attr.adb
++++ b/gcc/ada/exp_attr.adb
+@@ -820,17 +820,19 @@ package body Exp_Attr is
+ 
+             --    or else (Obj_Id._h and then not Obj_Id._v'Valid)
+ 
+-            if Is_Inline_Optional (Base_Type (Rec_Typ))
++            if Is_Inline_Optional (Implementation_Base_Type (Rec_Typ))
+               and then Present (Cond)
+             then
+                Test :=
+                  Make_And_Then (Loc,
+                    Left_Opnd  =>
+                      Make_Selected_Component (Loc,
+-                       Prefix        => New_Occurrence_Of (Obj_Id, Loc),
++                       Prefix        =>
++                         Unchecked_Convert_To (Rec_Typ,
++                           New_Occurrence_Of (Obj_Id, Loc)),
+                        Selector_Name =>
+                          Make_Identifier (Loc,
+-                           Chars (First_Component (Base_Type (Rec_Typ))))),
++                           Chars (First_Component (Rec_Typ)))),
+                    Right_Opnd => Test);
+             end if;
+ 
+@@ -6643,9 +6645,10 @@ package body Exp_Attr is
+                Analyze (N);
+                return;
+ 
+-            --  GNAT extension (AI22-0152-1)
++            --  GNAT extension (AI22-0152-1): the base type of the subtype
++            --  that stands for a private actual type is the partial view.
+ 
+-            elsif Is_Inline_Optional (U_Type) then
++            elsif Is_Inline_Optional (Implementation_Base_Type (U_Type)) then
+                Expand_Optional_Put_Image (N);
+                return;
+ 
+@@ -8561,7 +8564,7 @@ package body Exp_Attr is
+          --  is that of the base type, null or T, without predicates.
+ 
+          elsif Present (Optional_Scalar_Subtype (Val_Typ))
+-           or else (Is_Inline_Optional (Val_Typ)
++           or else (Is_Inline_Optional (Implementation_Base_Type (Val_Typ))
+                      and then Has_Predicates (Val_Typ))
+          then
+             Expr := Make_Optional_Subtype_Valid (Pref, Val_Typ);
+diff --git a/gcc/ada/exp_ch4.adb b/gcc/ada/exp_ch4.adb
+index 89d63fca03..b027bc5bd2 100644
+--- a/gcc/ada/exp_ch4.adb
++++ b/gcc/ada/exp_ch4.adb
+@@ -2428,6 +2428,15 @@ package body Exp_Ch4 is
+       --  scalar types (no equality function) or deep
+ 
+       if Is_Inline_Optional (Base_Type (Full_Type)) then
++         if Is_Private_Type (Comp_Type) then
++            return
++              Make_Inline_Equality
++                (Full_Type,
++                 Unchecked_Convert_To (Full_Type, Lhs),
++                 Unchecked_Convert_To (Full_Type, Rhs),
++                 Outer => Outer_Type);
++         end if;
++
+          return
+            Make_Inline_Equality (Full_Type, Lhs, Rhs, Outer => Outer_Type);
+ 
+diff --git a/gcc/ada/exp_put_image.adb b/gcc/ada/exp_put_image.adb
+index 7fc5558bd5..deef961532 100644
+--- a/gcc/ada/exp_put_image.adb
++++ b/gcc/ada/exp_put_image.adb
+@@ -1337,6 +1337,8 @@ package body Exp_Put_Image is
+    --  Start of processing for Build_Image_Call
+ 
+    begin
++      Convert_To_Full_Optional (Image_Prefix);
++
+       if Is_Class_Wide_Type (U_Typ) then
+          Actions := New_List (Sink_Decl);
+ 
+diff --git a/gcc/ada/optional_objects.adb b/gcc/ada/optional_objects.adb
+index 06aeb0d163..2f22cd2397 100644
+--- a/gcc/ada/optional_objects.adb
++++ b/gcc/ada/optional_objects.adb
+@@ -772,10 +772,6 @@ package body Optional_Objects is
+    --  has been analyzed as a subtype of V: a predicate given to S later by a
+    --  pragma would be lost.
+ 
+-   Predicate_Subtypes : Elist_Id := No_Elist;
+-   --  The subtypes declared by Prepare_Optional_Derivation for the predicates
+-   --  of optional subtypes.
+-
+    Split_Value_Type : Entity_Id := Empty;
+    --  The type of the values of a type that includes null, while it is being
+    --  declared by Split_Optional_Type_Declaration.
+@@ -4668,6 +4664,15 @@ package body Optional_Objects is
+       if Is_Optional_Type (Typ) then
+          Error ("null inclusion not allowed for subtype that includes null");
+ 
++      --  The values of the private type include a null of their own
++
++      elsif Is_Private_Type (Typ)
++        and then Is_Inline_Optional (Implementation_Base_Type (Typ))
++      then
++         Error
++           ("null inclusion is not yet supported for a type whose full "
++            & "view includes null");
++
+       elsif Is_Class_Wide_Type (Typ) then
+          Error ("null inclusion is not yet supported for class-wide types");
+ 
+@@ -4911,10 +4916,26 @@ package body Optional_Objects is
+ 
+    procedure Complete_Optional_Type_Declaration (T : Entity_Id) is
+       Clause : Node_Id;
++      Subp   : Entity_Id;
+       V      : Entity_Id;
+ 
+    begin
+       Set_Is_Inline_Optional (T);
++
++      --  An equality declared for the partial view, before it was known that
++      --  T includes null
++
++      if Has_Private_Declaration (T) or else Present (Incomplete_View (T)) then
++         Subp := First_Entity (Scope (T));
++         while Present (Subp) loop
++            if Ekind (Subp) = E_Function then
++               Check_Optional_Equality (Subp);
++            end if;
++
++            Next_Entity (Subp);
++         end loop;
++      end if;
++
+       V := Optional_Value_Type (T);
+ 
+       --  Any_Type after an error in the type definition
+@@ -5179,6 +5200,20 @@ package body Optional_Objects is
+       end if;
+    end Convert_Scalar_Optional_Operand;
+ 
++   ------------------------------
++   -- Convert_To_Full_Optional --
++   ------------------------------
++
++   procedure Convert_To_Full_Optional (N : Node_Id) is
++      Full : constant Entity_Id := Implementation_Base_Type (Etype (N));
++
++   begin
++      if Is_Private_Type (Etype (N)) and then Is_Inline_Optional (Full) then
++         Rewrite (N, Unchecked_Convert_To (Full, Relocate_Node (N)));
++         Analyze (N);
++      end if;
++   end Convert_To_Full_Optional;
++
+    ---------------------------------
+    -- Declare_Constrained_Subtype --
+    ---------------------------------
+@@ -7651,6 +7686,7 @@ package body Optional_Objects is
+ 
+    begin
+       Remove_Side_Effects (Sink);
++      Convert_To_Full_Optional (Item);
+       Capture_Optional_Operand (Item);
+ 
+       Rewrite (N,
+@@ -7690,6 +7726,9 @@ package body Optional_Objects is
+       Value_Eq : Node_Id;
+ 
+    begin
++      Convert_To_Full_Optional (L);
++      Convert_To_Full_Optional (R);
++
+       --  A scalar optional: not L._h, or the comparison of the two records
+ 
+       if Is_Inline_Optional (Base_Type (Etype (L))) then
+@@ -7927,6 +7966,15 @@ package body Optional_Objects is
+       return True;
+    end Expand_Scalar_Optional_Conversion;
+ 
++   -------------------------------
++   -- First_Operation_Candidate --
++   -------------------------------
++
++   function First_Operation_Candidate (T : Entity_Id) return Entity_Id is
++     (if Null_Inclusions_Used and then Present (First_Subtype_Wrapper (T))
++      then First_Entity (Scope (T))
++      else Empty);
++
+    ---------------------------
+    -- First_Subtype_Wrapper --
+    ---------------------------
+@@ -8571,7 +8619,11 @@ package body Optional_Objects is
+ 
+       function Removed (E1, E2 : Entity_Id) return Boolean is
+         (Is_Optional_Type (Etype (E2))
+-          and then not Is_Optional_Type (Etype (E1)));
++          and then not Is_Optional_Type (Etype (E1))
++          and then not Is_Inline_Optional
++                         (Implementation_Base_Type (Etype (E1))));
++      --  A type derived from a private type stays private where the full view
++      --  of its parent is visible, and still includes null.
+ 
+    begin
+       if No (Called) then
+@@ -14645,27 +14697,6 @@ package body Optional_Objects is
+       then Optional_Value_Type (T)
+       else T);
+ 
+-   -----------------------
+-   -- Operations_Parent --
+-   -----------------------
+-
+-   function Operations_Parent (T : Entity_Id) return Entity_Id is
+-      Ind : Node_Id;
+-
+-   begin
+-      if No (Predicate_Subtypes)
+-        or else not Contains (Predicate_Subtypes, T)
+-      then
+-         return T;
+-      end if;
+-
+-      Ind := Subtype_Indication (Parent (T));
+-      return
+-        Entity (if Nkind (Ind) = N_Subtype_Indication
+-                then Subtype_Mark (Ind)
+-                else Ind);
+-   end Operations_Parent;
+-
+    --------------------------
+    -- Optional_Access_Type --
+    --------------------------
+@@ -15398,7 +15429,6 @@ package body Optional_Objects is
+          --  analyzed when the declarations of a package are installed again
+          --  for its body.
+ 
+-         Append_New_Elmt (Sub, Predicate_Subtypes);
+          return Sub;
+       end Declare_Predicate_Subtype;
+ 
+@@ -21452,18 +21482,18 @@ package body Optional_Objects is
+            ("null inclusion is not supported in formal verification mode", N);
+          Set_Null_Inclusion_Present (N, False);
+          return;
++      end if;
+ 
+-      --  The null inclusions and the private operations of the partial view
+-      --  are analyzed without knowing that T includes null.
++      --  A null or T for the partial view was accepted before it was known
++      --  that T includes null (see Check_Wrapped_Type).
+ 
+-      elsif Present (Prev)
+-        and then (Is_Private_Type (Prev) or else Is_Incomplete_Type (Prev))
++      if Present (Prev)
++        and then Is_Incomplete_Or_Private_Type (Prev)
++        and then Present (Optional_Wrapper (Prev))
+       then
+-         Error_Msg_N
+-           ("null inclusion is not yet supported in the completion of a "
+-            & "private or incomplete type", T);
+-         Set_Null_Inclusion_Present (N, False);
+-         return;
++         Error_Msg
++           ("null inclusion is not yet supported for a type whose full "
++            & "view includes null", Sloc (Optional_Wrapper (Prev)));
+       end if;
+ 
+       if Present (Discriminant_Specifications (N)) then
+diff --git a/gcc/ada/optional_objects.ads b/gcc/ada/optional_objects.ads
+index 512e249849..4199dbe7cb 100644
+--- a/gcc/ada/optional_objects.ads
++++ b/gcc/ada/optional_objects.ads
+@@ -281,6 +281,10 @@ package Optional_Objects is
+    --  with a null check; if the target is null or S2 and X is of a scalar
+    --  type, X is replaced by its conversion to S2:
+ 
++   procedure Convert_To_Full_Optional (N : Node_Id);
++   --  If the type of N is private, and is a scalar optional in its full view,
++   --  convert N to the full view: the partial view has no _h and _v.
++
+    --    T2 (X)              ==>   T2 (X._v)
+    --    <null or S2> (X)    ==>   <null or S2> (S2 (X))
+ 
+@@ -568,6 +572,14 @@ package Optional_Objects is
+    --  of the block whose address it holds). If an exception is propagated
+    --  by the actions, they are still finalized by the enclosing scope.
+ 
++   function First_Operation_Candidate (T : Entity_Id) return Entity_Id;
++   --  T is a base type. If it has an optional type, return the first entity
++   --  of its scope, otherwise Empty. The primitive operations of T, and those
++   --  that only have parameters or a result of the optional type, are found
++   --  by a search that starts there, whatever views of the two types they
++   --  have been declared for: nothing that precedes all of them has a
++   --  profile that matches.
++
+    function Formal_Ancestor (Derived_Type : Entity_Id) return Entity_Id;
+    --  If Derived_Type is derived from a formal type or, in an instance, from
+    --  the subtype that stands for its actual, or is such a subtype, return the
+@@ -1159,13 +1171,6 @@ package Optional_Objects is
+    --  "=" and "/=": the type of its values if T is the type of a scalar
+    --  optional, otherwise T.
+ 
+-   function Operations_Parent (T : Entity_Id) return Entity_Id;
+-   --  T is the parent subtype of a derived type. If it has been declared by
+-   --  Prepare_Optional_Derivation for the predicate of an optional subtype,
+-   --  return the subtype it is made from, which precedes the primitive
+-   --  operations of the type as the parent subtype in the source does.
+-   --  Otherwise return T.
+-
+    function Optional_Access_Type (W : Entity_Id) return Entity_Id;
+    --  Given an optional wrapper type W, return the access type of its
+    --  component.
+diff --git a/gcc/ada/sem_ch3.adb b/gcc/ada/sem_ch3.adb
+index 0f4bda926c..2764e170ba 100644
+--- a/gcc/ada/sem_ch3.adb
++++ b/gcc/ada/sem_ch3.adb
+@@ -8608,6 +8608,13 @@ package body Sem_Ch3 is
+          Set_Is_Public             (Full_Der, Is_Public (Derived_Type));
+          Set_Is_Implicit_Full_View (Full_Der);
+ 
++         --  GNAT extension (AI22-0152-1): the full view of the parent is a
++         --  scalar optional, i.e. a record whose value is not to be read (in a
++         --  comparison, an image or a stream) if it is null.
++
++         Set_Is_Inline_Optional
++           (Full_Der, Is_Inline_Optional (Full_Parent));
++
+          --  The convention on the base type may be set in the private part
+          --  and not propagated to the subtype until later, so we obtain the
+          --  convention from the base type of the parent.
+@@ -8942,7 +8949,14 @@ package body Sem_Ch3 is
+       --  visible subsequently (in a nested private part, a body, or in a
+       --  further child unit).
+ 
+-      if Is_Private_Type (Par_Base) and then In_Open_Scopes (Par_Scope) then
++      --  GNAT extension (AI22-0152-1): but not that of a scalar optional. Its
++      --  values are those of the parent type, not of a type derived from it:
++      --  the values of one type would be accepted for the other.
++
++      if Is_Private_Type (Par_Base)
++        and then In_Open_Scopes (Par_Scope)
++        and then not Is_Inline_Optional (Full_Der)
++      then
+          Append_Elmt (Derived_Type, Private_Dependents (Parent_Type));
+ 
+          --  Check for unusual case where a type completed by a private
+diff --git a/gcc/ada/sem_ch7.adb b/gcc/ada/sem_ch7.adb
+index 1372850adf..83af470a32 100644
+--- a/gcc/ada/sem_ch7.adb
++++ b/gcc/ada/sem_ch7.adb
+@@ -2202,7 +2202,13 @@ package body Sem_Ch7 is
+          --  operations that now need to be made visible. Ditto if the entity
+          --  is a formal derived type in a child unit.
+ 
+-         if ((Is_Derived_Type (E) and then not Is_Private_Type (E))
++         --  GNAT extension (AI22-0152-1): a type derived from a private type
++         --  that includes null in its full view stays private.
++
++         if ((Is_Derived_Type (E)
++               and then (not Is_Private_Type (E)
++                          or else Is_Inline_Optional
++                                    (Implementation_Base_Type (E))))
+                or else
+                  (Nkind (Parent (E)) = N_Private_Extension_Declaration
+                    and then Is_Generic_Type (E)))
+@@ -2377,14 +2383,12 @@ package body Sem_Ch7 is
+                   --  a derived scalar type). Further declarations cannot
+                   --  include inherited operations of the type.
+ 
+-                  --  GNAT extension (AI22-0152-1): if the type of null or E
+-                  --  has been declared, they come after it.
++                  --  GNAT extension (AI22-0152-1): if they are derived for
++                  --  null or E, they come after the declaration of that type.
+ 
+                   exit when Present (Prim_Op)
+                     and then not Is_Overloadable (Prim_Op)
+                     and then not (Optional_Objects_Used
+-                                   and then Is_Type (Prim_Op)
+-                                   and then not Comes_From_Source (Prim_Op)
+                                    and then Is_Deferred_Derivation (E));
+                end loop;
+             end if;
+diff --git a/gcc/ada/sem_util.adb b/gcc/ada/sem_util.adb
+index e00ee7cb82..5e84d9cb67 100644
+--- a/gcc/ada/sem_util.adb
++++ b/gcc/ada/sem_util.adb
+@@ -5851,11 +5851,19 @@ package body Sem_Util is
+          --  operations may appear before the base type, and the list of
+          --  candidates starts after the type.
+ 
+-         if In_Open_Scopes (B_Scope)
++         --  GNAT extension (AI22-0152-1): the operations of a type whose
++         --  optional type has a partial view may appear before the type and
++         --  its base type, which is that of the values, and an internal
++         --  subtype of the type after them.
++
++         if Present (First_Operation_Candidate (B_Type)) then
++            Id := First_Operation_Candidate (B_Type);
++
++         elsif In_Open_Scopes (B_Scope)
+            and then Scope (T) = B_Scope
+            and then In_Private_Part (B_Scope)
+          then
+-            Id := Next_Entity (Operations_Parent (T));
++            Id := Next_Entity (T);
+ 
+          --  In Ada 2012, If the type has an incomplete partial view, there may
+          --  be primitive operations declared before the full view, so we need
+-- 
+2.47.3
+
